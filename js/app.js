@@ -61,7 +61,7 @@ export async function header() {
       <a class="brand" href="./"><img src="img/emblem.svg" alt="" width="40" height="40"><span>OSRS Jeopardy</span></a>
       <nav aria-label="Main">${links.join('')}</nav>
       <div class="who">${p
-        ? `${avatar(p.avatar_url, p.username)}<span class="who-name">${esc(p.username)}</span><button class="btn ghost sm" id="signout">Sign out</button>`
+        ? `<a href="profile.html" class="row" style="gap:8px;color:var(--ink);text-decoration:none" title="Your profile">${avatar(p.avatar_url, p.username)}<span class="who-name">${esc(p.username)}</span></a><button class="btn ghost sm" id="signout">Sign out</button>`
         : `<button class="btn primary sm" id="signin">Sign in with Discord</button>`}</div>
     </div>`;
   el.querySelector('#signin')?.addEventListener('click', signIn);

@@ -14,7 +14,7 @@
 create table if not exists public.profiles (
   id          uuid primary key references auth.users(id) on delete cascade,
   discord_id  text unique,
-  username    text not null,
+  username    text not null check (char_length(btrim(username)) between 1 and 32),
   avatar_url  text,
   role        text not null default 'player' check (role in ('player', 'host', 'admin')),
   created_at  timestamptz not null default now(),
@@ -287,7 +287,7 @@ select p.id as user_id, p.username, p.avatar_url,
        count(*)                                            as games_played,
        sum(gp.score)                                       as lifetime_gp,
        max(gp.score)                                       as best_game_gp,
-       count(*) filter (where gp.score = w.top and gp.score > 0) as wins,
+       count(*) filter (where gp.seat = nullif(g.public_state->>'winner_seat', '')::smallint) as wins,
        sum(gp.correct_count)                               as correct,
        sum(gp.wrong_count)                                 as wrong,
        min(gp.best_reaction_ms)                            as fastest_buzz_ms,
@@ -295,8 +295,6 @@ select p.id as user_id, p.username, p.avatar_url,
   from public.game_players gp
   join public.games g on g.id = gp.game_id and g.status = 'done' and not g.is_test
   join public.profiles p on p.id = gp.user_id
-  join lateral (select max(score) as top from public.game_players x
-                 where x.game_id = gp.game_id and x.seat is not null) w on true
  where gp.seat is not null
  group by p.id, p.username, p.avatar_url;
 

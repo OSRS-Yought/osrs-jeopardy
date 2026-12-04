@@ -10,4 +10,5 @@ Jeopardy-style trivia about Old School RuneScape, played over Discord.
 - `index.html` — hiscores and open games
 - `game.html?id=…` — lobby, buzzer and Final pad for contestants; `&view=board` is the big board to screen-share (it plays the music clips)
 - `host.html` — create a game, pick contestants, build the board, run it
+- `profile.html?id=…` — a player's stats and game history; your own profile lets you change your display name
 - `admin.html` — import the clue bank, upload clips, choose hosts, review flagged clues

@@ -70,7 +70,7 @@ let sortKey = 'lifetime_gp';
 function draw() {
   const list = (rows || []).slice().sort((a, b) => (b[sortKey] ?? 0) - (a[sortKey] ?? 0));
   document.getElementById('hs').innerHTML = list.length ? list.map((r, i) => `<tr>
-    <td class="num">${i + 1}</td><td>${avatar(r.avatar_url, r.username, 24)} ${esc(r.username)}</td>
+    <td class="num">${i + 1}</td><td><a href="profile.html?id=${r.user_id}" style="color:var(--ink);text-decoration:none">${avatar(r.avatar_url, r.username, 24)} ${esc(r.username)}</a></td>
     <td class="num">${gp(r.lifetime_gp)}</td><td class="num">${gp(r.best_game_gp)}</td><td class="num">${r.games_played}</td>
     <td class="num">${r.wins}</td><td class="num">${r.correct} / ${r.wrong}</td><td class="num">${r.finals_correct}</td>
     <td class="num">${r.fastest_buzz_ms != null ? r.fastest_buzz_ms + ' ms' : '–'}</td></tr>`).join('')
