@@ -1,0 +1,105 @@
+/* OSRS Jeopardy — one stylesheet for every page.
+   Palette from the emblem: night navy, board blue, gold; Pixelify Sans for game numbers and titles. */
+:root {
+  --night: #070E57; --navy: #0B1785; --board: #1530BE; --board-hi: #1d3fe0; --line: #050a3d;
+  --gold: #F5BD1F; --gold-hi: #FFE27A; --gold-dk: #B8820E; --ink: #EEF1FF; --muted: #AEB8F0;
+  --card: #0d1a8a; --bad: #ff6b6b; --ok: #5be38f;
+  --clue-font: "Libre Baskerville", Georgia, serif;
+  --game-font: "Pixelify Sans", ui-monospace, monospace;
+}
+* { box-sizing: border-box; min-width: 0; }
+html, body { margin: 0; background: var(--night); color: var(--ink); font: 16px/1.5 Inter, system-ui, sans-serif; }
+a { color: var(--gold); } a:hover { color: var(--gold-hi); }
+button { font: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.wrap { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+h1, h2, h3 { font-family: var(--game-font); font-weight: 700; letter-spacing: .5px; margin: 0 0 12px; }
+h1 { font-size: clamp(32px, 5vw, 52px); color: var(--gold); text-shadow: 4px 4px 0 var(--line); }
+h2 { font-size: 26px; color: var(--gold); }
+.muted { color: var(--muted); }
+.hidden { display: none !important; }
+
+/* header */
+#top { background: var(--line); border-bottom: 3px solid var(--gold-dk); }
+.top-in { max-width: 1200px; margin: 0 auto; padding: 10px 20px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--gold); font-family: var(--game-font); font-weight: 700; font-size: 22px; }
+nav { display: flex; gap: 18px; flex-wrap: wrap; flex: 1; }
+nav a { color: var(--ink); text-decoration: none; font-weight: 600; padding: 8px 0; }
+nav a:hover { color: var(--gold); }
+.who { display: flex; align-items: center; gap: 10px; }
+.av { border-radius: 50%; vertical-align: middle; object-fit: cover; }
+.av-blank { display: inline-grid; place-items: center; background: var(--board); color: var(--gold); font-weight: 700; font-size: 13px; }
+
+/* buttons, inputs */
+.btn { border: 2px solid var(--gold); border-radius: 10px; padding: 10px 18px; min-height: 44px; font-weight: 700; background: none; color: var(--gold); }
+.btn.primary { background: var(--gold); color: var(--line); }
+.btn.primary:hover { background: var(--gold-hi); }
+.btn.ghost { border-color: #3c4cc4; color: var(--ink); }
+.btn.good { border-color: var(--ok); background: var(--ok); color: #062b14; }
+.btn.bad { border-color: var(--bad); background: var(--bad); color: #2b0606; }
+.btn.sm { padding: 6px 12px; min-height: 36px; font-size: 14px; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+input[type=text], input[type=number], select, textarea {
+  font: inherit; font-size: 16px; color: var(--ink); background: var(--line); border: 2px solid #2b3aa8; border-radius: 8px; padding: 8px 10px; min-height: 44px; }
+label { font-weight: 600; }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+.panel { background: var(--card); border: 2px solid #22309e; border-radius: 14px; padding: 18px; }
+section { margin: 28px 0; }
+
+/* tables */
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #22309e; }
+th { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: 1px; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.tablewrap { overflow-x: auto; }
+.tabs { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.tabs button { border: 2px solid #2b3aa8; background: none; color: var(--ink); border-radius: 8px; padding: 8px 14px; min-height: 40px; font-weight: 600; }
+.tabs button[aria-selected=true] { background: var(--gold); border-color: var(--gold); color: var(--line); }
+
+/* the game board */
+.board { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; background: var(--line); padding: 6px; border-radius: 8px; }
+.cat, .cell { background: var(--board); display: grid; place-items: center; text-align: center; border-radius: 3px; }
+.cat { font-family: var(--clue-font); font-weight: 700; text-transform: uppercase; font-size: clamp(11px, 1.3vw, 18px); line-height: 1.2; padding: 10px 6px; min-height: 84px; text-shadow: 2px 2px 0 var(--line); }
+.cell { font-family: var(--game-font); font-weight: 700; color: var(--gold); font-size: clamp(18px, 2.6vw, 40px); text-shadow: 3px 3px 0 var(--line); min-height: 76px; border: none; }
+button.cell:hover:not(:disabled) { background: var(--board-hi); }
+.cell.taken { color: transparent; text-shadow: none; }
+.cell.dd-mark { box-shadow: inset 0 0 0 3px var(--gold); }
+
+/* clue screen */
+.clue-screen { background: var(--board); border: 6px solid var(--line); border-radius: 8px; min-height: 52vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 4vh 5vw; position: relative; }
+.clue-meta { position: absolute; top: 14px; left: 18px; right: 18px; display: flex; justify-content: space-between; font-family: var(--game-font); color: var(--gold); font-size: 20px; }
+.clue-text { font-family: var(--clue-font); font-weight: 700; text-transform: uppercase; font-size: clamp(22px, 3.4vw, 52px); line-height: 1.35; text-shadow: 3px 3px 0 var(--line); max-width: 1100px; }
+.clue-answer { margin-top: 24px; font-family: var(--game-font); font-size: clamp(22px, 3vw, 40px); color: var(--gold); }
+.dd-banner { font-family: var(--game-font); font-weight: 700; color: var(--gold); font-size: clamp(48px, 9vw, 120px); text-shadow: 6px 6px 0 var(--line); line-height: 1; }
+.timerbar { height: 10px; background: var(--line); border-radius: 99px; overflow: hidden; margin-top: 18px; width: min(600px, 80%); }
+.timerbar i { display: block; height: 100%; background: var(--gold); }
+.armed-dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 12px var(--ok); margin-right: 8px; vertical-align: middle; }
+
+/* podiums */
+.podiums { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 14px; }
+.podium { background: var(--card); border: 3px solid #22309e; border-radius: 12px; padding: 10px 12px; text-align: center; }
+.podium.control { border-color: var(--gold); }
+.podium.buzzed { border-color: var(--ok); box-shadow: 0 0 20px rgba(91, 227, 143, .5); }
+.podium.locked { opacity: .5; }
+.podium .score { font-family: var(--game-font); font-size: 28px; font-weight: 700; color: var(--gold); }
+.podium .score.neg { color: var(--bad); }
+.podium .pname { font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px; }
+
+/* buzzer */
+.buzzer { width: min(340px, 80vw); aspect-ratio: 1; border-radius: 50%; border: 10px solid var(--line); background: #8a1b1b; color: #fff; font-family: var(--game-font); font-size: 48px; font-weight: 700; box-shadow: 0 10px 0 #3c0909; margin: 20px auto; display: block; }
+.buzzer.armed { background: #d62828; }
+.buzzer.locked { background: #555; box-shadow: 0 10px 0 #222; }
+.buzzer.won { background: var(--ok); color: #062b14; box-shadow: 0 10px 0 #1b6b3c; }
+.buzzer:active { transform: translateY(6px); box-shadow: 0 4px 0 #3c0909; }
+
+/* final pad */
+.pad { background: #0a1240; border: 3px solid var(--gold-dk); border-radius: 10px; touch-action: none; width: 100%; max-width: 720px; aspect-ratio: 2 / 1; display: block; cursor: crosshair; }
+.final-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.final-card { background: var(--card); border: 2px solid #22309e; border-radius: 12px; padding: 12px; }
+.final-card img { width: 100%; background: #0a1240; border-radius: 8px; }
+
+#toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(120px); background: var(--gold); color: var(--line); font-weight: 700; padding: 12px 18px; border-radius: 10px; transition: transform .2s; z-index: 9; max-width: 90vw; }
+#toast.show { transform: translateX(-50%); }
+#toast.bad { background: var(--bad); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

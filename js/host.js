@@ -1,0 +1,487 @@
+// Host console: create a game, seat players, build the board, then run it.
+import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, R1_VALUES, R2_VALUES } from './app.js';
+import { boardHTML, podiumsHTML, timerHTML } from './render.js';
+import { loadPool, buildGame, fillable } from './builder.js';
+
+await header();
+const user = await me();
+const main = document.getElementById('main');
+const $ = (s) => document.getElementById(s);
+
+if (!user || !['host', 'admin'].includes(user.role)) {
+  main.innerHTML = `<p>Only hosts can open the host console. ${user ? 'Ask the admin to make you a host.' : 'Sign in first.'}</p>`;
+  throw new Error('not host');
+}
+
+const id = qs('id');
+if (!id) {
+  main.innerHTML = `<h1>Host a game</h1>
+    <form id="new" class="panel stack" style="max-width:520px">
+      <label for="t">Game name</label><input id="t" type="text" required maxlength="60" placeholder="Friday night trivia">
+      <button class="btn primary">Create lobby</button></form>
+    <h2 style="margin-top:30px">Your games</h2><div id="mine" class="stack"></div>`;
+  $('new').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const { data, error } = await sb.from('games').insert({ host_id: user.id, title: $('t').value.trim(), public_state: { phase: 'lobby' } }).select('id').single();
+    if (error) return toast(error.message, 'bad');
+    location.href = 'host.html?id=' + data.id;
+  });
+  const { data: mine } = await sb.from('games').select('id,title,status,created_at').eq('host_id', user.id).order('created_at', { ascending: false }).limit(20);
+  $('mine').innerHTML = (mine || []).map((g) => `<a class="panel" style="text-decoration:none;color:var(--ink)" href="host.html?id=${g.id}"><strong style="color:var(--gold)">${esc(g.title || 'Untitled')}</strong> · ${esc(g.status)}</a>`).join('') || '<p class="muted">None yet.</p>';
+  throw new Error('done');
+}
+
+// ───────────────────────── state ─────────────────────────
+let game, st, secrets = null, players = [], pool = null, draft = null, channel = null;
+let buzzWait = null, buzzTimer = null, finalTimer = null, finalAnswers = [], log = [];
+const answers = new Map(); // clue id -> clue (with answer) for this game
+
+async function loadAll() {
+  const { data, error } = await sb.from('games').select('*').eq('id', id).single();
+  if (error) { main.innerHTML = '<p>Game not found.</p>'; throw error; }
+  if (data.host_id !== user.id && user.role !== 'admin') { main.innerHTML = '<p>This isn\'t your game.</p>'; throw new Error('not mine'); }
+  game = data; st = data.public_state || { phase: 'lobby' };
+  const s = await sb.from('game_secrets').select('*').eq('game_id', id).maybeSingle();
+  secrets = s.data || null;
+  if (secrets) {
+    const ids = [...secrets.board.round1.cells.flat(), ...secrets.board.round2.cells.flat(), secrets.board.final];
+    const { data: cl } = await sb.from('clues').select('id,category,clue,answer,host_notes,media,source').in('id', ids);
+    (cl || []).forEach((c) => answers.set(c.id, c));
+  }
+  players = await loadPlayers(id);
+}
+await loadAll();
+channel = await gameChannel(id).catch(() => null);
+
+async function save(patch = {}) {
+  st = { ...st, ...patch };
+  const { error } = await sb.from('games').update({ public_state: st }).eq('id', id);
+  if (error) toast('Save failed: ' + error.message, 'bad');
+  render();
+}
+const seated = () => players.filter((p) => p.seat).sort((a, b) => a.seat - b.seat);
+const bySeat = (s) => players.find((p) => p.seat === s);
+const roundVals = () => (st.round === 2 ? R2_VALUES : R1_VALUES);
+const event = (kind, data = {}, clue_id = null, user_id = null) =>
+  sb.from('game_events').insert({ game_id: id, kind, clue_id, user_id, data }).then(() => {});
+function note(s) { log.unshift(new Date().toLocaleTimeString() + ' · ' + s); log = log.slice(0, 60); }
+
+async function setScore(p, delta, counters = {}) {
+  p.score += delta;
+  const upd = { score: p.score };
+  for (const [k, v] of Object.entries(counters)) { p[k] = (p[k] || 0) + v; upd[k] = p[k]; }
+  await sb.from('game_players').update(upd).eq('game_id', id).eq('user_id', p.user_id);
+}
+
+// ───────────────────────── render ─────────────────────────
+function render() {
+  if (game.status === 'lobby') return renderLobby();
+  renderRun();
+}
+
+function linksHTML() {
+  const base = location.href.replace(/host\.html.*$/, '');
+  return `<div class="panel stack links"><strong>Links</strong>
+    <label for="l1">Players join and buzz here</label><input id="l1" type="text" readonly value="${base}game.html?id=${id}">
+    <label for="l2">Screen-share this one in Discord (big board, plays music clips)</label><input id="l2" type="text" readonly value="${base}game.html?id=${id}&view=board"></div>`;
+}
+
+function renderLobby() {
+  const count = seated().length;
+  main.innerHTML = `<h1>${esc(game.title || 'Game')}</h1>
+  <div class="console"><div class="stack">
+    <div class="panel stack"><h2 style="margin:0">1 · Pick who plays</h2>
+      <p class="muted" style="margin:0">Everyone who joins the lobby shows up here. Pick 1 to 6 contestants.</p>
+      <ul class="plist">${players.map((p) => `<li>${avatar(p.avatar_url, p.name)}<span style="flex:1">${esc(p.name)}</span>
+        <label class="row" style="gap:6px"><input type="checkbox" data-seat="${p.user_id}" ${p.seat ? 'checked' : ''} ${!p.seat && count >= 6 ? 'disabled' : ''} style="width:22px;height:22px"> Playing</label></li>`).join('') || '<li class="muted">Nobody yet. Share the player link.</li>'}</ul>
+      <button class="btn ghost sm" id="refresh" style="align-self:flex-start">Refresh list</button></div>
+    <div class="panel stack"><h2 style="margin:0">2 · Build the board</h2>
+      ${pool ? buildControls() : `<p class="muted" style="margin:0">Loads the clue bank (hosts only), then picks categories. Clues you've already seen as host are skipped.</p><button class="btn primary" id="loadpool" style="align-self:flex-start">Load clue bank</button>`}
+      <div id="preview">${draft ? previewHTML() : ''}</div></div>
+    <div class="panel stack"><h2 style="margin:0">3 · Start</h2>
+      <button class="btn primary" id="start" ${draft && count ? '' : 'disabled'} style="align-self:flex-start">Start the game</button>
+      <p class="muted" style="margin:0">${!draft ? 'Build a board first.' : !count ? 'Pick at least one contestant.' : 'Ready when you are.'}</p></div>
+  </div><div class="stack">${linksHTML()}<div class="panel"><button class="btn ghost sm" id="abandon">Cancel this game</button></div></div></div>`;
+  main.querySelectorAll('[data-seat]').forEach((cb) => cb.addEventListener('change', () => toggleSeat(cb.dataset.seat, cb.checked)));
+  $('refresh').addEventListener('click', async () => { players = await loadPlayers(id); render(); });
+  $('loadpool')?.addEventListener('click', async (e) => {
+    e.target.disabled = true; e.target.textContent = 'Loading…';
+    try { pool = await loadPool(user.id, (n) => (e.target.textContent = `Loading… ${n} clues`)); } catch (err) { toast(err.message, 'bad'); }
+    render();
+  });
+  $('build')?.addEventListener('click', doBuild);
+  $('start')?.addEventListener('click', startGame);
+  $('abandon').addEventListener('click', async () => {
+    if (!confirm('Cancel this game? Players in the lobby will see it as abandoned.')) return;
+    await sb.from('games').update({ status: 'abandoned' }).eq('id', id); location.href = 'host.html';
+  });
+}
+
+let fill1 = null, fill2 = null;
+function buildControls() {
+  fill1 ??= fillable(pool, 1); fill2 ??= fillable(pool, 2);
+  const sel = (r, i, list) => `<select data-r="${r}" data-i="${i}" aria-label="Round ${r} category ${i + 1}"><option value="">Random</option>${list.map((n) => `<option>${esc(n)}</option>`).join('')}</select>`;
+  return `<p class="muted" style="margin:0">${pool.clues.length} clues loaded, ${pool.seen.size} already seen by you. Leave a slot on Random or pick a category.</p>
+    <div><strong>Round one</strong><div class="row" style="margin-top:6px">${[0, 1, 2, 3, 4, 5].map((i) => sel(1, i, fill1)).join('')}</div></div>
+    <div><strong>Round two</strong><div class="row" style="margin-top:6px">${[0, 1, 2, 3, 4, 5].map((i) => sel(2, i, fill2)).join('')}</div></div>
+    <button class="btn primary" id="build" style="align-self:flex-start">${draft ? 'Rebuild board' : 'Build board'}</button>`;
+}
+
+function doBuild() {
+  const pick = (r) => [...main.querySelectorAll(`select[data-r="${r}"]`)].map((s) => s.value || null);
+  try {
+    draft = buildGame(pool, { round1: pick(1), round2: pick(2) });
+    draft.clues.forEach((c, k) => answers.set(k, c));
+  } catch (err) { toast(err.message, 'bad'); draft = null; }
+  render();
+}
+
+function previewHTML() {
+  const col = (r) => draft['round' + r].categories.map((c) => `<li>${esc(c)}</li>`).join('');
+  return `<div class="row" style="align-items:flex-start;gap:30px"><div><strong>Round one</strong><ol>${col(1)}</ol></div>
+    <div><strong>Round two</strong><ol>${col(2)}</ol></div>
+    <div><strong>Final</strong><p style="margin:6px 0">${esc(draft.final.category)}</p></div></div>`;
+}
+
+async function toggleSeat(userId, on) {
+  const used = new Set(seated().map((p) => p.seat));
+  let seat = null;
+  if (on) { for (let s = 1; s <= 6; s++) if (!used.has(s)) { seat = s; break; } if (!seat) return toast('Six contestants max.', 'bad'); }
+  const { error } = await sb.from('game_players').update({ seat }).eq('game_id', id).eq('user_id', userId);
+  if (error) toast(error.message, 'bad');
+  players = await loadPlayers(id); render();
+}
+
+async function startGame() {
+  if (!draft) return;
+  const board = { round1: draft.round1, round2: draft.round2, final: draft.final.id };
+  const { error: e1 } = await sb.from('game_secrets').upsert({ game_id: id, board, daily_doubles: draft.dd });
+  if (e1) return toast(e1.message, 'bad');
+  secrets = { board, daily_doubles: draft.dd };
+  await sb.from('game_players').delete().eq('game_id', id).is('seat', null); // lobby watchers who weren't picked
+  players = await loadPlayers(id);
+  const first = seated()[Math.floor(Math.random() * seated().length)];
+  game.status = 'round1';
+  await sb.from('games').update({ status: 'round1', started_at: new Date().toISOString() }).eq('id', id);
+  await save(roundState(1, first.seat));
+  note('Game started');
+}
+
+function roundState(round, control) {
+  return { phase: 'board', round, categories: secrets.board['round' + round].categories,
+    values: round === 1 ? R1_VALUES : R2_VALUES, taken: [0, 1, 2, 3, 4, 5].map(() => [false, false, false, false, false]),
+    control_seat: control, clue: null, armed_seq: 0, timer: null };
+}
+
+// ───────────────────────── running the game ─────────────────────────
+function current() { return st.clue ? answers.get(st.clue.id) : null; }
+
+function renderRun() {
+  const c = current();
+  let stage = '';
+  if (st.phase === 'board') {
+    stage = boardHTML(st, { clickable: true, ddMarks: secrets.daily_doubles['round' + st.round] })
+      + `<p class="muted">Gold-outlined squares are Daily Doubles (only you see that). Click the square the player with control picks.</p>
+      <div class="ctrl"><button class="btn ghost sm" id="endround">End round now</button></div>`;
+  } else if (['clue', 'dd', 'answer', 'reveal'].includes(st.phase)) stage = clueControls(c);
+  else if (st.phase === 'round_end') {
+    stage = `<div class="panel stack"><h2 style="margin:0">${st.round === 1 ? 'Round one is done' : 'Round two is done'}</h2>
+      <div class="ctrl">${st.round === 1 ? '<button class="btn primary" id="r2">Start round two</button>' : '<button class="btn primary" id="fin">Go to the Final</button>'}</div></div>`;
+  } else if (st.phase?.startsWith('final') || st.phase === 'done' || st.phase === 'tiebreak') stage = finalControls();
+  main.innerHTML = `<div class="row" style="justify-content:space-between"><h1 style="margin:0">${esc(game.title || 'Game')}</h1>
+      <span class="muted">${st.phase === 'done' ? 'Finished' : 'Round ' + (st.round || '')}</span></div>
+    <div class="console" style="margin-top:14px"><div>${stage}</div>
+    <div class="stack">${scorePanel()}${linksHTML()}<div class="panel"><strong>Log</strong><div class="log">${log.map(esc).join('<br>')}</div></div></div></div>`;
+  wire();
+}
+
+function clueControls(c) {
+  const cl = st.clue;
+  const buzzer = cl.buzz_seat ? bySeat(cl.buzz_seat) : null;
+  const ctl = bySeat(st.control_seat);
+  let btns = '';
+  if (st.phase === 'dd') {
+    const max = Math.max(ctl?.score || 0, roundVals()[4]);
+    btns = `<form id="ddw" class="row"><label for="ddv">${esc(ctl?.name)}'s wager (0 to ${gp(max)})</label>
+      <input id="ddv" type="number" min="0" max="${max}" step="1000" required style="width:180px"><button class="btn primary">Show the clue</button></form>`;
+  } else if (st.phase === 'clue' && cl.dd) {
+    btns = `<button class="btn good" data-judge="1">${esc(ctl?.name)} is right (+${gp(cl.wager)})</button><button class="btn bad" data-judge="0">Wrong (−${gp(cl.wager)})</button>`;
+  } else if (st.phase === 'clue') {
+    btns = `${cl.media_url ? '<button class="btn ghost" id="play">Play the clip on the big board</button>' : ''}
+      ${st.armed_seq ? '<button class="btn ghost" id="disarm">Close buzzers</button>' : `<button class="btn primary" id="arm">${cl.locked?.length ? 'Re-open buzzers' : 'Open buzzers'}</button>`}
+      <button class="btn ghost" id="timeup">Nobody got it: show answer</button>`;
+  } else if (st.phase === 'answer') {
+    btns = `<button class="btn good" data-judge="1">${esc(buzzer?.name)} is right (+${gp(cl.value)})</button><button class="btn bad" data-judge="0">Wrong (−${gp(cl.value)})</button>`;
+  } else if (st.phase === 'reveal') btns = `<button class="btn primary" id="back">Back to the board</button>`;
+  const ansBox = c ? `<div class="host-answer"><div class="muted" style="color:#9fe7bb">Answer (only you see this)</div><div class="a">${esc(c.answer)}</div>
+      ${c.host_notes ? `<div>${esc(c.host_notes)}</div>` : ''}<div class="muted" style="color:#9fe7bb;font-size:13px">${esc(c.from ? c.from + ' · ' : '')}source: ${esc(c.source || '')}</div></div>` : '';
+  const buzzInfo = buzzer ? `<p style="font-weight:700;font-size:20px;margin:10px 0 0">${esc(buzzer.name)} buzzed${cl.reaction != null ? ` in ${cl.reaction} ms` : ''}</p>` : '';
+  return `<div class="clue-screen" style="min-height:280px"><div class="clue-meta"><span>${esc(cl.category)}</span><span>${cl.dd ? 'Daily Double' + (cl.wager != null ? ' · ' + gp(cl.wager) : '') : gp(cl.value)}</span></div>
+    <div class="clue-text" style="font-size:clamp(18px,2.2vw,30px)">${esc(c?.clue || '')}</div>${timerHTML(st)}</div>
+    ${ansBox}${buzzInfo}<div class="ctrl">${btns}</div>
+    <div class="ctrl"><button class="btn ghost sm" id="flag">Flag this clue as bad</button></div>`;
+}
+
+function scorePanel() {
+  return `<div class="panel"><strong>Scores</strong><ul class="plist">${seated().map((p) => `<li style="flex-wrap:wrap">
+    ${avatar(p.avatar_url, p.name, 24)}<span style="flex:1">${esc(p.name)}${st.control_seat === p.seat ? ' <span style="color:var(--gold)">· has control</span>' : ''}</span>
+    <strong style="color:${p.score < 0 ? 'var(--bad)' : 'var(--gold)'}">${gp(p.score)}</strong>
+    <div class="adj" style="width:100%"><button class="btn ghost sm" data-adj="${p.seat}" data-d="-200000" aria-label="Take 200k from ${esc(p.name)}">−200k</button>
+      <button class="btn ghost sm" data-adj="${p.seat}" data-d="200000" aria-label="Give ${esc(p.name)} 200k">+200k</button>
+      <button class="btn ghost sm" data-ctl="${p.seat}">Give control</button></div></li>`).join('')}</ul></div>`;
+}
+
+function wire() {
+  main.querySelectorAll('button.cell').forEach((b) => b.addEventListener('click', () => pickCell(+b.dataset.col, +b.dataset.row)));
+  $('endround')?.addEventListener('click', () => confirm('End this round now?') && endRound());
+  $('r2')?.addEventListener('click', startRound2);
+  $('fin')?.addEventListener('click', startFinal);
+  $('arm')?.addEventListener('click', arm);
+  $('disarm')?.addEventListener('click', () => save({ armed_seq: 0, timer: null }));
+  $('timeup')?.addEventListener('click', () => reveal('Nobody got it'));
+  $('back')?.addEventListener('click', backToBoard);
+  $('play')?.addEventListener('click', playClip);
+  $('flag')?.addEventListener('click', flag);
+  $('ddw')?.addEventListener('submit', (e) => { e.preventDefault(); ddShow(Math.floor(+$('ddv').value)); });
+  main.querySelectorAll('[data-judge]').forEach((b) => b.addEventListener('click', () => judge(b.dataset.judge === '1')));
+  main.querySelectorAll('[data-adj]').forEach((b) => b.addEventListener('click', async () => {
+    const p = bySeat(+b.dataset.adj); await setScore(p, +b.dataset.d); note(`Adjusted ${p.name} by ${gp(+b.dataset.d)}`); render(); }));
+  main.querySelectorAll('[data-ctl]').forEach((b) => b.addEventListener('click', () => save({ control_seat: +b.dataset.ctl })));
+  wireFinal();
+}
+
+async function pickCell(col, row) {
+  const cid = secrets.board['round' + st.round].cells[col][row];
+  const c = answers.get(cid);
+  const dd = secrets.daily_doubles['round' + st.round].some(([x, y]) => x === col && y === row);
+  const clue = { id: cid, col, row, value: st.values[row], category: st.categories[col], dd, locked: [], buzz_seat: null,
+    text: dd ? null : displayText(c), media_url: c.media?.audio ? clipUrl(c.media.audio) : null, answer: null };
+  sb.rpc('record_served', { p_clues: [cid] }).then(() => {});
+  event('pick', { col, row, dd }, cid);
+  note(`${st.categories[col]} for ${gp(st.values[row])}${dd ? ' (Daily Double)' : ''}`);
+  await save({ phase: dd ? 'dd' : 'clue', clue, armed_seq: 0, timer: null });
+}
+const displayText = (c) => (c.from ? `${c.from}: ` : '') + c.clue;
+
+async function ddShow(wager) {
+  const ctl = bySeat(st.control_seat);
+  const max = Math.max(ctl?.score || 0, roundVals()[4]);
+  if (!(wager >= 0 && wager <= max)) return toast(`Wager must be 0 to ${gp(max)}`, 'bad');
+  event('dd_wager', { wager }, st.clue.id, ctl?.user_id);
+  await save({ phase: 'clue', clue: { ...st.clue, wager, text: displayText(current()) }, timer: { id: 'dd' + Date.now(), kind: 'answer', ms: 15000 } });
+}
+
+// Buzzers: bump the sequence number, save it (so the buzz RPC accepts it), then broadcast for speed.
+async function arm() {
+  const seq = (st.armed_seq_last || 0) + 1;
+  await save({ armed_seq: seq, armed_seq_last: seq, timer: { id: 'b' + seq, kind: 'buzz', ms: 5000 } });
+  channel?.send({ type: 'broadcast', event: 'arm', payload: { seq } });
+  clearTimeout(buzzTimer);
+  buzzTimer = setTimeout(() => { if (st.armed_seq === seq && st.phase === 'clue') reveal("Time's up"); }, 5000);
+  watchBuzzes(seq);
+}
+
+function watchBuzzes(seq) {
+  let first = null; const got = new Map();
+  const consider = (b) => {
+    if (b.clue_seq !== seq || st.armed_seq !== seq) return;
+    const p = players.find((x) => x.user_id === b.user_id);
+    if (!p?.seat || st.clue.locked.includes(p.seat)) return;
+    got.set(b.user_id, b);
+    if (!first) { first = performance.now(); setTimeout(decide, 450); } // short window so a faster reaction that arrives a bit later still wins
+  };
+  const decide = async () => {
+    if (st.armed_seq !== seq) return;
+    const win = [...got.values()].sort((a, b) => a.reaction_ms - b.reaction_ms)[0];
+    const p = players.find((x) => x.user_id === win.user_id);
+    clearTimeout(buzzTimer); clearInterval(poll); sub?.unsubscribe();
+    for (const b of got.values()) { const q = players.find((x) => x.user_id === b.user_id); if (q) { q.buzz_count = (q.buzz_count || 0) + 1; } }
+    const best = Math.min(p.best_reaction_ms ?? 99999, win.reaction_ms);
+    await sb.from('game_players').update({ buzz_count: p.buzz_count, best_reaction_ms: best }).eq('game_id', id).eq('user_id', p.user_id);
+    p.best_reaction_ms = best;
+    event('buzz', { reaction_ms: win.reaction_ms, others: [...got.values()].filter((b) => b !== win).map((b) => b.reaction_ms) }, st.clue.id, p.user_id);
+    note(`${p.name} buzzed (${win.reaction_ms} ms)`);
+    await save({ phase: 'answer', armed_seq: 0, clue: { ...st.clue, buzz_seat: p.seat, reaction: win.reaction_ms }, timer: { id: 'a' + seq, kind: 'answer', ms: 5000 } });
+  };
+  const sub = sb.channel('buzz-' + id + '-' + seq)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'buzzes', filter: 'game_id=eq.' + id }, (m) => consider(m.new))
+    .subscribe();
+  const poll = setInterval(async () => {   // backup in case a change event is slow or dropped
+    if (st.armed_seq !== seq) { clearInterval(poll); sub.unsubscribe(); return; }
+    const { data } = await sb.from('buzzes').select('*').eq('game_id', id).eq('clue_seq', seq);
+    (data || []).forEach(consider);
+  }, 350);
+}
+
+async function judge(right) {
+  const cl = st.clue;
+  const seat = cl.dd ? st.control_seat : cl.buzz_seat;
+  const p = bySeat(seat);
+  const amt = cl.dd ? cl.wager : cl.value;
+  await setScore(p, right ? amt : -amt, right ? { correct_count: 1 } : { wrong_count: 1 });
+  event('judge', { right, amount: amt }, cl.id, p.user_id);
+  note(`${p.name} ${right ? 'right' : 'wrong'} (${right ? '+' : '−'}${gp(amt)})`);
+  if (right) return reveal(null, { control_seat: seat });
+  if (cl.dd) return reveal(null);
+  const locked = [...cl.locked, seat];
+  if (locked.length >= seated().length) return reveal(null, {}, locked);
+  await save({ phase: 'clue', clue: { ...cl, locked, buzz_seat: null }, timer: null });
+}
+
+async function reveal(why, extra = {}, locked) {
+  clearTimeout(buzzTimer);
+  const c = current();
+  if (why) note(why);
+  await save({ phase: 'reveal', armed_seq: 0, timer: null, clue: { ...st.clue, answer: c.answer, locked: locked || st.clue.locked }, ...extra });
+}
+
+async function backToBoard() {
+  const taken = st.taken.map((col) => col.slice());
+  taken[st.clue.col][st.clue.row] = true;
+  const done = taken.every((col) => col.every(Boolean));
+  await save({ phase: done ? 'round_end' : 'board', taken, clue: null, timer: null });
+}
+const endRound = () => save({ phase: 'round_end', clue: null, timer: null });
+
+async function startRound2() {
+  const low = seated().slice().sort((a, b) => a.score - b.score)[0];
+  game.status = 'round2';
+  await sb.from('games').update({ status: 'round2' }).eq('id', id);
+  await save(roundState(2, low.seat));
+  note('Round two');
+}
+
+async function playClip() {
+  await save({ play_nonce: (st.play_nonce || 0) + 1 });
+  channel?.send({ type: 'broadcast', event: 'play', payload: {} });
+}
+
+async function flag() {
+  const why = prompt('What\'s wrong with this clue? (optional)') ?? null;
+  if (why === null) return;
+  const { error } = await sb.rpc('flag_clue', { p_clue: st.clue.id, p_game: id, p_note: why || null });
+  toast(error ? error.message : 'Flagged. The admin will see it.', error ? 'bad' : '');
+}
+
+// ───────────────────────── Final ─────────────────────────
+async function startFinal() {
+  const fc = answers.get(secrets.board.final);
+  const eligible = seated().filter((p) => p.score > 0).map((p) => p.seat);
+  game.status = 'final';
+  await sb.from('games').update({ status: 'final' }).eq('id', id);
+  await save({ phase: 'final_category', clue: null, timer: null, final: { category: fc.category, eligible, locked: false } });
+  note('Final: ' + fc.category);
+  pollFinal();
+}
+
+async function pollFinal() {
+  clearInterval(finalTimer);
+  const tick = async () => {
+    const { data } = await sb.rpc('host_final_answers', { p_game: id });
+    finalAnswers = data || [];
+    if (st.phase?.startsWith('final')) render();
+  };
+  await tick();
+  finalTimer = setInterval(tick, 2000);
+}
+
+function finalControls() {
+  const f = st.final || {};
+  const fc = answers.get(secrets.board.final);
+  const elig = seated().filter((p) => f.eligible?.includes(p.seat));
+  const row = (p) => finalAnswers.find((a) => a.user_id === p.user_id) || {};
+  if (st.phase === 'final_category') {
+    return `<div class="panel stack"><h2 style="margin:0">Final category: ${esc(f.category)}</h2>
+      <p>Wagers in: ${elig.filter((p) => row(p).final_wager != null).length} of ${elig.length}</p>
+      <ul>${elig.map((p) => `<li>${esc(p.name)} · ${row(p).final_wager != null ? 'wager in' : 'waiting'}</li>`).join('')}</ul>
+      <div class="host-answer"><div class="muted" style="color:#9fe7bb">Clue</div><div>${esc(fc.clue)}</div><div class="a">${esc(fc.answer)}</div></div>
+      <div class="ctrl"><button class="btn primary" id="fclue">Show the clue (starts 30 seconds)</button></div></div>`;
+  }
+  if (st.phase === 'final_clue') {
+    return `<div class="panel stack"><h2 style="margin:0">${esc(f.category)}</h2><p class="clue-text" style="font-size:20px">${esc(fc.clue)}</p>
+      <div class="host-answer"><div class="a">${esc(fc.answer)}</div></div>${timerHTML(st)}
+      ${f.locked ? judgeList(elig, row) : '<p class="muted">Answers lock when the timer runs out.</p>'}</div>`;
+  }
+  if (st.phase === 'final_reveal' || st.phase === 'done' || st.phase === 'tiebreak') {
+    const ranked = seated().slice().sort((a, b) => b.score - a.score);
+    const tie = ranked.length > 1 && ranked[0].score === ranked[1].score && st.phase !== 'done';
+    return `<div class="panel stack"><h2 style="margin:0">${st.phase === 'done' ? 'Final scores' : 'Final results are up'}</h2>
+      <ol>${ranked.map((p) => `<li>${esc(p.name)} · ${gp(p.score)}${st.winner_seat === p.seat ? ' · winner' : ''}</li>`).join('')}</ol>
+      ${st.phase === 'done' ? '<p>Scores are on the hiscores.</p>' : `<div class="ctrl">${tie ? '<button class="btn ghost" id="tiebreak">Tie: pick a tiebreaker clue</button>' : ''}<button class="btn primary" id="finish">Finish and save to hiscores</button></div>`}
+      ${st.tiebreak ? `<div class="host-answer"><div>${esc(st.tiebreak.text)}</div><div class="a">${esc(st.tiebreak.answer_host)}</div>
+        <p>First tied player to answer right wins.</p><div class="ctrl">${ranked.filter((p) => p.score === ranked[0].score).map((p) => `<button class="btn good" data-tbwin="${p.seat}">${esc(p.name)} wins it</button>`).join('')}</div></div>` : ''}</div>`;
+  }
+  return '';
+}
+
+function judgeList(elig, row) {
+  return `<div class="final-grid">${elig.map((p) => { const a = row(p); const j = st.final.judged?.[p.seat];
+    return `<div class="final-card"><strong>${esc(p.name)}</strong> · wagered ${gp(a.final_wager ?? 0)}
+      ${a.final_drawing ? `<img src="${esc(a.final_drawing)}" alt="${esc(p.name)}'s drawing">` : ''}${a.final_answer ? `<p style="font-size:18px">${esc(a.final_answer)}</p>` : ''}
+      ${!a.final_drawing && !a.final_answer ? '<p class="muted">No answer</p>' : ''}
+      <div class="ctrl"><button class="btn ${j === true ? 'good' : 'ghost'} sm" data-fj="${p.seat}" data-v="1">Right</button><button class="btn ${j === false ? 'bad' : 'ghost'} sm" data-fj="${p.seat}" data-v="0">Wrong</button></div></div>`; }).join('')}</div>
+    <div class="ctrl"><button class="btn primary" id="freveal" ${elig.every((p) => st.final.judged?.[p.seat] != null) ? '' : 'disabled'}>Reveal everyone's answers and apply wagers</button></div>`;
+}
+
+function wireFinal() {
+  $('fclue')?.addEventListener('click', async () => {
+    const fc = answers.get(secrets.board.final);
+    sb.rpc('record_served', { p_clues: [fc.id] }).then(() => {});
+    await save({ phase: 'final_clue', final: { ...st.final, text: fc.clue }, timer: { id: 'f' + Date.now(), kind: 'final', ms: 30000 } });
+    setTimeout(async () => { await save({ final: { ...st.final, locked: true }, timer: null }); await pollFinal(); }, 30500);
+  });
+  main.querySelectorAll('[data-fj]').forEach((b) => b.addEventListener('click', () =>
+    save({ final: { ...st.final, judged: { ...(st.final.judged || {}), [b.dataset.fj]: b.dataset.v === '1' } } })));
+  $('freveal')?.addEventListener('click', finalReveal);
+  $('finish')?.addEventListener('click', finish);
+  $('tiebreak')?.addEventListener('click', tiebreak);
+  main.querySelectorAll('[data-tbwin]').forEach((b) => b.addEventListener('click', async () => {
+    await save({ winner_seat: +b.dataset.tbwin, tiebreak: { ...st.tiebreak, answer: st.tiebreak.answer_host } }); finish(); }));
+}
+
+async function finalReveal() {
+  clearInterval(finalTimer);
+  const fc = answers.get(secrets.board.final);
+  const reveal = [];
+  for (const p of seated().filter((x) => st.final.eligible.includes(x.seat))) {
+    const a = finalAnswers.find((x) => x.user_id === p.user_id) || {};
+    const right = st.final.judged[p.seat];
+    const w = a.final_wager || 0;
+    await setScore(p, right ? w : -w, right ? { correct_count: 1 } : { wrong_count: 1 });
+    await sb.from('game_players').update({ final_correct: right }).eq('game_id', id).eq('user_id', p.user_id);
+    event('final_judge', { right, wager: w }, fc.id, p.user_id);
+    reveal.push({ seat: p.seat, answer: a.final_answer, drawing: a.final_drawing, wager: w, correct: right });
+  }
+  await save({ phase: 'final_reveal', final: { ...st.final, reveal, answer: fc.answer } });
+}
+
+async function tiebreak() {
+  if (!pool) pool = await loadPool(user.id);
+  const used = new Set(answers.keys());
+  const cands = pool.clues.filter((c) => c.pct > 0.4 && c.pct < 0.8 && !pool.seen.has(c.id) && !used.has(c.id) && !c.media);
+  const c = cands[Math.floor(Math.random() * cands.length)];
+  answers.set(c.id, c);
+  sb.rpc('record_served', { p_clues: [c.id] }).then(() => {});
+  await save({ phase: 'tiebreak', tiebreak: { id: c.id, text: c.clue, category: c.category, answer_host: c.answer } });
+}
+
+async function finish() {
+  const ranked = seated().slice().sort((a, b) => b.score - a.score);
+  const winner = st.winner_seat || ranked[0]?.seat;
+  const publicTb = st.tiebreak ? { text: st.tiebreak.text, category: st.tiebreak.category, answer: st.tiebreak.answer } : null;
+  game.status = 'done';
+  await sb.from('games').update({ status: 'done', finished_at: new Date().toISOString() }).eq('id', id);
+  await save({ phase: 'done', winner_seat: winner, tiebreak: publicTb });
+  note('Game finished');
+}
+
+// ───────────────────────── live updates ─────────────────────────
+watchGame(id, async (kind, row) => {
+  if (kind === 'players') { players = await loadPlayers(id); render(); }
+  // our own game updates come back here too; local state is already current
+});
+setInterval(() => { const bar = document.querySelector('.timerbar i'); if (bar && st.timer) {
+  const t = st.timer; window.__ht ??= {}; window.__ht[t.id] ??= performance.now();
+  bar.style.width = Math.max(0, 100 - (performance.now() - window.__ht[t.id]) / t.ms * 100) + '%'; } }, 150);
+if (st.phase?.startsWith('final')) pollFinal();
+render();

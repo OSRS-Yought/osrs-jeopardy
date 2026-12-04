@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="img/favicon-64.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<title>OSRS Jeopardy · Host console</title>
+<style>
+.console { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; }
+@media (max-width: 980px) { .console { grid-template-columns: 1fr; } }
+.ctrl { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.host-answer { background: #062b14; border: 2px solid var(--ok); border-radius: 12px; padding: 12px 16px; margin-top: 12px; }
+.host-answer .a { font-family: var(--game-font); font-size: 28px; color: var(--ok); }
+.plist li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid #22309e; }
+.plist { list-style: none; margin: 0; padding: 0; }
+.adj { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.links input { width: 100%; }
+.log { max-height: 220px; overflow: auto; font-size: 14px; }
+</style>
+</head>
+<body>
+<header id="top"></header>
+<main class="wrap" style="padding-top:20px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
+<script type="module" src="js/host.js"></script>
+</body>
+</html>

@@ -1,0 +1,198 @@
+// Contestant page, spectator page and big-board view (?view=board) for one game.
+import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft } from './app.js';
+import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine } from './render.js';
+
+const id = qs('id');
+const bigBoard = qs('view') === 'board';
+if (bigBoard) document.body.classList.add('bigboard');
+await header();
+const user = await me();
+
+let game = null, players = [], st = {};
+const armSeen = new Map();          // seq -> performance.now() when this browser first learned buzzers were armed
+let lockoutUntil = 0, myBuzzSeq = 0, lastPlayNonce = null, soundOn = false, audio = null;
+
+const $ = (s) => document.getElementById(s);
+if (!id) { $('stage').innerHTML = '<p>No game picked. <a href="./">Back to the games list</a>.</p>'; throw new Error('no id'); }
+
+async function loadGame() {
+  const { data, error } = await sb.from('games').select('*').eq('id', id).maybeSingle();
+  if (error || !data) { $('stage').innerHTML = '<p>That game doesn\'t exist.</p>'; throw error || new Error('missing'); }
+  game = data; st = data.public_state || {};
+}
+await loadGame();
+players = await loadPlayers(id);
+$('title').textContent = game.title || 'Game';
+
+const mine = () => players.find((p) => user && p.user_id === user.id);
+const mySeat = () => mine()?.seat || null;
+
+function noteArm() {
+  const seq = st.armed_seq;
+  if (seq && !armSeen.has(seq)) armSeen.set(seq, performance.now());
+}
+
+// ── rendering ──
+function render() {
+  noteArm();
+  const status = { lobby: 'Lobby', round1: 'Round one', round2: 'Round two', final: 'Final', done: 'Finished', abandoned: 'Abandoned' };
+  $('status').textContent = status[game.status] || '';
+  renderLobby();
+  const stage = $('stage');
+  if (game.status === 'lobby') { stage.innerHTML = ''; }
+  else if (['final_category', 'final_clue', 'final_reveal'].includes(st.phase) || (st.phase === 'done' && st.final)) stage.innerHTML = finalHTML(st, players);
+  else if (['clue', 'dd', 'answer', 'reveal'].includes(st.phase)) stage.innerHTML = clueHTML(st, players);
+  else if (st.categories) stage.innerHTML = boardHTML(st) + `<p class="muted" style="margin:10px 0 0">${esc(statusLine(st, players))}</p>`;
+  $('podiums').innerHTML = game.status === 'lobby' ? '' : podiumsHTML(players, st);
+  renderMe();
+  maybePlay();
+}
+
+function renderLobby() {
+  const el = $('lobby');
+  if (game.status !== 'lobby') { el.classList.add('hidden'); return; }
+  el.classList.remove('hidden');
+  const m = mine();
+  const list = players.map((p) => `<li>${esc(p.name)}${p.seat ? ' · <strong style="color:var(--gold)">playing</strong>' : ''}</li>`).join('');
+  let action = '';
+  if (!user) action = `<button class="btn primary" id="join-si">Sign in with Discord to join</button>`;
+  else if (!m) action = `<button class="btn primary" id="join">Join this game</button>`;
+  else action = `<p>You're in the lobby${m.seat ? ' and picked to play' : ''}. The host chooses who plays.</p>${m.seat ? '' : '<button class="btn ghost sm" id="leave">Leave</button>'}`;
+  el.innerHTML = `<div class="panel stack"><h3 style="margin:0">Lobby</h3>${action}
+    <div><p class="muted" style="margin:0 0 6px">${players.length} joined</p><ul style="margin:0;padding-left:20px">${list}</ul></div></div>`;
+  $('join-si')?.addEventListener('click', signIn);
+  $('join')?.addEventListener('click', async () => {
+    const { error } = await sb.from('game_players').insert({ game_id: id, user_id: user.id });
+    if (error) toast(error.message, 'bad'); else { players = await loadPlayers(id); render(); }
+  });
+  $('leave')?.addEventListener('click', async () => {
+    await sb.from('game_players').delete().eq('game_id', id).eq('user_id', user.id);
+    players = await loadPlayers(id); render();
+  });
+}
+
+// ── my controls: buzzer, Final wager and answer ──
+let finalDraft = { answer: '', drawing: null, typing: false, wagerSent: false };
+function renderMe() {
+  const el = $('me');
+  const seat = mySeat();
+  if (bigBoard || !seat || game.status === 'lobby') { el.innerHTML = ''; return; }
+  const meP = mine();
+  if (st.phase === 'final_category' || st.phase === 'final_clue') return renderFinalControls(el, meP);
+  if (st.phase === 'final_reveal' || st.phase === 'done') { el.innerHTML = ''; return; }
+  const c = st.clue;
+  const lockedOut = c?.locked?.includes(seat);
+  const won = c?.buzz_seat === seat;
+  const armed = !!st.armed_seq && !lockedOut && st.phase === 'clue';
+  let cls = 'buzzer', label = 'BUZZ';
+  if (won) { cls += ' won'; label = 'YOU'; }
+  else if (lockedOut) { cls += ' locked'; label = 'OUT'; }
+  else if (armed && performance.now() >= lockoutUntil) cls += ' armed';
+  const ddMine = c?.dd && st.control_seat === seat;
+  el.innerHTML = c && !c.dd && ['clue', 'answer'].includes(st.phase)
+    ? `<button class="${cls}" id="buzz" aria-label="Buzz in (or press Space)">${label}</button>
+       <p class="muted" style="text-align:center;margin:0">Tap the button or press Space. Buzzing before the buzzers open locks you out for a quarter second.</p>`
+    : ddMine && st.phase === 'dd' ? `<p style="text-align:center;font-size:20px;font-weight:700">Daily Double: tell the host your wager.</p>` : '';
+  $('buzz')?.addEventListener('pointerdown', (e) => { e.preventDefault(); press(); });
+}
+
+async function press() {
+  const seat = mySeat();
+  const c = st.clue;
+  if (!seat || !c || c.dd || st.phase !== 'clue' || c.locked?.includes(seat)) return;
+  const now = performance.now();
+  const seq = st.armed_seq;
+  if (!seq || !armSeen.has(seq)) { lockoutUntil = now + 250; flashLock(); return; } // early: 250 ms lockout, restarts on every early press
+  if (now < lockoutUntil) { lockoutUntil = now + 250; flashLock(); return; }
+  if (myBuzzSeq === seq) return;
+  myBuzzSeq = seq;
+  const reaction = Math.round(now - armSeen.get(seq));
+  const { error } = await sb.rpc('buzz', { p_game: id, p_seq: seq, p_reaction: Math.min(reaction, 9999) });
+  if (error && !/not armed/i.test(error.message)) toast(error.message, 'bad');
+}
+function flashLock() { const b = $('buzz'); if (b) { b.className = 'buzzer locked'; setTimeout(render, 260); } }
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' && !e.repeat && !/INPUT|TEXTAREA|BUTTON/.test(document.activeElement?.tagName || '')) { e.preventDefault(); press(); }
+});
+
+function renderFinalControls(el, meP) {
+  const eligible = meP.score > 0;
+  if (!eligible) { el.innerHTML = '<p class="muted" style="text-align:center">You need more than zero to play the Final. Enjoy the show.</p>'; return; }
+  const f = st.final || {};
+  if (st.phase === 'final_category') {
+    el.innerHTML = finalDraft.wagerSent
+      ? `<p style="text-align:center;font-weight:700">Wager locked in. Wait for the clue.</p>`
+      : `<form id="wager" class="panel row" style="justify-content:center">
+          <label for="w">Your wager (0 to ${gp(meP.score)})</label>
+          <input id="w" type="number" min="0" max="${meP.score}" step="1000" required inputmode="numeric" style="width:200px">
+          <button class="btn primary">Lock in wager</button></form>`;
+    $('wager')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const v = Math.floor(Number($('w').value));
+      const { error } = await sb.rpc('submit_final', { p_game: id, p_wager: v, p_answer: null, p_drawing: null });
+      if (error) toast(error.message, 'bad'); else { finalDraft.wagerSent = true; renderMe(); }
+    });
+    return;
+  }
+  if (f.locked) { el.innerHTML = `<p style="text-align:center;font-weight:700">Answers are locked. The host is revealing them now.</p>`; return; }
+  if (el.dataset.final === 'on') return; // pad already up; don't wipe the drawing on re-render
+  el.dataset.final = 'on';
+  el.innerHTML = `<div class="panel stack" style="align-items:center">
+    <div class="row"><strong>Write your answer</strong><button class="btn ghost sm" id="mode" type="button">Type instead</button></div>
+    <div id="drawwrap" class="stack" style="width:100%;align-items:center">
+      <canvas id="pad" class="pad" width="800" height="400" aria-label="Drawing pad for your Final answer"></canvas>
+      <button class="btn ghost sm" id="clear" type="button">Clear</button></div>
+    <div id="typewrap" class="hidden" style="width:100%;max-width:720px"><label for="ta">Your answer</label>
+      <input id="ta" type="text" style="width:100%" maxlength="120" autocomplete="off"></div>
+    <p class="muted" style="margin:0">Saved as you go. Whatever is here when time runs out is your answer.</p></div>`;
+  const pad = $('pad'), ctx = pad.getContext('2d');
+  ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#F5BD1F';
+  let drawing = false, saveT = null;
+  const pt = (e) => { const r = pad.getBoundingClientRect(); return [(e.clientX - r.left) * pad.width / r.width, (e.clientY - r.top) * pad.height / r.height]; };
+  pad.addEventListener('pointerdown', (e) => { drawing = true; pad.setPointerCapture(e.pointerId); const [x, y] = pt(e); ctx.beginPath(); ctx.moveTo(x, y); });
+  pad.addEventListener('pointermove', (e) => { if (!drawing) return; const [x, y] = pt(e); ctx.lineTo(x, y); ctx.stroke(); });
+  const end = () => { if (!drawing) return; drawing = false; clearTimeout(saveT); saveT = setTimeout(save, 400); };
+  pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end);
+  $('clear').addEventListener('click', () => { ctx.clearRect(0, 0, pad.width, pad.height); save(); });
+  $('mode').addEventListener('click', () => {
+    finalDraft.typing = !finalDraft.typing;
+    $('drawwrap').classList.toggle('hidden', finalDraft.typing); $('typewrap').classList.toggle('hidden', !finalDraft.typing);
+    $('mode').textContent = finalDraft.typing ? 'Draw instead' : 'Type instead';
+    if (finalDraft.typing) $('ta').focus();
+  });
+  $('ta').addEventListener('input', () => { clearTimeout(saveT); saveT = setTimeout(save, 500); });
+  async function save() {
+    const blank = !ctx.getImageData(0, 0, pad.width, pad.height).data.some((v, i) => i % 4 === 3 && v);
+    const { error } = await sb.rpc('submit_final', { p_game: id, p_wager: null,
+      p_answer: $('ta').value.trim() || null, p_drawing: blank ? null : pad.toDataURL('image/png') });
+    if (error && !/not open/i.test(error.message)) toast(error.message, 'bad');
+  }
+}
+
+// ── music clip (big board view plays it; it's the window the host screen-shares) ──
+function maybePlay() {
+  if (!bigBoard) return;
+  $('sound').classList.toggle('hidden', soundOn);
+  if (st.play_nonce && st.play_nonce !== lastPlayNonce && st.clue?.media_url) {
+    if (lastPlayNonce !== null && soundOn) { audio?.pause(); audio = new Audio(st.clue.media_url); audio.play().catch(() => toast('Click "Turn on sound" first', 'bad')); }
+    lastPlayNonce = st.play_nonce;
+  } else if (lastPlayNonce === null) lastPlayNonce = st.play_nonce || 0;
+}
+$('sound-btn').addEventListener('click', () => { soundOn = true; new Audio().play().catch(() => {}); maybePlay(); });
+
+// ── live updates ──
+watchGame(id, async (kind, row) => {
+  if (kind === 'game') { game = row; st = row.public_state || {}; if (st.phase !== 'final_clue') $('me').dataset.final = ''; }
+  else players = await loadPlayers(id);
+  render();
+});
+if (user) gameChannel(id, {
+  arm: ({ seq }) => { if (!armSeen.has(seq)) armSeen.set(seq, performance.now()); if (st.armed_seq !== seq) { st.armed_seq = seq; } renderMe(); },
+}).catch(() => {});
+setInterval(() => {
+  const bar = document.querySelector('.timerbar i');
+  if (bar && st.timer) bar.style.width = (timeLeft(st.timer) / st.timer.ms * 100) + '%';
+}, 150);
+// players can't see timers drift much; a full re-render each second keeps lockout styling honest
+setInterval(() => { if (st.phase === 'clue') renderMe(); }, 300);
+render();

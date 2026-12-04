@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="img/favicon-64.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<title>OSRS Jeopardy · Game</title>
+</head>
+<body>
+<header id="top"></header>
+<main class="wrap" style="padding-top:20px;padding-bottom:40px">
+  <div class="row" style="justify-content:space-between">
+    <h2 id="title" style="margin:0">Game</h2>
+    <span id="status" class="muted" role="status"></span>
+  </div>
+  <div id="lobby" class="hidden" style="margin-top:16px"></div>
+  <div id="stage" style="margin-top:16px"></div>
+  <div id="podiums"></div>
+  <div id="me" style="margin-top:16px"></div>
+  <p id="sound" class="hidden" style="margin-top:14px"><button class="btn primary" id="sound-btn">Turn on sound for music clues</button></p>
+</main>
+<script type="module" src="js/play.js"></script>
+</body>
+</html>

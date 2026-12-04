@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="img/favicon-64.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<title>OSRS Jeopardy · Admin</title>
+</head>
+<body>
+<header id="top"></header>
+<main class="wrap" style="padding-top:20px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
+<script type="module">
+import { sb, header, me, esc, toast, avatar } from './js/app.js';
+await header();
+const user = await me();
+const main = document.getElementById('main');
+const $ = (s) => document.getElementById(s);
+if (!user || user.role !== 'admin') {
+  main.innerHTML = '<p>Admins only.</p>';
+} else {
+  main.innerHTML = `<h1>Admin</h1>
+  <section class="panel stack"><h2 style="margin:0">Clue bank</h2>
+    <p class="muted" style="margin:0">Pick <code>bank.json</code> from your computer. Clues are added or updated by id, so re-importing a newer bank is safe. The file never leaves your browser except into the database.</p>
+    <div class="row"><input type="file" id="bank" accept=".json,application/json" aria-label="bank.json file"><button class="btn primary" id="imp">Import</button></div>
+    <p id="bankmsg" class="muted" style="margin:0" role="status"></p></section>
+  <section class="panel stack"><h2 style="margin:0">Music clips</h2>
+    <p class="muted" style="margin:0">Select every file in the <code>clips_upload</code> folder (Ctrl+A in the file picker). Files already uploaded are skipped.</p>
+    <div class="row"><input type="file" id="clips" multiple accept="audio/mpeg,.mp3" aria-label="Music clip files"><button class="btn primary" id="up">Upload</button></div>
+    <p id="clipmsg" class="muted" style="margin:0" role="status"></p></section>
+  <section class="panel stack"><h2 style="margin:0">Who can host</h2>
+    <p class="muted" style="margin:0">People appear here after they sign in once.</p>
+    <div class="tablewrap"><table><thead><tr><th>Player</th><th>Role</th></tr></thead><tbody id="people"></tbody></table></div></section>
+  <section class="panel stack"><h2 style="margin:0">Flagged clues</h2>
+    <div class="tablewrap"><table><thead><tr><th>Clue</th><th>Answer</th><th>Note</th><th></th></tr></thead><tbody id="flags"></tbody></table></div></section>`;
+
+  $('imp').addEventListener('click', async () => {
+    const f = $('bank').files[0]; if (!f) return toast('Pick bank.json first', 'bad');
+    const msg = $('bankmsg');
+    let bank;
+    try { bank = JSON.parse(await f.text()); } catch { return toast('That file isn\'t valid JSON', 'bad'); }
+    const rows = bank.clues.map((c) => ({ id: c.id, category: c.category, clue: c.clue, answer: c.answer, host_notes: c.host_notes || null,
+      media: c.media || null, pct: c.pct, slots: c.slots, timeless: c.timeless !== false, source: c.source || null, updated_at: new Date().toISOString() }));
+    for (let i = 0; i < rows.length; i += 500) {
+      msg.textContent = `Importing ${Math.min(i + 500, rows.length)} of ${rows.length}…`;
+      const { error } = await sb.from('clues').upsert(rows.slice(i, i + 500), { onConflict: 'id' });
+      if (error) { msg.textContent = 'Stopped: ' + error.message; return; }
+    }
+    const derived = Object.entries(bank.derived?.['Starts with'] || {}).map(([L, ids]) => ({ name: 'Starts with ' + L, clue_ids: ids }));
+    if (derived.length) { const { error } = await sb.from('derived_categories').upsert(derived, { onConflict: 'name' }); if (error) { msg.textContent = 'Clues imported, but derived categories failed: ' + error.message; return; } }
+    msg.textContent = `Done: ${rows.length} clues and ${derived.length} "Starts with" categories.`;
+  });
+
+  $('up').addEventListener('click', async () => {
+    const files = [...$('clips').files]; if (!files.length) return toast('Pick the clip files first', 'bad');
+    const msg = $('clipmsg');
+    const have = new Set();
+    for (let off = 0; ; off += 1000) {
+      const { data } = await sb.storage.from('clips').list('', { limit: 1000, offset: off });
+      (data || []).forEach((o) => have.add(o.name)); if (!data || data.length < 1000) break;
+    }
+    let done = 0, skipped = 0, failed = 0;
+    const queue = files.filter((f) => { if (have.has(f.name)) { skipped++; return false; } return true; });
+    async function worker() {
+      while (queue.length) {
+        const f = queue.shift();
+        const { error } = await sb.storage.from('clips').upload(f.name, f, { contentType: 'audio/mpeg', upsert: true, cacheControl: '31536000' });
+        if (error) failed++; else done++;
+        msg.textContent = `Uploaded ${done}, skipped ${skipped}, failed ${failed} of ${files.length}…`;
+      }
+    }
+    await Promise.all([worker(), worker(), worker(), worker()]);
+    msg.textContent = `Finished: uploaded ${done}, already there ${skipped}, failed ${failed}.` + (failed ? ' Run it again to retry the failures.' : '');
+  });
+
+  async function people() {
+    const { data } = await sb.from('profiles').select('id,username,avatar_url,role,last_seen').order('last_seen', { ascending: false });
+    $('people').innerHTML = (data || []).map((p) => `<tr><td>${avatar(p.avatar_url, p.username, 24)} ${esc(p.username)}</td>
+      <td><select data-role="${p.id}" aria-label="Role for ${esc(p.username)}" ${p.id === user.id ? 'disabled' : ''}>
+        ${['player', 'host', 'admin'].map((r) => `<option ${r === p.role ? 'selected' : ''}>${r}</option>`).join('')}</select></td></tr>`).join('');
+    document.querySelectorAll('[data-role]').forEach((s) => s.addEventListener('change', async () => {
+      const { error } = await sb.rpc('set_role', { p_user: s.dataset.role, p_role: s.value });
+      toast(error ? error.message : 'Saved', error ? 'bad' : '');
+    }));
+  }
+  async function flags() {
+    const { data } = await sb.from('clue_flags').select('id,note,resolved,clue_id,clues(clue,answer,active)').eq('resolved', false).order('created_at', { ascending: false });
+    $('flags').innerHTML = (data || []).map((f) => `<tr><td>${esc(f.clues?.clue)}</td><td>${esc(f.clues?.answer)}</td><td>${esc(f.note || '')}</td>
+      <td class="row"><button class="btn bad sm" data-off="${esc(f.clue_id)}" data-flag="${f.id}">Retire clue</button><button class="btn ghost sm" data-keep="${f.id}">Keep</button></td></tr>`).join('')
+      || '<tr><td colspan="4" class="muted">Nothing flagged.</td></tr>';
+    document.querySelectorAll('[data-off]').forEach((b) => b.addEventListener('click', async () => {
+      await sb.from('clues').update({ active: false }).eq('id', b.dataset.off);
+      await sb.from('clue_flags').update({ resolved: true }).eq('clue_id', b.dataset.off); flags(); }));
+    document.querySelectorAll('[data-keep]').forEach((b) => b.addEventListener('click', async () => {
+      await sb.from('clue_flags').update({ resolved: true }).eq('id', b.dataset.keep); flags(); }));
+  }
+  people(); flags();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,94 @@
+// Draws the public game state. Shared by the contestant page, the big board and the host console.
+import { esc, gp, avatar, timeLeft } from './app.js';
+
+export function boardHTML(st, { clickable = false, ddMarks = [] } = {}) {
+  if (!st.categories) return '';
+  const cats = st.categories.map((c) => `<div class="cat">${esc(c)}</div>`).join('');
+  let cells = '';
+  for (let r = 0; r < 5; r++) {
+    for (let c = 0; c < 6; c++) {
+      const taken = st.taken?.[c]?.[r];
+      const v = st.values[r];
+      const dd = ddMarks.some(([x, y]) => x === c && y === r);
+      const label = taken ? '' : gp(v);
+      cells += clickable && !taken
+        ? `<button class="cell${dd ? ' dd-mark' : ''}" data-col="${c}" data-row="${r}" aria-label="${esc(st.categories[c])} for ${gp(v)}${dd ? ', Daily Double' : ''}">${label}</button>`
+        : `<div class="cell${taken ? ' taken' : ''}">${label}</div>`;
+    }
+  }
+  return `<div class="board" role="grid" aria-label="Round ${st.round} board">${cats}${cells}</div>`;
+}
+
+export function podiumsHTML(players, st) {
+  const seated = players.filter((p) => p.seat).sort((a, b) => a.seat - b.seat);
+  const locked = st.clue?.locked || [];
+  return `<div class="podiums">${seated.map((p) => {
+    const cls = ['podium'];
+    if (st.control_seat === p.seat && (st.phase === 'board')) cls.push('control');
+    if (st.clue?.buzz_seat === p.seat) cls.push('buzzed');
+    if (locked.includes(p.seat)) cls.push('locked');
+    return `<div class="${cls.join(' ')}"><div class="pname">${avatar(p.avatar_url, p.name, 24)}${esc(p.name)}</div>
+      <div class="score${p.score < 0 ? ' neg' : ''}">${gp(p.score)}</div></div>`;
+  }).join('')}</div>`;
+}
+
+export function timerHTML(st) {
+  if (!st.timer) return '';
+  const left = timeLeft(st.timer);
+  const pct = Math.max(0, Math.min(100, (left / st.timer.ms) * 100));
+  return `<div class="timerbar" aria-hidden="true"><i style="width:${pct}%"></i></div>`;
+}
+
+export function clueHTML(st, players, { showAnswer = false, answer = '' } = {}) {
+  const c = st.clue;
+  if (!c) return '';
+  const buzzer = c.buzz_seat ? players.find((p) => p.seat === c.buzz_seat) : null;
+  if (st.phase === 'dd' && !c.text) {
+    return `<div class="clue-screen"><div class="clue-meta"><span>${esc(c.category)}</span><span>${gp(c.value)}</span></div>
+      <div class="dd-banner">DAILY<br>DOUBLE</div></div>`;
+  }
+  const media = c.media_url ? `<p class="muted" style="margin-top:16px">Listen for the 10-second clip</p>` : '';
+  const status = st.armed_seq ? `<p style="margin-top:14px"><span class="armed-dot"></span>Buzzers open</p>`
+    : buzzer ? `<p style="margin-top:14px;font-weight:700">${esc(buzzer.name)} buzzed in</p>` : '';
+  const ans = (c.answer || (showAnswer && answer)) ? `<div class="clue-answer">${esc(c.answer || answer)}</div>` : '';
+  return `<div class="clue-screen"><div class="clue-meta"><span>${esc(c.category)}</span><span>${c.dd ? 'Daily Double · ' + gp(c.wager) : gp(c.value)}</span></div>
+    <div class="clue-text">${esc(c.text)}</div>${media}${ans}${status}${timerHTML(st)}</div>`;
+}
+
+export function finalHTML(st, players) {
+  const f = st.final || {};
+  if (st.phase === 'final_category') {
+    return `<div class="clue-screen"><div class="clue-meta"><span>Final round</span><span></span></div>
+      <p class="muted" style="font-size:20px">The category is</p><div class="clue-text">${esc(f.category)}</div>
+      <p class="muted" style="margin-top:20px">Players above zero: make your wager.</p></div>`;
+  }
+  if (st.phase === 'final_clue') {
+    return `<div class="clue-screen"><div class="clue-meta"><span>${esc(f.category)}</span><span>Final</span></div>
+      <div class="clue-text">${esc(f.text)}</div>${f.locked ? '<p style="margin-top:16px;font-weight:700">Time\'s up</p>' : ''}${timerHTML(st)}</div>`;
+  }
+  if (st.phase === 'final_reveal' || st.phase === 'done') {
+    const rev = f.reveal || [];
+    return `<div class="panel"><h2>${esc(f.category)}</h2><p class="clue-text" style="font-size:22px">${esc(f.text || '')}</p>
+      ${f.answer ? `<p class="clue-answer" style="font-size:26px">${esc(f.answer)}</p>` : ''}
+      <div class="final-grid">${rev.map((r) => {
+        const p = players.find((x) => x.seat === r.seat);
+        return `<div class="final-card"><div class="pname" style="font-weight:700">${esc(p?.name || 'Seat ' + r.seat)}</div>
+          ${r.drawing ? `<img src="${esc(r.drawing)}" alt="${esc((p?.name || '') + "'s written answer")}">` : ''}
+          ${r.answer ? `<p style="font-size:20px;margin:8px 0">${esc(r.answer)}</p>` : ''}
+          ${r.correct == null ? '' : `<p style="font-weight:700;color:${r.correct ? 'var(--ok)' : 'var(--bad)'}">${r.correct ? 'Correct' : 'Wrong'} · wagered ${gp(r.wager || 0)}</p>`}
+        </div>`;
+      }).join('')}</div></div>`;
+  }
+  return '';
+}
+
+export function statusLine(st, players) {
+  const ctl = players.find((p) => p.seat === st.control_seat);
+  switch (st.phase) {
+    case 'lobby': return 'Waiting for the host to start.';
+    case 'board': return ctl ? `${ctl.name} picks the next clue.` : 'Pick a clue.';
+    case 'round_end': return st.round === 1 ? 'End of round one.' : 'End of round two. Final coming up.';
+    case 'done': return 'Game over.';
+    default: return '';
+  }
+}

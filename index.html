@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="img/favicon-64.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<title>OSRS Jeopardy</title>
+<meta name="description" content="Jeopardy-style trivia about Old School RuneScape. Join a game, buzz in, climb the hiscores.">
+<meta property="og:title" content="OSRS Jeopardy">
+<meta property="og:description" content="Trivia from every corner of Gielinor.">
+<meta property="og:image" content="img/emblem-1024.png">
+</head>
+<body>
+<header id="top"></header>
+<main class="wrap">
+  <section class="row" style="gap:28px;margin-top:36px">
+    <img src="img/emblem.svg" alt="" width="150" height="150">
+    <div class="stack" style="gap:6px;flex:1 1 320px">
+      <h1>OSRS Jeopardy</h1>
+      <p class="muted" style="margin:0;font-size:18px">Trivia from every corner of Gielinor. Sign in with Discord to join a game, buzz in, and climb the hiscores.</p>
+      <div class="row" id="cta" style="margin-top:10px"></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="live-h">
+    <h2 id="live-h">Games</h2>
+    <div id="games" class="stack"><p class="muted">Loading…</p></div>
+  </section>
+
+  <section id="hiscores" aria-labelledby="hs-h">
+    <h2 id="hs-h">Hiscores</h2>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-sort="lifetime_gp" aria-selected="true">Lifetime GP</button>
+      <button role="tab" data-sort="best_game_gp" aria-selected="false">Best game</button>
+      <button role="tab" data-sort="wins" aria-selected="false">Wins</button>
+    </div>
+    <div class="tablewrap panel" style="padding:0"><table>
+      <thead><tr><th class="num">#</th><th>Player</th><th class="num">Lifetime GP</th><th class="num">Best game</th><th class="num">Games</th><th class="num">Wins</th><th class="num">Right / wrong</th><th class="num">Finals right</th><th class="num">Fastest buzz</th></tr></thead>
+      <tbody id="hs"><tr><td colspan="9" class="muted">Loading…</td></tr></tbody>
+    </table></div>
+  </section>
+</main>
+<script type="module">
+import { sb, header, me, esc, gp, avatar, signIn } from './js/app.js';
+await header();
+const p = await me();
+const cta = document.getElementById('cta');
+if (!p) cta.innerHTML = `<button class="btn primary" id="si">Sign in with Discord</button>`;
+else if (p.role === 'host' || p.role === 'admin') cta.innerHTML = `<a class="btn primary" href="host.html" style="text-decoration:none">Host a new game</a>`;
+document.getElementById('si')?.addEventListener('click', signIn);
+
+// Games: open lobbies, games in progress, recent results
+const { data: games } = await sb.from('games').select('id,title,status,created_at,finished_at,profiles!games_host_id_fkey(username)')
+  .neq('status', 'abandoned').order('created_at', { ascending: false }).limit(12);
+const label = { lobby: 'Lobby open', round1: 'Round one', round2: 'Round two', final: 'Final', done: 'Finished' };
+document.getElementById('games').innerHTML = (games || []).length
+  ? games.map((g) => `<a class="panel row" style="text-decoration:none;color:var(--ink);justify-content:space-between" href="game.html?id=${g.id}">
+      <span><strong style="color:var(--gold)">${esc(g.title || 'Untitled game')}</strong> <span class="muted">· hosted by ${esc(g.profiles?.username || '?')}</span></span>
+      <span class="${g.status === 'done' ? 'muted' : ''}" style="font-weight:700">${label[g.status] || g.status}${g.status === 'lobby' ? ' · join' : g.status === 'done' ? '' : ' · watch'}</span></a>`).join('')
+  : `<p class="muted">No games yet.</p>`;
+
+// Hiscores
+const { data: rows } = await sb.from('hiscores').select('*');
+let sortKey = 'lifetime_gp';
+function draw() {
+  const list = (rows || []).slice().sort((a, b) => (b[sortKey] ?? 0) - (a[sortKey] ?? 0));
+  document.getElementById('hs').innerHTML = list.length ? list.map((r, i) => `<tr>
+    <td class="num">${i + 1}</td><td>${avatar(r.avatar_url, r.username, 24)} ${esc(r.username)}</td>
+    <td class="num">${gp(r.lifetime_gp)}</td><td class="num">${gp(r.best_game_gp)}</td><td class="num">${r.games_played}</td>
+    <td class="num">${r.wins}</td><td class="num">${r.correct} / ${r.wrong}</td><td class="num">${r.finals_correct}</td>
+    <td class="num">${r.fastest_buzz_ms != null ? r.fastest_buzz_ms + ' ms' : '–'}</td></tr>`).join('')
+    : `<tr><td colspan="9" class="muted">No finished games yet. Scores land here when the first game ends.</td></tr>`;
+}
+draw();
+document.querySelector('.tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-sort]'); if (!b) return;
+  sortKey = b.dataset.sort;
+  document.querySelectorAll('.tabs [data-sort]').forEach((x) => x.setAttribute('aria-selected', x === b));
+  draw();
+});
+</script>
+</body>
+</html>
