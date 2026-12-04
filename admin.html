@@ -15,7 +15,8 @@
 <header id="top"></header>
 <main class="wrap" style="padding-top:20px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
 <script type="module">
-import { sb, header, me, esc, toast, avatar } from './js/app.js';
+import { sb, header, me, esc, toast, avatar, clipUrl } from './js/app.js';
+import { FINAL_SONG } from './js/audio.js';
 await header();
 const user = await me();
 const main = document.getElementById('main');
@@ -32,6 +33,10 @@ if (!user || user.role !== 'admin') {
     <p class="muted" style="margin:0">Select every file in the <code>clips_upload</code> folder (Ctrl+A in the file picker). Files already uploaded are skipped.</p>
     <div class="row"><input type="file" id="clips" multiple accept="audio/mpeg,.mp3" aria-label="Music clip files"><button class="btn primary" id="up">Upload</button></div>
     <p id="clipmsg" class="muted" style="margin:0" role="status"></p></section>
+  <section class="panel stack"><h2 style="margin:0">Final song</h2>
+    <p class="muted" style="margin:0">Plays on the big board (and for anyone with music turned on) while players write their Final answers. Answers lock after 30 seconds, and the song stops there, so anything past 30 seconds is never heard. MP3 only. Uploading again replaces it; everyone has the new one within about ten minutes.</p>
+    <div class="row"><input type="file" id="song" accept="audio/mpeg,.mp3" aria-label="Final song MP3"><button class="btn primary" id="songup">Upload</button></div>
+    <div id="songnow"></div><p id="songmsg" class="muted" style="margin:0" role="status"></p></section>
   <section class="panel stack"><h2 style="margin:0">Who can host</h2>
     <p class="muted" style="margin:0">People appear here after they sign in once.</p>
     <div class="tablewrap"><table><thead><tr><th>Player</th><th>Role</th></tr></thead><tbody id="people"></tbody></table></div></section>
@@ -98,7 +103,22 @@ if (!user || user.role !== 'admin') {
     document.querySelectorAll('[data-keep]').forEach((b) => b.addEventListener('click', async () => {
       await sb.from('clue_flags').update({ resolved: true }).eq('id', b.dataset.keep); flags(); }));
   }
-  people(); flags();
+  async function songNow() {
+    const { data } = await sb.storage.from('clips').list('site', { search: 'final-song' });
+    const f = (data || []).find((o) => o.name === 'final-song.mp3');
+    document.getElementById('songnow').innerHTML = f
+      ? `<p style="margin:0 0 6px">Current song, uploaded ${new Date(f.updated_at || f.created_at).toLocaleString()}:</p><audio controls preload="none" src="${clipUrl(FINAL_SONG)}?v=${Date.now()}"></audio>`
+      : '<p class="muted" style="margin:0">No song uploaded yet, so the Final runs in silence.</p>';
+  }
+  $('songup').addEventListener('click', async () => {
+    const f = $('song').files[0]; if (!f) return toast('Pick an MP3 first', 'bad');
+    if (f.size > 20 * 1024 * 1024) return toast('That file is over 20 MB. Trim it to the 30 seconds you need.', 'bad');
+    $('songmsg').textContent = 'Uploading…';
+    const { error } = await sb.storage.from('clips').upload(FINAL_SONG, f, { contentType: 'audio/mpeg', upsert: true, cacheControl: '600' });
+    $('songmsg').textContent = error ? 'Upload failed: ' + error.message : 'Uploaded.';
+    if (!error) songNow();
+  });
+  people(); flags(); songNow();
 }
 </script>
 </body>

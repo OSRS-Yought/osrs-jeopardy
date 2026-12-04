@@ -136,6 +136,7 @@ create table if not exists public.games (
   status       text not null default 'lobby'
                check (status in ('lobby', 'round1', 'round2', 'final', 'done', 'abandoned')),
   public_state jsonb not null default '{}'::jsonb,   -- everything spectators/contestants may see
+  is_test      boolean not null default false,       -- test games stay off the hiscores and don't use up clues
   created_at   timestamptz not null default now(),
   started_at   timestamptz,
   finished_at  timestamptz
@@ -292,7 +293,7 @@ select p.id as user_id, p.username, p.avatar_url,
        min(gp.best_reaction_ms)                            as fastest_buzz_ms,
        count(*) filter (where gp.final_correct)            as finals_correct
   from public.game_players gp
-  join public.games g on g.id = gp.game_id and g.status = 'done'
+  join public.games g on g.id = gp.game_id and g.status = 'done' and not g.is_test
   join public.profiles p on p.id = gp.user_id
   join lateral (select max(score) as top from public.game_players x
                  where x.game_id = gp.game_id and x.seat is not null) w on true

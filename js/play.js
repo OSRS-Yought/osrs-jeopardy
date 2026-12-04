@@ -1,6 +1,7 @@
 // Contestant page, spectator page and big-board view (?view=board) for one game.
 import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft } from './app.js';
 import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine } from './render.js';
+import { createAudio, mountPanel } from './audio.js';
 
 const id = qs('id');
 const bigBoard = qs('view') === 'board';
@@ -10,7 +11,7 @@ const user = await me();
 
 let game = null, players = [], st = {};
 const armSeen = new Map();          // seq -> performance.now() when this browser first learned buzzers were armed
-let lockoutUntil = 0, myBuzzSeq = 0, lastPlayNonce = null, soundOn = false, audio = null;
+let lockoutUntil = 0, myBuzzSeq = 0, lastPlayNonce = null;
 
 const $ = (s) => document.getElementById(s);
 if (!id) { $('stage').innerHTML = '<p>No game picked. <a href="./">Back to the games list</a>.</p>'; throw new Error('no id'); }
@@ -22,7 +23,13 @@ async function loadGame() {
 }
 await loadGame();
 players = await loadPlayers(id);
-$('title').textContent = game.title || 'Game';
+$('title').textContent = (game.title || 'Game') + (game.is_test ? ' (test game)' : '');
+const where = bigBoard ? 'board' : (user && players.some((x) => x.user_id === user.id) ? 'player' : 'spectator');
+const audio = createAudio(where);
+audio.onBlocked = () => toast('Click anywhere on the page once so the browser allows sound.');
+mountPanel($('sound-panel'), audio, where);
+lastPlayNonce = st.play_nonce || 0;
+let prev = JSON.parse(JSON.stringify(st));
 
 const mine = () => players.find((p) => user && p.user_id === user.id);
 const mySeat = () => mine()?.seat || null;
@@ -45,7 +52,6 @@ function render() {
   else if (st.categories) stage.innerHTML = boardHTML(st) + `<p class="muted" style="margin:10px 0 0">${esc(statusLine(st, players))}</p>`;
   $('podiums').innerHTML = game.status === 'lobby' ? '' : podiumsHTML(players, st);
   renderMe();
-  maybePlay();
 }
 
 function renderLobby() {
@@ -63,7 +69,7 @@ function renderLobby() {
   $('join-si')?.addEventListener('click', signIn);
   $('join')?.addEventListener('click', async () => {
     const { error } = await sb.from('game_players').insert({ game_id: id, user_id: user.id });
-    if (error) toast(error.message, 'bad'); else { players = await loadPlayers(id); render(); }
+    if (error) toast(error.message, 'bad'); else { audio.fx('join'); players = await loadPlayers(id); render(); }
   });
   $('leave')?.addEventListener('click', async () => {
     await sb.from('game_players').delete().eq('game_id', id).eq('user_id', user.id);
@@ -102,10 +108,11 @@ async function press() {
   if (!seat || !c || c.dd || st.phase !== 'clue' || c.locked?.includes(seat)) return;
   const now = performance.now();
   const seq = st.armed_seq;
-  if (!seq || !armSeen.has(seq)) { lockoutUntil = now + 250; flashLock(); return; } // early: 250 ms lockout, restarts on every early press
-  if (now < lockoutUntil) { lockoutUntil = now + 250; flashLock(); return; }
+  if (!seq || !armSeen.has(seq)) { lockoutUntil = now + 250; audio.fx('lockout'); flashLock(); return; } // early: 250 ms lockout, restarts on every early press
+  if (now < lockoutUntil) { lockoutUntil = now + 250; audio.fx('lockout'); flashLock(); return; }
   if (myBuzzSeq === seq) return;
   myBuzzSeq = seq;
+  audio.fx('press');
   const reaction = Math.round(now - armSeen.get(seq));
   const { error } = await sb.rpc('buzz', { p_game: id, p_seq: seq, p_reaction: Math.min(reaction, 9999) });
   if (error && !/not armed/i.test(error.message)) toast(error.message, 'bad');
@@ -130,7 +137,7 @@ function renderFinalControls(el, meP) {
       e.preventDefault();
       const v = Math.floor(Number($('w').value));
       const { error } = await sb.rpc('submit_final', { p_game: id, p_wager: v, p_answer: null, p_drawing: null });
-      if (error) toast(error.message, 'bad'); else { finalDraft.wagerSent = true; renderMe(); }
+      if (error) toast(error.message, 'bad'); else { audio.fx('wager'); finalDraft.wagerSent = true; renderMe(); }
     });
     return;
   }
@@ -169,25 +176,30 @@ function renderFinalControls(el, meP) {
   }
 }
 
-// ── music clip (big board view plays it; it's the window the host screen-shares) ──
-function maybePlay() {
-  if (!bigBoard) return;
-  $('sound').classList.toggle('hidden', soundOn);
-  if (st.play_nonce && st.play_nonce !== lastPlayNonce && st.clue?.media_url) {
-    if (lastPlayNonce !== null && soundOn) { audio?.pause(); audio = new Audio(st.clue.media_url); audio.play().catch(() => toast('Click "Turn on sound" first', 'bad')); }
-    lastPlayNonce = st.play_nonce;
-  } else if (lastPlayNonce === null) lastPlayNonce = st.play_nonce || 0;
+// ── sounds driven by what the host does ──
+function sounds(before, now) {
+  if (now.play_nonce && now.play_nonce !== lastPlayNonce) { lastPlayNonce = now.play_nonce; if (now.clue?.media_url) audio.playClip(now.clue.media_url); }
+  if (now.clue?.id !== before.clue?.id || !now.clue) audio.stopClip();
+  if (now.phase === 'dd' && before.phase !== 'dd') audio.fx('dd');
+  else if (now.clue && now.clue.id !== before.clue?.id) audio.fx('pick');
+  if (now.armed_seq && !before.armed_seq) audio.fx('open');
+  if (now.clue?.buzz_seat && now.clue.buzz_seat !== before.clue?.buzz_seat) audio.fx('buzzIn');
+  if (now.last && now.last.n !== before.last?.n) audio.fx(now.last.kind === 'right' ? 'right' : now.last.kind === 'wrong' ? 'wrong' : 'timeUp');
+  if (now.phase === 'round_end' && before.phase !== 'round_end') audio.fx('roundEnd');
+  if (now.phase === 'final_clue' && before.phase !== 'final_clue') audio.startSong();
+  if ((now.final?.locked && !before.final?.locked) || (before.phase === 'final_clue' && now.phase !== 'final_clue')) { audio.stopSong(); if (now.final?.locked) audio.fx('locked'); }
+  if (now.phase === 'final_reveal' && before.phase !== 'final_reveal') audio.fx('reveal');
+  if (now.phase === 'done' && before.phase !== 'done') audio.fx('gameOver');
 }
-$('sound-btn').addEventListener('click', () => { soundOn = true; new Audio().play().catch(() => {}); maybePlay(); });
 
 // ── live updates ──
 watchGame(id, async (kind, row) => {
-  if (kind === 'game') { game = row; st = row.public_state || {}; if (st.phase !== 'final_clue') $('me').dataset.final = ''; }
+  if (kind === 'game') { game = row; st = row.public_state || {}; if (st.phase !== 'final_clue') $('me').dataset.final = ''; sounds(prev, st); prev = JSON.parse(JSON.stringify(st)); }
   else players = await loadPlayers(id);
   render();
 });
 if (user) gameChannel(id, {
-  arm: ({ seq }) => { if (!armSeen.has(seq)) armSeen.set(seq, performance.now()); if (st.armed_seq !== seq) { st.armed_seq = seq; } renderMe(); },
+  arm: ({ seq }) => { if (!armSeen.has(seq)) armSeen.set(seq, performance.now()); if (st.armed_seq !== seq) { st.armed_seq = seq; audio.fx('open'); prev.armed_seq = seq; } renderMe(); },
 }).catch(() => {});
 setInterval(() => {
   const bar = document.querySelector('.timerbar i');

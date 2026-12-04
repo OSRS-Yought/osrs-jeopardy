@@ -55,12 +55,12 @@ else if (p.role === 'host' || p.role === 'admin') cta.innerHTML = `<a class="btn
 document.getElementById('si')?.addEventListener('click', signIn);
 
 // Games: open lobbies, games in progress, recent results
-const { data: games } = await sb.from('games').select('id,title,status,created_at,finished_at,profiles!games_host_id_fkey(username)')
+const { data: games } = await sb.from('games').select('id,title,status,is_test,created_at,finished_at,profiles!games_host_id_fkey(username)')
   .neq('status', 'abandoned').order('created_at', { ascending: false }).limit(12);
 const label = { lobby: 'Lobby open', round1: 'Round one', round2: 'Round two', final: 'Final', done: 'Finished' };
 document.getElementById('games').innerHTML = (games || []).length
   ? games.map((g) => `<a class="panel row" style="text-decoration:none;color:var(--ink);justify-content:space-between" href="game.html?id=${g.id}">
-      <span><strong style="color:var(--gold)">${esc(g.title || 'Untitled game')}</strong> <span class="muted">· hosted by ${esc(g.profiles?.username || '?')}</span></span>
+      <span><strong style="color:var(--gold)">${esc(g.title || 'Untitled game')}</strong> <span class="muted">· hosted by ${esc(g.profiles?.username || '?')}${g.is_test ? ' · test game' : ''}</span></span>
       <span class="${g.status === 'done' ? 'muted' : ''}" style="font-weight:700">${label[g.status] || g.status}${g.status === 'lobby' ? ' · join' : g.status === 'done' ? '' : ' · watch'}</span></a>`).join('')
   : `<p class="muted">No games yet.</p>`;
 
