@@ -1,9 +1,9 @@
 // Host console: create a game, seat players, build the board, then run it.
-import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES } from './app.js?v=1796438973';
-import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues } from './render.js?v=1796438973';
-import { info } from './categories.js?v=1796438973';
-import { loadPool, buildGame, fillable, forPlayers } from './builder.js?v=1796438973';
-import { createAudio, mountPanel } from './audio.js?v=1796438973';
+import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES } from './app.js?v=1796439056';
+import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML } from './render.js?v=1796439056';
+import { info } from './categories.js?v=1796439056';
+import { loadPool, buildGame, fillable, forPlayers } from './builder.js?v=1796439056';
+import { createAudio, mountPanel } from './audio.js?v=1796439056';
 
 await header();
 const user = await me();
@@ -284,7 +284,8 @@ function clueControls(c) {
   return {
     bar: `<div class="bar-info">${ans}${buzzInfo}</div><div class="bar-btns">${btns}<button class="btn ghost sm" id="flag" title="Flag this clue as bad">Flag clue</button></div>`,
     visual: `<div class="clue-screen"><div class="clue-meta"><span>${esc(cl.category)}</span><span>${cl.dd ? 'Daily Double' + (cl.wager != null ? ' · ' + gp(cl.wager) : '') : gp(cl.value)}</span></div>
-      <div class="clue-text">${esc(c?.clue || '')}</div>${timerHTML(st)}</div>` };
+      <div class="clue-text">${esc(c?.clue || '')}</div>
+      ${st.phase === 'reveal' && c ? `<div class="clue-answer">${esc(c.answer)}</div>${creditHTML(cl.by)}` : ''}${timerHTML(st)}</div>` };
 }
 
 const creditNote = (c) => (c?.suggested_by ? `<span class="muted note">Clue by <strong>${esc(byOf(c).name)}</strong>, credited on the reveal</span>` : '');
