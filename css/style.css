@@ -256,3 +256,6 @@ body.contestant main.wrap { grid-template-rows: auto minmax(150px, 1fr) auto aut
 .clue-by { margin: 8px 0 0; color: #dfe5ff; font-size: clamp(14px, 1.3vw, 20px); }
 .clue-by strong { color: var(--gold-hi); }
 body.bigboard .clue-by { font-size: clamp(16px, 1.6vw, 30px); }
+.sound-gate { position: fixed; z-index: 50; right: 16px; bottom: 16px; background: var(--gold); color: var(--line); border: 0; border-radius: 99px;
+  font: 800 16px/1 inherit; font-family: inherit; padding: 14px 22px; box-shadow: 0 6px 24px rgba(0,0,0,.45); cursor: pointer; }
+.sound-gate[hidden] { display: none; }

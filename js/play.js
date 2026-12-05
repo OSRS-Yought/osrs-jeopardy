@@ -1,7 +1,7 @@
 // Contestant page, spectator page and big-board view (?view=board) for one game.
-import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink } from './app.js?v=1796439056';
-import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues } from './render.js?v=1796439056';
-import { createAudio, mountPanel } from './audio.js?v=1796439056';
+import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink } from './app.js?v=1796439258';
+import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues } from './render.js?v=1796439258';
+import { createAudio, mountPanel } from './audio.js?v=1796439258';
 
 const id = qs('id');
 const bigBoard = qs('view') === 'board';
@@ -33,8 +33,19 @@ const crownMap = await crowns();
 $('title').innerHTML = esc(game.title || 'Game') + (game.is_test ? ' <span class="testtag">TEST</span>' : '');
 const where = bigBoard ? 'board' : (user && players.some((x) => x.user_id === user.id) ? 'player' : 'spectator');
 const audio = createAudio(where);
-audio.onBlocked = () => toast('Click anywhere on the page once so the browser allows sound.');
+// Browsers keep a page silent until someone clicks it once. Pages that play music (the stream view, spectators)
+// show a button until then, so the host can't go live with a silent stream window.
+const gate = document.createElement('button');
+gate.className = 'sound-gate'; gate.type = 'button'; gate.textContent = 'Click to turn on sound';
+gate.hidden = true; document.body.appendChild(gate);
+const showGate = () => { gate.hidden = audio.unlocked || !audio.settings.local || audio.settings.master <= 0; };
+gate.addEventListener('click', () => setTimeout(showGate, 50));
+audio.onBlocked = () => { gate.hidden = false; };
+audio.onUnlock = () => setTimeout(showGate, 50);
+setTimeout(showGate, 400);
 mountPanel($('sound-panel'), audio, where);
+// Opened or reloaded during the Final: join the song where it should be (the timer id carries the host's start time).
+if (st.phase === 'final_clue' && !st.final?.locked && /^f\d+$/.test(st.timer?.id || '')) audio.startSong(Math.max(0, Date.now() - +st.timer.id.slice(1)));
 if (!bigBoard && user && (game.host_id === user.id || user.role === 'admin')) {
   const b = document.createElement('a');
   b.className = 'btn primary sm'; b.style.textDecoration = 'none'; b.textContent = 'Open stream view';

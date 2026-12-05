@@ -1,6 +1,6 @@
 // Sound: per-person settings, music clues, the Final song (uploaded by the admin), and synthesized sound effects.
 // Settings live in this browser only.
-import { clipUrl } from './app.js?v=1796439056';
+import { clipUrl } from './app.js?v=1796439258';
 
 const KEY = 'osrsj-audio-v2';
 export const FINAL_SONG = 'site/final-song.mp3';     // storage path the admin page uploads to
@@ -53,7 +53,7 @@ const FILES = { dd: 'sounds/daily-double.mp3' };
 
 export function createAudio(where) {
   let s = load(where);
-  let ctx = null, clip = null, song = null;
+  let ctx = null, clip = null, song = null, pendingSong = null;
   const buffers = {};
   function loadFiles() {
     for (const [name, url] of Object.entries(FILES)) {
@@ -68,6 +68,9 @@ export function createAudio(where) {
 
   function unlock() {
     try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); loadFiles(); } catch (e) {}
+    // The browser refused the Final song before anyone clicked: start it now, at the point it should have reached.
+    if (pendingSong) { const p = pendingSong; pendingSong = null; api.startSong(p.offsetMs + (performance.now() - p.at)); }
+    api.onUnlock?.();
   }
   window.addEventListener('pointerdown', unlock, { passive: true });
   window.addEventListener('keydown', unlock, { passive: true });
@@ -76,6 +79,8 @@ export function createAudio(where) {
 
   const api = {
     get settings() { return s; },
+    /** true once this page may play sound (the browser needs one click or key press first) */
+    get unlocked() { return !!ctx && ctx.state === 'running'; },
     set(patch) {
       s = { ...s, ...patch };
       try { localStorage.setItem(KEY + '-' + where, JSON.stringify(s)); } catch (e) {}
@@ -113,11 +118,18 @@ export function createAudio(where) {
       song = new Audio(clipUrl(FINAL_SONG) + '?v=' + Math.floor(Date.now() / 600000)); // refreshes within 10 minutes of a new upload
       song.volume = musicVol('theme');
       song.addEventListener('error', () => { song = null; }); // no song uploaded yet: stay silent
+      if (offsetMs >= 30000) { song = null; return; }
       if (offsetMs > 300) song.addEventListener('loadedmetadata', () => { try { song.currentTime = offsetMs / 1000; } catch (e) {} }, { once: true });
-      song.play().catch(() => api.onBlocked?.());
+      const started = performance.now(), el = song;
+      song.play().catch((err) => {
+        if (song !== el) return;
+        song = null;
+        if (err?.name === 'NotAllowedError') { pendingSong = { offsetMs, at: started }; api.onBlocked?.(); }
+      });
     },
-    stopSong() { if (song) { song.pause(); song = null; } },
+    stopSong() { pendingSong = null; if (song) { song.pause(); song = null; } },
     onBlocked: null,
+    onUnlock: null,
   };
   return api;
 }
