@@ -1,5 +1,5 @@
 // Draws the public game state. Shared by the contestant page, the big board and the host console.
-import { esc, gp, avatar, timeLeft } from './app.js?v=1796430630';
+import { esc, gp, avatar, timeLeft } from './app.js?v=1796430759';
 
 export function boardHTML(st, { clickable = false, ddMarks = [] } = {}) {
   if (!st.categories) return '';
@@ -107,4 +107,25 @@ export function introHTML(st) {
     ? `<div class="intro-cap"><span class="cap-k">${st.round === 2 ? 'Round two' : 'Round one'}</span><span class="cap-n">Here are the categories</span></div>`
     : `<div class="intro-cap"><span class="cap-k">${i + 1} of 6</span><span class="cap-n">${esc(st.categories[i])}</span>${st.intro.blurbs?.[i] ? `<span class="cap-b">${esc(st.intro.blurbs[i])}</span>` : ''}</div>`;
   return `<div class="intro-wrap"><div class="board" aria-label="Categories being revealed">${cats}${cells}</div>${cap}</div>`;
+}
+
+// Fit clue text to the screen. On the stream view (fixed height), use the largest size that fits.
+// Elsewhere, long clues get a smaller size so a paragraph doesn't fill a phone.
+export function fitClues(root) {
+  root.querySelectorAll('.clue-screen').forEach((box) => {
+    const texts = [...box.querySelectorAll('.clue-text')];
+    if (!texts.length) return;
+    texts.forEach((t) => { t.style.fontSize = ''; });
+    const base = texts.map((t) => parseFloat(getComputedStyle(t).fontSize));
+    const scale = (k) => texts.forEach((t, i) => { t.style.fontSize = (base[i] * k) + 'px'; });
+    if (getComputedStyle(box).overflowY !== 'hidden') {
+      texts.forEach((t, i) => { const len = t.textContent.length; if (len > 110) t.style.fontSize = Math.max(14, base[i] * Math.sqrt(110 / len)) + 'px'; });
+      return;
+    }
+    const fits = () => box.scrollHeight <= box.clientHeight + 1;
+    scale(1); if (fits()) return;
+    let lo = 0.15, hi = 1;
+    for (let n = 0; n < 9; n++) { const mid = (lo + hi) / 2; scale(mid); if (fits()) lo = mid; else hi = mid; }
+    scale(lo);
+  });
 }

@@ -1,7 +1,7 @@
 // Contestant page, spectator page and big-board view (?view=board) for one game.
-import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP } from './app.js?v=1796430630';
-import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML } from './render.js?v=1796430630';
-import { createAudio, mountPanel } from './audio.js?v=1796430630';
+import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP } from './app.js?v=1796430759';
+import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues } from './render.js?v=1796430759';
+import { createAudio, mountPanel } from './audio.js?v=1796430759';
 
 const id = qs('id');
 const bigBoard = qs('view') === 'board';
@@ -75,7 +75,10 @@ function render() {
   else if (st.categories) stage.innerHTML = boardHTML(st) + `<p class="muted statusline" style="margin:10px 0 0">${esc(statusLine(st, players))}</p>`;
   $('podiums').innerHTML = game.status === 'lobby' ? '' : podiumsHTML(players, st);
   renderMe();
+  fitClues(stage);
 }
+window.addEventListener('resize', () => fitClues($('stage')));
+document.fonts?.ready.then(() => fitClues($('stage')));
 
 function renderLobby() {
   const el = $('lobby');
