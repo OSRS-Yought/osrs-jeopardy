@@ -54,6 +54,9 @@ if (!pid) {
       <div class="row" style="gap:20px">${avatar(prof.avatar_url, prof.username, 96)}
         <div class="stack" style="gap:4px"><h1 style="margin:0" id="nm">${esc(prof.username)}</h1>
           <p class="muted" style="margin:0">${prof.role === 'admin' ? 'Admin · ' : prof.role === 'host' ? 'Host · ' : ''}Joined ${new Date(prof.created_at).toLocaleDateString()}${rank ? ` · #${rank} on the hiscores` : ''}</p></div></div>
+      ${!own && user?.role === 'admin' ? `<form id="arename" class="panel row" style="margin-top:20px">
+          <label for="an">Display name (admin)</label><input id="an" type="text" maxlength="32" required value="${esc(prof.username)}" style="flex:1 1 240px">
+          <button class="btn primary">Save name</button></form>` : ''}
       ${own ? `<form id="rename" class="panel row" style="margin-top:20px">
           <label for="nn">Display name</label><input id="nn" type="text" maxlength="32" required value="${esc(prof.username)}" style="flex:1 1 240px">
           <button class="btn primary">Save name</button>
@@ -81,6 +84,12 @@ if (!pid) {
       const { error } = await sb.from('profiles').update({ username: name }).eq('id', user.id);
       if (error) return toast(error.message, 'bad');
       document.getElementById('nm').textContent = name; const w = document.querySelector('.who-name'); if (w) w.textContent = name; toast('Name saved');
+    });
+    document.getElementById('arename')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const { error } = await sb.rpc('admin_set_name', { p_user: pid, p_name: document.getElementById('an').value });
+      if (error) return toast(error.message, 'bad');
+      document.getElementById('nm').textContent = document.getElementById('an').value.trim(); toast('Name saved');
     });
     document.getElementById('dav')?.addEventListener('click', async () => {
       const { data: { user: au } } = await sb.auth.getUser();

@@ -72,6 +72,14 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
 
+create or replace function public.admin_set_name(p_user uuid, p_name text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'Admins only'; end if;
+  if char_length(btrim(coalesce(p_name, ''))) not between 1 and 32 then raise exception 'Names are 1 to 32 characters'; end if;
+  update public.profiles set username = btrim(p_name) where id = p_user;
+end $$;
+
 -- ───────────────────────────── clue bank ─────────────────────────────
 create table if not exists public.clues (
   id           text primary key,              -- e.g. 'who-said-it:9869893125'

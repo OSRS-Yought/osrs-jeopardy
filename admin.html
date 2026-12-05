@@ -41,9 +41,9 @@ if (!user || user.role !== 'admin') {
     <p class="muted" style="margin:0">Deleting a game removes its players and scores (so it drops off the hiscores and profiles), buzzes, log and hidden board. Flags raised during it are kept.</p>
     <label class="row" style="gap:8px;font-weight:400"><input type="checkbox" id="forget" checked style="width:20px;height:20px"> Also put the clues it used back in the host's pool</label>
     <div class="tablewrap"><table><thead><tr><th>Game</th><th>Host</th><th>Status</th><th>Created</th><th></th></tr></thead><tbody id="games"></tbody></table></div></section>
-  <section class="panel stack"><h2 style="margin:0">Who can host</h2>
-    <p class="muted" style="margin:0">People appear here after they sign in once.</p>
-    <div class="tablewrap"><table><thead><tr><th>Player</th><th>Role</th></tr></thead><tbody id="people"></tbody></table></div></section>
+  <section class="panel stack"><h2 style="margin:0">Players</h2>
+    <p class="muted" style="margin:0">People appear here after they sign in once. Change a display name or who can host.</p>
+    <div class="tablewrap"><table><thead><tr><th>Player</th><th>Display name</th><th>Role</th></tr></thead><tbody id="people"></tbody></table></div></section>
   <section class="panel stack"><h2 style="margin:0">Flagged clues</h2>
     <div class="tablewrap"><table><thead><tr><th>Clue</th><th>Answer</th><th>Note</th><th></th></tr></thead><tbody id="flags"></tbody></table></div></section>`;
 
@@ -88,9 +88,15 @@ if (!user || user.role !== 'admin') {
 
   async function people() {
     const { data } = await sb.from('profiles').select('id,username,avatar_url,role,last_seen').order('last_seen', { ascending: false });
-    $('people').innerHTML = (data || []).map((p) => `<tr><td>${avatar(p.avatar_url, p.username, 24)} ${esc(p.username)}</td>
+    $('people').innerHTML = (data || []).map((p) => `<tr><td><a href="profile.html?id=${p.id}" style="color:var(--ink)">${avatar(p.avatar_url, p.username, 24)} ${esc(p.username)}</a></td>
+      <td><form class="row" data-rename="${p.id}" style="gap:6px;flex-wrap:nowrap"><input type="text" maxlength="32" required value="${esc(p.username)}" aria-label="Display name for ${esc(p.username)}" style="width:200px"><button class="btn ghost sm">Save</button></form></td>
       <td><select data-role="${p.id}" aria-label="Role for ${esc(p.username)}" ${p.id === user.id ? 'disabled' : ''}>
         ${['player', 'host', 'admin'].map((r) => `<option ${r === p.role ? 'selected' : ''}>${r}</option>`).join('')}</select></td></tr>`).join('');
+    document.querySelectorAll('[data-rename]').forEach((f) => f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const { error } = await sb.rpc('admin_set_name', { p_user: f.dataset.rename, p_name: f.querySelector('input').value });
+      toast(error ? error.message : 'Name saved', error ? 'bad' : ''); if (!error) people();
+    }));
     document.querySelectorAll('[data-role]').forEach((s) => s.addEventListener('change', async () => {
       const { error } = await sb.rpc('set_role', { p_user: s.dataset.role, p_role: s.value });
       toast(error ? error.message : 'Saved', error ? 'bad' : '');
