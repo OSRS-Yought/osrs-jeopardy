@@ -98,7 +98,8 @@ function renderLobby() {
       <p class="muted" style="margin:0">Everyone who joins the lobby shows up here. Pick 1 to 6 contestants.</p>
       <ul class="plist">${players.map((p) => `<li>${avatar(p.avatar_url, p.name)}<span style="flex:1">${esc(p.name)}</span>
         <label class="row" style="gap:6px"><input type="checkbox" data-seat="${p.user_id}" ${p.seat ? 'checked' : ''} ${!p.seat && count >= 6 ? 'disabled' : ''} style="width:22px;height:22px"> Playing</label></li>`).join('') || '<li class="muted">Nobody yet. Share the player link.</li>'}</ul>
-      <button class="btn ghost sm" id="refresh" style="align-self:flex-start">Refresh list</button></div>
+      <div class="row"><button class="btn ghost sm" id="refresh">Refresh list</button>
+        ${players.some((p) => p.user_id === user.id) ? '' : '<button class="btn ghost sm" id="joinme">Add me as a player</button>'}</div></div>
     <div class="panel stack"><h2 style="margin:0">2 · Build the board</h2>
       ${pool ? buildControls() : `<p class="muted" style="margin:0">Loads the clue bank (hosts only), then picks categories. Clues you've already seen as host are skipped.</p><button class="btn primary" id="loadpool" style="align-self:flex-start">Load clue bank</button>`}
       <div id="preview">${draft ? previewHTML() : ''}</div></div>
@@ -108,6 +109,11 @@ function renderLobby() {
   </div><div class="stack">${linksHTML()}<div class="panel"><button class="btn ghost sm" id="abandon">Cancel this game</button></div></div></div>`;
   main.querySelectorAll('[data-seat]').forEach((cb) => cb.addEventListener('change', () => toggleSeat(cb.dataset.seat, cb.checked)));
   $('refresh').addEventListener('click', async () => { players = await loadPlayers(id); render(); });
+  $('joinme')?.addEventListener('click', async () => {
+    const { error } = await sb.from('game_players').insert({ game_id: id, user_id: user.id });
+    if (error) return toast(error.message, 'bad');
+    players = await loadPlayers(id); render();
+  });
   $('loadpool')?.addEventListener('click', async (e) => {
     e.target.disabled = true; e.target.textContent = 'Loading…';
     try { pool = await loadPool(user.id, (n) => (e.target.textContent = `Loading… ${n} clues`)); } catch (err) { toast(err.message, 'bad'); }
