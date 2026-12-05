@@ -1,9 +1,9 @@
 // Host console: create a game, seat players, build the board, then run it.
-import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES } from './app.js?v=1796430924';
-import { boardHTML, podiumsHTML, timerHTML, introHTML } from './render.js?v=1796430924';
-import { info } from './categories.js?v=1796430924';
-import { loadPool, buildGame, fillable } from './builder.js?v=1796430924';
-import { createAudio, mountPanel } from './audio.js?v=1796430924';
+import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES } from './app.js?v=1796431157';
+import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues } from './render.js?v=1796431157';
+import { info } from './categories.js?v=1796431157';
+import { loadPool, buildGame, fillable } from './builder.js?v=1796431157';
+import { createAudio, mountPanel } from './audio.js?v=1796431157';
 
 await header();
 const user = await me();
@@ -66,7 +66,8 @@ async function loadAll() {
 }
 await loadAll();
 channel = await gameChannel(id).catch(() => null);
-mountPanel($('snd'), audio, 'host');
+const sndEl = $('snd');
+mountPanel(sndEl, audio, 'host');
 
 async function save(patch = {}) {
   st = { ...st, ...patch };
@@ -95,17 +96,17 @@ function render() {
 }
 
 function linksHTML() {
-  return `<div class="panel stack"><button class="btn primary" id="streamview" type="button">Open stream view</button>
-    <p class="muted" style="margin:0;font-size:14px">Share that window in Discord, with sound on. Never share this console: it shows the answers.</p>
-    <div class="row" style="gap:8px"><button class="btn ghost sm" id="copyjoin" type="button">Copy player link</button>
-      <button class="btn ghost sm" id="openplayer" type="button">Open player view</button></div>
-    <p class="muted" style="margin:0;font-size:14px">Players can also find this game in the Games list on the home page.</p></div>`;
+  return `<div class="panel stack links"><button class="btn primary" id="streamview" type="button">Open stream view</button>
+    <p class="muted tiny">Share that window in Discord with sound on. Never share this console.</p>
+    <div class="row" style="gap:6px"><button class="btn ghost sm" id="copyjoin" type="button">Copy player link</button>
+      <button class="btn ghost sm" id="openplayer" type="button">Player view</button></div></div>`;
 }
 
 function dangerHTML() {
   if (game.status === 'done' && user.role !== 'admin') return '';
-  return `<div class="panel stack"><button class="btn bad sm" id="delgame" type="button" style="align-self:flex-start">Delete this game</button>
-    <p class="muted" style="margin:0;font-size:14px">Removes the game, its players and scores, buzzes and log. ${game.is_test ? '' : 'Clues it used go back in your pool.'}</p></div>`;
+  return `<details class="panel more"><summary>More</summary><div class="stack" style="margin-top:10px">
+    <button class="btn bad sm" id="delgame" type="button" style="align-self:flex-start">Delete this game</button>
+    <p class="muted tiny">Removes the game, its players and scores, buzzes and log. ${game.is_test ? '' : 'Clues it used go back in your pool.'}</p></div></details>`;
 }
 
 function renderLobby() {
@@ -202,30 +203,33 @@ function roundState(round, control) {
 function current() { return st.clue ? answers.get(st.clue.id) : null; }
 
 function renderRun() {
+  document.body.classList.add('run');
   const c = current();
-  let stage = '';
+  let bar = '', visual = '', scroll = false;
   if (st.phase === 'intro') {
-    const i = st.intro.i, name = st.categories[i], inf = info(name);
-    stage = introHTML(st) + (i < 0
-      ? `<div class="host-answer"><div class="muted" style="color:#9fe7bb">Say something like</div>
-          <div>"Welcome to ${esc(game.title || 'OSRS Jeopardy')}. Here are your ${st.round === 2 ? 'round two ' : ''}categories."</div></div>`
-      : `<div class="host-answer"><div class="muted" style="color:#9fe7bb">Read out</div><div style="font-size:20px">"${esc(name)}." ${esc(inf.blurb)}</div>
-          ${inf.host ? `<div class="muted" style="color:#9fe7bb;margin-top:8px">Judging (only you see this)</div><div>${esc(inf.host)}</div>` : ''}</div>`)
-      + `<div class="ctrl">${i < 5 ? `<button class="btn primary" id="nextcat">${i < 0 ? 'Show the first category' : 'Next category'}</button>` : ''}
-          <button class="btn ${i >= 5 ? 'primary' : 'ghost'}" id="startround">${i >= 5 ? 'Start the round' : 'Skip to the board'}</button></div>`;
+    const i = st.intro.i, inf = info(st.categories[i]);
+    bar = `<div class="bar-info">${i < 0 ? '<span class="muted">Welcome everyone, then show the categories one at a time.</span>'
+        : inf.host ? `<span class="muted">Judging:</span> ${esc(inf.host)}` : ''}</div>
+      <div class="bar-btns">${i < 5 ? `<button class="btn primary" id="nextcat">${i < 0 ? 'Show the first category' : 'Next category'}</button>` : ''}
+        <button class="btn ${i >= 5 ? 'primary' : 'ghost'}" id="startround">${i >= 5 ? 'Start the round' : 'Skip to the board'}</button></div>`;
+    visual = introHTML(st);
   } else if (st.phase === 'board') {
-    stage = boardHTML(st, { clickable: true, ddMarks: secrets.daily_doubles['round' + st.round] })
-      + `<p class="muted">Gold-outlined squares are Daily Doubles (only you see that). Click the square the player with control picks.</p>
-      <div class="ctrl"><button class="btn ghost sm" id="endround">End round now</button></div>`;
-  } else if (['clue', 'dd', 'answer', 'reveal'].includes(st.phase)) stage = clueControls(c);
+    bar = `<div class="bar-info">Click the square <strong>${esc(bySeat(st.control_seat)?.name || 'the player')}</strong> picks. <span class="muted">Gold outlines are Daily Doubles; only you see them.</span></div>
+      <div class="bar-btns"><button class="btn ghost sm" id="endround">End round now</button></div>`;
+    visual = boardHTML(st, { clickable: true, ddMarks: secrets.daily_doubles['round' + st.round] });
+  } else if (['clue', 'dd', 'answer', 'reveal'].includes(st.phase)) ({ bar, visual } = clueControls(c));
   else if (st.phase === 'round_end') {
-    stage = `<div class="panel stack"><h2 style="margin:0">${st.round === 1 ? 'Round one is done' : 'Round two is done'}</h2>
-      <div class="ctrl">${st.round === 1 ? '<button class="btn primary" id="r2">Start round two</button>' : '<button class="btn primary" id="fin">Go to the Final</button>'}</div></div>`;
-  } else if (st.phase?.startsWith('final') || st.phase === 'done' || st.phase === 'tiebreak') stage = finalControls();
-  main.innerHTML = `<div class="row" style="justify-content:space-between"><h1 style="margin:0">${esc(game.title || 'Game')}${game.is_test ? ' <span class="testtag">TEST</span>' : ''}</h1>
+    bar = `<div class="bar-info"><strong>${st.round === 1 ? 'Round one is done.' : 'Round two is done.'}</strong></div>
+      <div class="bar-btns">${st.round === 1 ? '<button class="btn primary" id="r2">Start round two</button>' : '<button class="btn primary" id="fin">Go to the Final</button>'}</div>`;
+    visual = boardHTML(st);
+  } else if (st.phase?.startsWith('final') || st.phase === 'done' || st.phase === 'tiebreak') { ({ bar, visual } = finalControls()); scroll = true; }
+  main.innerHTML = `<div class="run-head"><h1>${esc(game.title || 'Game')}${game.is_test ? ' <span class="testtag">TEST</span>' : ''}</h1>
       <span class="muted">${st.phase === 'done' ? 'Finished' : 'Round ' + (st.round || '')}</span></div>
-    <div class="console" style="margin-top:14px"><div>${stage}</div>
-    <div class="stack">${scorePanel()}${linksHTML()}<div class="panel"><strong>Log</strong><div class="log">${log.map(esc).join('<br>')}</div></div>${dangerHTML()}</div></div>`;
+    <div class="run-grid"><div class="run-left"><div class="bar">${bar}</div><div class="visual${scroll ? ' scroll' : ''}">${visual}</div></div>
+    <div class="run-side">${scorePanel()}${linksHTML()}<div class="panel log-panel"><strong>Log</strong><div class="log">${log.map(esc).join('<br>')}</div></div>
+      <div id="side-snd"></div>${dangerHTML()}</div></div>`;
+  $('side-snd').appendChild(sndEl);
+  fitClues(main);
   wire();
 }
 
@@ -250,22 +254,22 @@ function clueControls(c) {
   } else if (st.phase === 'answer') {
     btns = `<button class="btn good" data-judge="1">${esc(buzzer?.name)} is right (+${gp(cl.value)})</button><button class="btn bad" data-judge="0">Wrong (−${gp(cl.value)})</button>`;
   } else if (st.phase === 'reveal') btns = `<button class="btn primary" id="back">Back to the board</button>`;
-  const ansBox = c ? `<div class="host-answer"><div class="muted" style="color:#9fe7bb">Answer (only you see this)</div><div class="a">${esc(c.answer)}</div>
-      ${c.host_notes ? `<div>${esc(c.host_notes)}</div>` : ''}<div class="muted" style="color:#9fe7bb;font-size:13px">${esc(c.from ? c.from + ' · ' : '')}source: ${esc(c.source || '')}</div></div>` : '';
-  const buzzInfo = buzzer ? `<p style="font-weight:700;font-size:20px;margin:10px 0 0">${esc(buzzer.name)} buzzed${cl.reaction != null ? ` in ${cl.reaction} ms` : ''}</p>` : '';
-  return `<div class="clue-screen" style="min-height:280px"><div class="clue-meta"><span>${esc(cl.category)}</span><span>${cl.dd ? 'Daily Double' + (cl.wager != null ? ' · ' + gp(cl.wager) : '') : gp(cl.value)}</span></div>
-    <div class="clue-text" style="font-size:clamp(18px,2.2vw,30px)">${esc(c?.clue || '')}</div>${timerHTML(st)}</div>
-    ${ansBox}${buzzInfo}<div class="ctrl">${btns}</div>
-    <div class="ctrl"><button class="btn ghost sm" id="flag">Flag this clue as bad</button></div>`;
+  const ans = c ? `<div class="bar-ans"><span class="muted">Answer</span> <span class="a">${esc(c.answer)}</span>
+      ${c.host_notes ? `<span class="muted note">${esc(c.host_notes)}</span>` : ''}</div>` : '';
+  const buzzInfo = buzzer ? `<div class="bar-buzz">${esc(buzzer.name)} buzzed${cl.reaction != null ? ` in ${cl.reaction} ms` : ''}</div>` : '';
+  return {
+    bar: `<div class="bar-info">${ans}${buzzInfo}</div><div class="bar-btns">${btns}<button class="btn ghost sm" id="flag" title="Flag this clue as bad">Flag clue</button></div>`,
+    visual: `<div class="clue-screen"><div class="clue-meta"><span>${esc(cl.category)}</span><span>${cl.dd ? 'Daily Double' + (cl.wager != null ? ' · ' + gp(cl.wager) : '') : gp(cl.value)}</span></div>
+      <div class="clue-text">${esc(c?.clue || '')}</div>${timerHTML(st)}</div>` };
 }
 
 function scorePanel() {
-  return `<div class="panel"><strong>Scores</strong><ul class="plist">${seated().map((p) => `<li style="flex-wrap:wrap">
-    ${avatar(p.avatar_url, p.name, 24)}<span style="flex:1">${esc(p.name)}${st.control_seat === p.seat ? ' <span style="color:var(--gold)">· has control</span>' : ''}</span>
-    <strong style="color:${p.score < 0 ? 'var(--bad)' : 'var(--gold)'}">${gp(p.score)}</strong>
-    <div class="adj" style="width:100%"><button class="btn ghost sm" data-adj="${p.seat}" data-d="-200000" aria-label="Take 200k from ${esc(p.name)}">−200k</button>
-      <button class="btn ghost sm" data-adj="${p.seat}" data-d="200000" aria-label="Give ${esc(p.name)} 200k">+200k</button>
-      <button class="btn ghost sm" data-ctl="${p.seat}">Give control</button></div></li>`).join('')}</ul></div>`;
+  return `<div class="panel scores"><strong>Scores</strong><ul class="plist">${seated().map((p) => `<li>
+    <div class="srow">${avatar(p.avatar_url, p.name, 22)}<span class="sname">${esc(p.name)}</span>${st.control_seat === p.seat ? '<span class="ctl-badge">control</span>' : ''}
+      <strong style="color:${p.score < 0 ? 'var(--bad)' : 'var(--gold)'}">${gp(p.score)}</strong></div>
+    <div class="adj"><button class="btn ghost xs" data-adj="${p.seat}" data-d="-200000" aria-label="Take 200k from ${esc(p.name)}">−200k</button>
+      <button class="btn ghost xs" data-adj="${p.seat}" data-d="200000" aria-label="Give ${esc(p.name)} 200k">+200k</button>
+      ${st.control_seat === p.seat ? '' : `<button class="btn ghost xs" data-ctl="${p.seat}">Give control</button>`}</div></li>`).join('')}</ul></div>`;
 }
 
 function wire() {
@@ -437,28 +441,37 @@ function finalControls() {
   const fc = answers.get(secrets.board.final);
   const elig = seated().filter((p) => f.eligible?.includes(p.seat));
   const row = (p) => finalAnswers.find((a) => a.user_id === p.user_id) || {};
+  const ansLine = `<div class="bar-ans"><span class="muted">Answer</span> <span class="a">${esc(fc.answer)}</span></div>`;
   if (st.phase === 'final_category') {
-    return `<div class="panel stack"><h2 style="margin:0">Final category: ${esc(f.category)}</h2>
-      <p>Wagers in: ${elig.filter((p) => row(p).final_wager != null).length} of ${elig.length}</p>
-      <ul>${elig.map((p) => `<li>${esc(p.name)} · ${row(p).final_wager != null ? 'wager in' : 'waiting'}</li>`).join('')}</ul>
-      <div class="host-answer"><div class="muted" style="color:#9fe7bb">Clue</div><div>${esc(fc.clue)}</div><div class="a">${esc(fc.answer)}</div></div>
-      <div class="ctrl"><button class="btn primary" id="fclue">Show the clue (starts 30 seconds)</button></div></div>`;
+    const inN = elig.filter((p) => row(p).final_wager != null).length;
+    return {
+      bar: `<div class="bar-info"><div><strong>Final: ${esc(f.category)}</strong> · wagers in ${inN} of ${elig.length}</div>${ansLine}</div>
+        <div class="bar-btns"><button class="btn primary" id="fclue">Show the clue (30 seconds)</button></div>`,
+      visual: `<div class="panel stack"><h2 style="margin:0">Wagers</h2><ul class="plist">${elig.map((p) => `<li>${avatar(p.avatar_url, p.name, 24)}<span style="flex:1">${esc(p.name)}</span>${row(p).final_wager != null ? '<span style="color:var(--ok)">wager in</span>' : '<span class="muted">waiting</span>'}</li>`).join('')}</ul>
+        <p class="muted" style="margin:0">Clue: ${esc(fc.clue)}</p></div>` };
   }
   if (st.phase === 'final_clue') {
-    return `<div class="panel stack"><h2 style="margin:0">${esc(f.category)}</h2><p class="clue-text" style="font-size:20px">${esc(fc.clue)}</p>
-      <div class="host-answer"><div class="a">${esc(fc.answer)}</div></div>${timerHTML(st)}
-      ${f.locked ? judgeList(elig, row) : '<p class="muted">Answers lock when the timer runs out.</p>'}</div>`;
+    const ready = elig.every((p) => f.judged?.[p.seat] != null);
+    return {
+      bar: `<div class="bar-info">${ansLine}</div><div class="bar-btns">${f.locked
+        ? `<button class="btn primary" id="freveal" ${ready ? '' : 'disabled'}>Reveal answers and apply wagers</button>`
+        : '<span class="muted">Answers lock when the timer runs out.</span>'}</div>`,
+      visual: `<div class="clue-screen final-host"><div class="clue-meta"><span>${esc(f.category)}</span><span>Final</span></div>
+        <div class="clue-text">${esc(fc.clue)}</div>${timerHTML(st)}</div>${f.locked ? judgeList(elig, row) : ''}` };
   }
   if (st.phase === 'final_reveal' || st.phase === 'done' || st.phase === 'tiebreak') {
     const ranked = seated().slice().sort((a, b) => b.score - a.score);
     const tie = ranked.length > 1 && ranked[0].score === ranked[1].score && st.phase !== 'done';
-    return `<div class="panel stack"><h2 style="margin:0">${st.phase === 'done' ? 'Final scores' : 'Final results are up'}</h2>
-      <ol>${ranked.map((p) => `<li>${esc(p.name)} · ${gp(p.score)}${st.winner_seat === p.seat ? ' · winner' : ''}</li>`).join('')}</ol>
-      ${st.phase === 'done' ? (game.is_test ? '<p>Test game: nothing was saved to the hiscores.</p>' : '<p>Scores are on the hiscores.</p>') : `<div class="ctrl">${tie ? '<button class="btn ghost" id="tiebreak">Tie: pick a tiebreaker clue</button>' : ''}<button class="btn primary" id="finish">${game.is_test ? 'Finish test game' : 'Finish and save to hiscores'}</button></div>`}
-      ${st.tiebreak ? `<div class="host-answer"><div>${esc(st.tiebreak.text)}</div><div class="a">${esc(st.tiebreak.answer_host)}</div>
-        <p>First tied player to answer right wins.</p><div class="ctrl">${ranked.filter((p) => p.score === ranked[0].score).map((p) => `<button class="btn good" data-tbwin="${p.seat}">${esc(p.name)} wins it</button>`).join('')}</div></div>` : ''}</div>`;
+    return {
+      bar: `<div class="bar-info"><strong>${st.phase === 'done' ? 'Game over.' : 'Final results are up.'}</strong>
+          ${st.phase === 'done' ? `<span class="muted">${game.is_test ? 'Test game: nothing was saved to the hiscores.' : 'Scores are on the hiscores.'}</span>` : ''}</div>
+        <div class="bar-btns">${st.phase === 'done' ? '' : `${tie ? '<button class="btn ghost" id="tiebreak">Tie: pick a tiebreaker clue</button>' : ''}<button class="btn primary" id="finish">${game.is_test ? 'Finish test game' : 'Finish and save to hiscores'}</button>`}</div>`,
+      visual: `<div class="panel stack"><h2 style="margin:0">${st.phase === 'done' ? 'Final scores' : 'Standings'}</h2>
+        <ol>${ranked.map((p) => `<li>${esc(p.name)} · ${gp(p.score)}${st.winner_seat === p.seat ? ' · winner' : ''}</li>`).join('')}</ol>
+        ${st.tiebreak ? `<div class="panel" style="background:var(--line)"><div>${esc(st.tiebreak.text)}</div><div class="bar-ans"><span class="muted">Answer</span> <span class="a">${esc(st.tiebreak.answer_host)}</span></div>
+          <p>First tied player to answer right wins.</p><div class="ctrl">${ranked.filter((p) => p.score === ranked[0].score).map((p) => `<button class="btn good" data-tbwin="${p.seat}">${esc(p.name)} wins it</button>`).join('')}</div></div>` : ''}</div>` };
   }
-  return '';
+  return { bar: '', visual: '' };
 }
 
 function judgeList(elig, row) {
@@ -467,7 +480,7 @@ function judgeList(elig, row) {
       ${a.final_drawing ? `<img src="${esc(a.final_drawing)}" alt="${esc(p.name)}'s drawing">` : ''}${a.final_answer ? `<p style="font-size:18px">${esc(a.final_answer)}</p>` : ''}
       ${!a.final_drawing && !a.final_answer ? '<p class="muted">No answer</p>' : ''}
       <div class="ctrl"><button class="btn ${j === true ? 'good' : 'ghost'} sm" data-fj="${p.seat}" data-v="1">Right</button><button class="btn ${j === false ? 'bad' : 'ghost'} sm" data-fj="${p.seat}" data-v="0">Wrong</button></div></div>`; }).join('')}</div>
-    <div class="ctrl"><button class="btn primary" id="freveal" ${elig.every((p) => st.final.judged?.[p.seat] != null) ? '' : 'disabled'}>Reveal everyone's answers and apply wagers</button></div>`;
+`;
 }
 
 function wireFinal() {
