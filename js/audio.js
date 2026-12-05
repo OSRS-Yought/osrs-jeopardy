@@ -1,6 +1,6 @@
 // Sound: per-person settings, music clues, the Final song (uploaded by the admin), and synthesized sound effects.
 // Settings live in this browser only.
-import { clipUrl } from './app.js?v=1796434036';
+import { clipUrl } from './app.js?v=1796438973';
 
 const KEY = 'osrsj-audio-v2';
 export const FINAL_SONG = 'site/final-song.mp3';     // storage path the admin page uploads to
@@ -48,15 +48,26 @@ const FX = {
   reveal:  [[1047, 0, .08, 'sine', .12], [1319, .07, .2, 'sine', .12]],
 };
 
+// Recorded effects: play this file in place of the synth version (synth stays as the fallback).
+const FILES = { dd: 'sounds/daily-double.mp3' };
+
 export function createAudio(where) {
   let s = load(where);
   let ctx = null, clip = null, song = null;
+  const buffers = {};
+  function loadFiles() {
+    for (const [name, url] of Object.entries(FILES)) {
+      if (buffers[name] !== undefined) continue;
+      buffers[name] = null;
+      fetch(url).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => { buffers[name] = buf; }).catch(() => {});
+    }
+  }
   const on = (ch) => s[ch].on && s.master > 0;
   const vol = (ch) => s.master * s[ch].vol;
   const musicVol = (ch) => (s.local && on(ch) ? vol(ch) : 0);
 
   function unlock() {
-    try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); } catch (e) {}
+    try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); loadFiles(); } catch (e) {}
   }
   window.addEventListener('pointerdown', unlock, { passive: true });
   window.addEventListener('keydown', unlock, { passive: true });
@@ -74,6 +85,12 @@ export function createAudio(where) {
       const ch = name === 'click' ? 'ui' : 'sfx';
       if (!on(ch) || !ctx) return;
       const v = vol(ch), t0 = ctx.currentTime + 0.005;
+      if (buffers[name]) {
+        const src = ctx.createBufferSource(), a = ctx.createGain();
+        src.buffer = buffers[name]; a.gain.value = v;
+        src.connect(a).connect(ctx.destination); src.start(t0);
+        return;
+      }
       for (const [f, at, len, wave, g] of FX[name] || []) {
         const o = ctx.createOscillator(), a = ctx.createGain();
         o.type = wave; o.frequency.value = f;
