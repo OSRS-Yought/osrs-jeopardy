@@ -78,7 +78,7 @@ button.cell:hover:not(:disabled) { background: var(--board-hi); }
 
 /* podiums */
 .podiums { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 14px; }
-.podium { background: var(--card); border: 3px solid #22309e; border-radius: 12px; padding: 10px 12px; text-align: center; }
+.podium { position: relative; background: var(--card); border: 3px solid #22309e; border-radius: 12px; padding: 10px 12px; text-align: center; }
 .podium.control { border-color: var(--gold); }
 .podium.buzzed { border-color: var(--ok); box-shadow: 0 0 20px rgba(91, 227, 143, .5); }
 .podium.locked { opacity: .5; }
@@ -104,19 +104,6 @@ button.cell:hover:not(:disabled) { background: var(--board-hi); }
 #toast.bad { background: var(--bad); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
-/* big board view (the window the host streams): no site chrome, full width */
-body.bigboard #top { display: none; }
-body.bigboard main.wrap { max-width: none; padding-left: 2vw; padding-right: 2vw; }
-body.bigboard .podium .score { font-size: 36px; }
-body.bigboard main.wrap { padding-top: 1.5vh !important; padding-bottom: 2vh !important; }
-body.bigboard #title { font-size: clamp(20px, 2.2vw, 34px); }
-body.bigboard .board { gap: .5vw; padding: .5vw; }
-body.bigboard .cat { min-height: 11vh; font-size: clamp(14px, 1.5vw, 26px); }
-body.bigboard .cell { min-height: calc((100vh - 11vh - 230px) / 5); font-size: clamp(28px, 4vw, 64px); }
-body.bigboard .clue-screen { min-height: calc(100vh - 230px); }
-body.bigboard .clue-text { font-size: clamp(28px, 4.2vw, 72px); }
-body.bigboard .podiums { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
-body.bigboard .podium .pname { font-size: clamp(16px, 1.4vw, 24px); }
 .splash { min-height: calc(100vh - 160px); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 2vh; }
 .splash h1 { font-size: clamp(40px, 6vw, 96px); margin: 0; }
 .splash .join { font-size: clamp(18px, 2vw, 30px); }
@@ -135,4 +122,33 @@ body.bigboard .podium .pname { font-size: clamp(16px, 1.4vw, 24px); }
 .intro .so-far { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; width: 100%; max-width: 1400px; margin-top: 2vh; }
 .intro .so-far div { background: var(--navy); border-radius: 3px; min-height: 56px; display: grid; place-items: center; padding: 6px; font-family: var(--clue-font); font-weight: 700; font-size: clamp(10px, 1vw, 15px); text-transform: uppercase; }
 .intro .so-far div.on { background: var(--board-hi); }
-body.bigboard .intro { min-height: calc(100vh - 230px); }
+
+/* ── big board view (the window the host streams): fits the window exactly, never scrolls ── */
+body.bigboard { overflow: hidden; }
+body.bigboard #top, body.bigboard #lobby, body.bigboard #me, body.bigboard .statusline { display: none !important; }
+body.bigboard main.wrap { max-width: none; height: 100vh; padding: 1.2vh 1.6vw !important; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 1.2vh; }
+body.bigboard main.wrap > .row:first-child { min-height: 0; }
+body.bigboard #title { font-size: clamp(16px, 1.8vw, 30px); }
+body.bigboard #stage { margin: 0 !important; min-height: 0; display: flex; flex-direction: column; }
+body.bigboard #stage > * { flex: 1; min-height: 0; }
+body.bigboard .board { height: 100%; grid-template-rows: 1.15fr repeat(5, 1fr); gap: .5vw; padding: .5vw; }
+body.bigboard .cat { min-height: 0; font-size: clamp(12px, 1.45vw, 28px); padding: .5vh .5vw; }
+body.bigboard .cell { min-height: 0; font-size: clamp(22px, 4.2vh, 72px); }
+body.bigboard .clue-screen, body.bigboard .intro, body.bigboard .splash { min-height: 0; height: 100%; overflow: hidden; }
+body.bigboard .clue-text { font-size: clamp(24px, min(4vw, 6.5vh), 80px); }
+body.bigboard .intro .cname { font-size: clamp(30px, min(5vw, 9vh), 96px); }
+body.bigboard .panel { overflow: auto; }
+body.bigboard #podiums { min-height: 0; }
+body.bigboard .podiums { display: flex; gap: 1vw; margin: 0; }
+body.bigboard .podium { flex: 1 1 0; padding: .8vh 1vw; display: flex; align-items: center; justify-content: space-between; gap: 1vw; position: relative; min-height: 9vh; }
+body.bigboard .podium .pname { font-size: clamp(14px, 1.6vw, 28px); justify-content: flex-start; }
+body.bigboard .podium .score { font-size: clamp(22px, 3.4vh, 56px); }
+body.bigboard .podium.control { box-shadow: 0 0 0 3px var(--gold) inset; }
+.ctl-tag { position: absolute; top: -1.4em; left: 50%; transform: translateX(-50%); background: var(--gold); color: var(--line); font-weight: 800; font-size: 13px; padding: 2px 10px; border-radius: 99px; white-space: nowrap; }
+body.bigboard #sound-panel { position: fixed; top: 10px; right: 120px; width: min(420px, 60vw); z-index: 6; margin: 0 !important; opacity: .35; }
+body.bigboard #sound-panel:hover, body.bigboard #sound-panel:focus-within, body.bigboard #sound-panel details[open] { opacity: 1; }
+body.bigboard #sound-panel details:not([open]) { padding: 4px 12px !important; }
+body.bigboard .final-grid { grid-template-columns: repeat(auto-fit, minmax(min(260px, 30vw), 1fr)); }
+body.bigboard .final-card img { max-height: 22vh; object-fit: contain; }
+body.bigboard main.wrap > .row:first-child { justify-content: flex-start; gap: 1.5vw; padding-right: min(560px, 45vw); }
+body.bigboard #status { color: var(--gold); opacity: .8; }

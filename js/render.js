@@ -27,7 +27,8 @@ export function podiumsHTML(players, st) {
     if (st.control_seat === p.seat && (st.phase === 'board')) cls.push('control');
     if (st.clue?.buzz_seat === p.seat) cls.push('buzzed');
     if (locked.includes(p.seat)) cls.push('locked');
-    return `<div class="${cls.join(' ')}"><div class="pname">${avatar(p.avatar_url, p.name, 24)}${esc(p.name)}</div>
+    const tag = st.control_seat === p.seat && st.phase === 'board' ? '<span class="ctl-tag">Picking</span>' : st.clue?.buzz_seat === p.seat ? '<span class="ctl-tag" style="background:var(--ok)">Answering</span>' : '';
+    return `<div class="${cls.join(' ')}">${tag}<div class="pname">${avatar(p.avatar_url, p.name, 24)}${esc(p.name)}</div>
       <div class="score${p.score < 0 ? ' neg' : ''}">${gp(p.score)}</div></div>`;
   }).join('')}</div>`;
 }

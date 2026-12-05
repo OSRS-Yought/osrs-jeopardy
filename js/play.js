@@ -72,7 +72,7 @@ function render() {
   else if (['final_category', 'final_clue', 'final_reveal'].includes(st.phase) || (st.phase === 'done' && st.final)) stage.innerHTML = finalHTML(st, players);
   else if (['clue', 'dd', 'answer', 'reveal'].includes(st.phase)) stage.innerHTML = clueHTML(st, players);
   else if (st.phase === 'intro') stage.innerHTML = introHTML(st);
-  else if (st.categories) stage.innerHTML = boardHTML(st) + `<p class="muted" style="margin:10px 0 0">${esc(statusLine(st, players))}</p>`;
+  else if (st.categories) stage.innerHTML = boardHTML(st) + `<p class="muted statusline" style="margin:10px 0 0">${esc(statusLine(st, players))}</p>`;
   $('podiums').innerHTML = game.status === 'lobby' ? '' : podiumsHTML(players, st);
   renderMe();
 }
