@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796432390">
+<link rel="stylesheet" href="css/style.css?v=1796434036">
 <title>OSRS Jeopardy · Profile</title>
 <style>
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
@@ -23,8 +23,8 @@
 <header id="top"></header>
 <main class="wrap" style="padding-top:28px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
 <script type="module">
-import { sb, header, me, esc, gp, qs, avatar, toast, signIn, crowns, crown } from './js/app.js?v=1796432390';
-import { computeAchievements, achievementsHTML } from './js/achievements.js?v=1796432390';
+import { sb, header, me, esc, gp, qs, avatar, toast, signIn, crowns, crown } from './js/app.js?v=1796434036';
+import { computeAchievements, achievementsHTML } from './js/achievements.js?v=1796434036';
 await header();
 const user = await me();
 const main = document.getElementById('main');
@@ -50,11 +50,23 @@ if (!pid) {
     const myCrown = crownMap.get(pid);
     const { count: hosted } = await sb.from('games').select('id', { count: 'exact', head: true }).eq('host_id', pid).eq('status', 'done').eq('is_test', false);
     const { data: sc } = await sb.rpc('suggestion_counts', { p_user: pid });
-    const ach = computeAchievements((mine || []).map((g) => ({
+    // Game-log facts (patch 007): Daily Doubles, steals, streaks, comebacks, clue-writer stats
+    const { data: lf, error: lfErr } = await sb.rpc('player_log_facts', { p_user: pid });
+    const logBy = new Map((lf?.games || []).map((x) => [x.game_id, x]));
+    const catTotals = {};
+    for (const x of lf?.games || []) for (const [c, n] of Object.entries(x.cats || {})) catTotals[c] = (catTotals[c] || 0) + n;
+    const [bestCatName, bestCat] = Object.entries(catTotals).sort((a, b) => b[1] - a[1])[0] || ['', 0];
+    const ddRight = (lf?.games || []).reduce((t, x) => t + x.dd_right, 0), ddAll = ddRight + (lf?.games || []).reduce((t, x) => t + x.dd_wrong, 0);
+    const steals = (lf?.games || []).reduce((t, x) => t + x.steals, 0);
+    const ach = computeAchievements((mine || []).map((g) => { const x = logBy.get(g.game_id) || {}; return {
       date: g.games.finished_at ? new Date(g.games.finished_at) : null, score: g.score, won: g.games.public_state?.winner_seat === g.seat,
       players: (others || []).filter((o) => o.game_id === g.game_id).length, correct: g.correct_count, wrong: g.wrong_count,
-      reaction: g.best_reaction_ms, finalRight: g.final_correct === true })),
-      { submitted: sc?.[0]?.submitted || 0, accepted: sc?.[0]?.accepted || 0, hosted: hosted || 0, top3: myCrown ? 1 : 0, top1: myCrown === 1 ? 1 : 0 });
+      reaction: g.best_reaction_ms, finalRight: g.final_correct === true,
+      ddRight: x.dd_right || 0, ddBest: x.dd_best || 0, allinRight: x.allin_right || 0, allinWrong: x.allin_wrong || 0, steals: x.steals || 0,
+      topRight: x.top_right || 0, bestStreak: x.best_streak || 0, low: x.low || 0, sweep: !!x.sweep, clutch: !!x.clutch,
+      runaway: !!x.runaway, tiebreakWon: !!x.tiebreak_won }; }),
+      { submitted: sc?.[0]?.submitted || 0, accepted: sc?.[0]?.accepted || 0, hosted: hosted || 0, top3: myCrown ? 1 : 0, top1: myCrown === 1 ? 1 : 0,
+        bestCat, bestCatName, writtenPlayed: lf?.written?.played || 0, writtenStumped: lf?.written?.stumped || 0, noLog: !!lfErr });
     const ord = (n) => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
     const s = hs || { lifetime_gp: 0, best_game_gp: null, games_played: 0, wins: 0, correct: 0, wrong: 0, finals_correct: 0, fastest_buzz_ms: null };
     const acc = s.correct + s.wrong ? Math.round(100 * s.correct / (s.correct + s.wrong)) + '%' : '–';
@@ -78,6 +90,9 @@ if (!pid) {
         ${stat(s.wins, 'Games won')}${stat(s.games_played, 'Games played')}${stat(winRate, 'Win rate')}
         ${stat(s.correct, 'Correct answers')}${stat(s.wrong, 'Incorrect answers')}${stat(acc, 'Accuracy')}
         ${stat(s.finals_correct, 'Finals answered right')}${stat(s.fastest_buzz_ms != null ? s.fastest_buzz_ms + ' ms' : '–', 'Fastest buzz')}
+        ${lfErr ? '' : `${stat(ddAll ? `${ddRight} / ${ddAll}` : '–', 'Daily Doubles right')}${stat(steals, 'Clues stolen')}
+        ${stat(bestCat ? `<span style="font-size:.6em">${esc(bestCatName)}</span>` : '–', bestCat ? `Best category · ${bestCat} right` : 'Best category')}
+        ${lf?.written?.played ? stat(lf.written.played, 'Times a clue you wrote was played') : ''}`}
       </div><p class="muted" style="font-size:14px">Test games don't count.</p></section>
       <section aria-labelledby="gh-h"><h2 id="gh-h">Games</h2>
         <div class="tablewrap panel" style="padding:0"><table><thead><tr><th>Game</th><th>Finished</th><th>Place</th><th class="num">Winnings</th><th class="num">Right / wrong</th><th>Final</th></tr></thead>

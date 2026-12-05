@@ -1,5 +1,5 @@
 // Draws the public game state. Shared by the contestant page, the big board and the host console.
-import { esc, gp, avatar, timeLeft, crown } from './app.js?v=1796432390';
+import { esc, gp, avatar, timeLeft, crown } from './app.js?v=1796434036';
 
 export function boardHTML(st, { clickable = false, ddMarks = [] } = {}) {
   if (!st.categories) return '';
@@ -55,13 +55,28 @@ export function clueHTML(st, players, { showAnswer = false, answer = '' } = {}) 
   const status = st.armed_seq ? `<p style="margin-top:14px"><span class="armed-dot"></span>Buzzers open</p>`
     : buzzer ? `<p style="margin-top:14px;font-weight:700">${esc(buzzer.name)} buzzed in</p>` : '';
   const said = c.said && who ? `<p class="said"><span>${esc(who.name)}:</span> ${esc(c.said)}</p>` : '';
-  const ans = (c.answer || (showAnswer && answer)) ? `<div class="clue-answer">${esc(c.answer || answer)}</div>` : '';
+  const ans = (c.answer || (showAnswer && answer)) ? `<div class="clue-answer">${esc(c.answer || answer)}</div>${creditHTML(c.answer && c.by)}` : '';
   return `<div class="clue-screen"><div class="clue-meta"><span>${esc(c.category)}</span><span>${c.dd ? 'Daily Double · ' + gp(c.wager) : gp(c.value)}</span></div>
     <div class="clue-text">${esc(c.text)}</div>${media}${said}${ans}${status}${timerHTML(st)}</div>`;
 }
 
+// "Clue by <player>" under the answer of a clue a player wrote.
+export function creditHTML(by) {
+  return by ? `<p class="clue-by">Clue by <strong>${esc(by.name)}</strong></p>` : '';
+}
+
+function tiebreakHTML(tb, players, st) {
+  if (!tb) return '';
+  const winner = tb.answer && st.winner_seat ? players.find((p) => p.seat === st.winner_seat) : null;
+  return `<div class="clue-screen tiebreak"><div class="clue-meta"><span>${esc(tb.category)}</span><span>Tiebreaker</span></div>
+    <div class="clue-text">${esc(tb.text)}</div>
+    ${tb.answer ? `<div class="clue-answer">${esc(tb.answer)}</div>${creditHTML(tb.by)}` : '<p style="margin-top:14px">First tied player to answer it right wins.</p>'}
+    ${winner ? `<p style="margin-top:10px;font-weight:700">${esc(winner.name)} wins the tiebreaker</p>` : ''}</div>`;
+}
+
 export function finalHTML(st, players) {
   const f = st.final || {};
+  if (st.phase === 'tiebreak') return tiebreakHTML(st.tiebreak, players, st);
   if (st.phase === 'final_category') {
     return `<div class="clue-screen"><div class="clue-meta"><span>Final round</span><span></span></div>
       <p class="muted" style="font-size:20px">The category is</p><div class="clue-text">${esc(f.category)}</div>
@@ -74,7 +89,7 @@ export function finalHTML(st, players) {
   if (st.phase === 'final_reveal' || st.phase === 'done') {
     const rev = f.reveal || [];
     return `<div class="panel"><h2>${esc(f.category)}</h2><p class="clue-text" style="font-size:22px">${esc(f.text || '')}</p>
-      ${f.answer ? `<p class="clue-answer" style="font-size:26px">${esc(f.answer)}</p>` : ''}
+      ${f.answer ? `<p class="clue-answer" style="font-size:26px">${esc(f.answer)}</p>${creditHTML(f.by)}` : ''}
       <div class="final-grid">${rev.map((r) => {
         const p = players.find((x) => x.seat === r.seat);
         return `<div class="final-card"><div class="pname" style="font-weight:700">${esc(p?.name || 'Seat ' + r.seat)}</div>
@@ -82,7 +97,7 @@ export function finalHTML(st, players) {
           ${r.answer ? `<p style="font-size:20px;margin:8px 0">${esc(r.answer)}</p>` : ''}
           ${r.correct == null ? '' : `<p style="font-weight:700;color:${r.correct ? 'var(--ok)' : 'var(--bad)'}">${r.correct ? 'Correct' : 'Wrong'} · wagered ${gp(r.wager || 0)}</p>`}
         </div>`;
-      }).join('')}</div></div>`;
+      }).join('')}</div>${st.tiebreak?.answer ? `<div style="margin-top:16px">${tiebreakHTML(st.tiebreak, players, st)}</div>` : ''}</div>`;
   }
   return '';
 }

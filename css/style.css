@@ -197,3 +197,62 @@ body.bigboard .dd-backdrop .board { height: 100%; }
 .ach-d { font-size: 14px; color: var(--muted); }
 .ach-s { font-size: 13px; margin-top: 2px; color: var(--ink); }
 .ach.got .ach-s { color: var(--ok); }
+
+/* ── contestant view during a game: one screen, no scrolling ──
+   The clue screen takes the room that's left; buzzer and typed-answer box sit side by side and scale with the window. */
+body.contestant { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+body.contestant #top { flex: none; }
+body.contestant main.wrap { flex: 1; min-height: 0; width: 100%; padding-top: 1.4vh !important; padding-bottom: 1.4vh !important;
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto auto; gap: 1.2vh; overflow: auto; }
+body.contestant main.wrap > * { margin: 0 !important; }
+body.contestant #lobby { display: none; }
+body.contestant #stage { min-height: 0; display: flex; flex-direction: column; }
+body.contestant #stage > * { flex: 1; min-height: 0; }
+body.contestant #stage .statusline { flex: none; }
+body.contestant .board { height: 100%; grid-template-rows: auto repeat(5, minmax(0, 1fr)); }
+body.contestant .cat { min-height: 0; padding: .6vh 6px; }
+body.contestant .cell { min-height: 0; font-size: clamp(16px, 4.5vh, 48px); font-size: round(down, clamp(16px, 4.5vh, 48px), 16px); }
+body.contestant .intro-wrap { height: 100%; } body.contestant .intro-wrap .board { flex: 1; min-height: 0; }
+body.contestant .clue-screen { min-height: 120px; height: 100%; overflow: hidden; padding: 48px 4vw 2vh; }
+body.contestant .clue-text { font-size: clamp(18px, min(3.4vw, 5.5vh), 52px); }
+body.contestant .clue-answer { margin-top: 1.5vh; }
+body.contestant .timerbar { margin-top: 1.5vh; }
+body.contestant .podiums { margin: 0; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+body.contestant .podium { padding: 4px 10px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+body.contestant .podium .score { font-size: clamp(16px, 3.4vh, 32px); font-size: round(down, clamp(16px, 3.4vh, 32px), 16px); }
+body.contestant .podium .ctl-tag { top: -10px; }
+body.contestant #me[data-mode="play"] { display: flex; align-items: center; justify-content: center; gap: 2vw; flex-wrap: wrap; }
+body.contestant #me-buzz:empty, body.contestant #me-type:empty { display: none; }
+body.contestant #me-buzz { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+body.contestant .buzzer { width: clamp(96px, min(22vh, 36vw), 260px); border-width: clamp(5px, .8vh, 10px); font-size: clamp(22px, 4.4vh, 48px);
+  font-size: round(down, clamp(22px, 4.4vh, 48px), 16px); margin: 0 auto; box-shadow: 0 clamp(5px, .9vh, 10px) 0 #3c0909; }
+body.contestant .buzzer.won { box-shadow: 0 clamp(5px, .9vh, 10px) 0 #1b6b3c; }
+body.contestant .buzzer.locked { box-shadow: 0 clamp(5px, .9vh, 10px) 0 #222; }
+body.contestant .buzz-help { font-size: 13px; text-align: center; margin: 0; max-width: 30ch; }
+body.contestant .typed { margin: 0; width: min(460px, 100%); }
+body.contestant .wager { margin: 0 auto; width: min(560px, 100%); gap: 6px; padding-top: 10px; padding-bottom: 10px; }
+body.contestant .wager-amt { font-size: clamp(28px, 5vh, 48px); }
+body.contestant #sound-panel details:not([open]) { padding-top: 6px; padding-bottom: 6px; }
+.buzz-help { text-align: center; margin: 0; }
+body.contestant .dd-banner { font-size: clamp(40px, min(9vw, 11vh), 128px); font-size: round(down, clamp(40px, min(9vw, 11vh), 128px), 16px); }
+body.contestant main.wrap { grid-template-rows: auto minmax(150px, 1fr) auto auto auto; }
+/* Phones: the header's nav stacks into a tall column, so during play keep just the logo, and drop the host buttons and help line */
+@media (max-width: 700px) {
+  body.contestant #top nav, body.contestant #top .who { display: none; }
+  body.contestant #top .brand img { width: 28px; height: 28px; }
+  body.contestant main.wrap > .row:first-child > a.btn { display: none; }
+  body.contestant main.wrap > .row:first-child h2 { font-size: 18px; }
+  body.contestant .clue-screen { padding: 40px 12px 10px; border-width: 4px; }
+  body.contestant .clue-meta { font-size: 16px; top: 10px; left: 12px; right: 12px; }
+  body.contestant .podiums { grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); gap: 6px; }
+  body.contestant .podium { padding: 4px 8px; gap: 4px; flex-wrap: wrap; justify-content: center; }
+  body.contestant .podium .pname { font-size: 13px; }
+  body.contestant .podium .pname .av { display: none; }
+  body.contestant .podium { padding-top: 10px; }
+  body.contestant .podium .ctl-tag { font-size: 10px; padding: 0 6px; top: -8px; }
+  body.contestant .buzz-help { display: none; }
+  body.contestant .buzzer { width: clamp(96px, min(24vh, 46vw), 200px); }
+}
+.clue-by { margin: 8px 0 0; color: #dfe5ff; font-size: clamp(14px, 1.3vw, 20px); }
+.clue-by strong { color: var(--gold-hi); }
+body.bigboard .clue-by { font-size: clamp(16px, 1.6vw, 30px); }

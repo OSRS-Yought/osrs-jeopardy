@@ -1,7 +1,7 @@
 // Contestant page, spectator page and big-board view (?view=board) for one game.
-import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink } from './app.js?v=1796432390';
-import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues } from './render.js?v=1796432390';
-import { createAudio, mountPanel } from './audio.js?v=1796432390';
+import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink } from './app.js?v=1796434036';
+import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues } from './render.js?v=1796434036';
+import { createAudio, mountPanel } from './audio.js?v=1796434036';
 
 const id = qs('id');
 const bigBoard = qs('view') === 'board';
@@ -67,6 +67,9 @@ function render() {
     ddBoard = cell ? $('stage').innerHTML : '';
   }
   noteArm();
+  // A seated contestant in the main rounds gets the one-screen layout; the Final and finished games scroll normally.
+  document.body.classList.toggle('contestant', !bigBoard && !!mySeat() && game.status !== 'lobby'
+    && !String(st.phase || '').startsWith('final') && !['done', 'tiebreak'].includes(st.phase));
   const status = { lobby: 'Lobby', round1: 'Round one', round2: 'Round two', final: 'Final', done: 'Finished', abandoned: 'Abandoned' };
   $('status').textContent = status[game.status] || '';
   renderLobby();
@@ -79,7 +82,7 @@ function render() {
         <div class="chips">${players.map((p) => `<span class="chip${p.seat ? ' on' : ''}">${avatar(p.avatar_url, p.name, 28)}${esc(p.name)}</span>`).join('')
           || '<span class="muted">Waiting for players…</span>'}</div></div>` : '';
   }
-  else if (['final_category', 'final_clue', 'final_reveal'].includes(st.phase) || (st.phase === 'done' && st.final)) stage.innerHTML = finalHTML(st, players);
+  else if (['final_category', 'final_clue', 'final_reveal', 'tiebreak'].includes(st.phase) || (st.phase === 'done' && st.final)) stage.innerHTML = finalHTML(st, players);
   else if (['clue', 'dd', 'answer', 'reveal'].includes(st.phase)) stage.innerHTML = clueHTML(st, players);
   else if (st.phase === 'intro') stage.innerHTML = introHTML(st);
   else if (st.categories) stage.innerHTML = boardHTML(st) + `<p class="muted statusline" style="margin:10px 0 0">${esc(statusLine(st, players))}</p>`;
@@ -167,7 +170,7 @@ function renderMe() {
   else if (armed && performance.now() >= lockoutUntil) cls += ' armed';
   $('me-buzz').innerHTML = c && !c.dd && ['clue', 'answer'].includes(st.phase)
     ? `<button class="${cls}" id="buzz" aria-label="Buzz in (or press Space)">${label}</button>
-       <p class="muted" style="text-align:center;margin:0">Tap the button or press Space. Buzzing before the buzzers open locks you out for a quarter second.</p>` : '';
+       <p class="muted buzz-help">Tap it or press Space. Buzzing early locks you out for a quarter second.</p>` : '';
   $('buzz')?.addEventListener('pointerdown', (e) => { e.preventDefault(); press(); });
   const canType = c && ((st.phase === 'answer' && won) || (st.phase === 'clue' && c.dd && c.wager != null && st.control_seat === seat));
   const slot = $('me-type');

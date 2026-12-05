@@ -1,9 +1,9 @@
 // Host console: create a game, seat players, build the board, then run it.
-import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES } from './app.js?v=1796432390';
-import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues } from './render.js?v=1796432390';
-import { info } from './categories.js?v=1796432390';
-import { loadPool, buildGame, fillable, forPlayers } from './builder.js?v=1796432390';
-import { createAudio, mountPanel } from './audio.js?v=1796432390';
+import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES } from './app.js?v=1796434036';
+import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues } from './render.js?v=1796434036';
+import { info } from './categories.js?v=1796434036';
+import { loadPool, buildGame, fillable, forPlayers } from './builder.js?v=1796434036';
+import { createAudio, mountPanel } from './audio.js?v=1796434036';
 
 await header();
 const user = await me();
@@ -49,6 +49,7 @@ if (!id) {
 let game, st, secrets = null, players = [], pool = null, draft = null, channel = null;
 let buzzWait = null, buzzTimer = null, finalTimer = null, finalAnswers = [], log = [];
 const answers = new Map(); // clue id -> clue (with answer) for this game
+const writers = new Map(); // user id -> name, for "Clue by" credits on player-written clues
 
 async function loadAll() {
   const { data, error } = await sb.from('games').select('*').eq('id', id).single();
@@ -59,11 +60,21 @@ async function loadAll() {
   secrets = s.data || null;
   if (secrets) {
     const ids = [...secrets.board.round1.cells.flat(), ...secrets.board.round2.cells.flat(), secrets.board.final];
-    const { data: cl } = await sb.from('clues').select('id,category,clue,answer,host_notes,media,source').in('id', ids);
+    if (st.tiebreak?.id) ids.push(st.tiebreak.id);
+    const { data: cl } = await sb.from('clues').select('id,category,clue,answer,host_notes,media,source,suggested_by').in('id', ids);
     (cl || []).forEach((c) => answers.set(c.id, c));
   }
   players = await loadPlayers(id);
+  await loadWriters();
 }
+// Names of the players who wrote any clue in this game, so reveals can credit them.
+async function loadWriters() {
+  const ids = [...new Set([...answers.values()].map((c) => c?.suggested_by).filter((u) => u && !writers.has(u)))];
+  if (!ids.length) return;
+  const { data } = await sb.from('profiles').select('id,username').in('id', ids);
+  (data || []).forEach((p) => writers.set(p.id, p.username));
+}
+const byOf = (c) => (c?.suggested_by ? { id: c.suggested_by, name: writers.get(c.suggested_by) || 'a player' } : null);
 await loadAll();
 channel = await gameChannel(id).catch(() => null);
 const sndEl = $('snd');
@@ -157,7 +168,9 @@ function doBuild() {
   try {
     draft = buildGame(forPlayers(pool, seated().map((p) => p.user_id)), { round1: pick(1), round2: pick(2) });
     draft.clues.forEach((c, k) => answers.set(k, c));
+    if (draft.final) answers.set(draft.final.id, draft.final);
   } catch (err) { toast(err.message, 'bad'); draft = null; }
+  loadWriters().then(render);
   render();
 }
 
@@ -265,7 +278,7 @@ function clueControls(c) {
     btns = `<button class="btn good" data-judge="1">${esc(buzzer?.name)} is right (+${gp(cl.value)})</button><button class="btn bad" data-judge="0">Wrong (−${gp(cl.value)})</button>`;
   } else if (st.phase === 'reveal') btns = `<button class="btn primary" id="back">Back to the board</button>`;
   const ans = c ? `<div class="bar-ans"><span class="muted">Answer</span> <span class="a">${esc(c.answer)}</span>
-      ${c.host_notes ? `<span class="muted note">${esc(c.host_notes)}</span>` : ''}</div>` : '';
+      ${c.host_notes ? `<span class="muted note">${esc(c.host_notes)}</span>` : ''}${creditNote(c)}</div>` : '';
   const buzzInfo = (buzzer ? `<div class="bar-buzz">${esc(buzzer.name)} buzzed${cl.reaction != null ? ` in ${cl.reaction} ms` : ''}</div>` : '')
     + (cl.said ? `<div class="bar-said">Typed: <strong>${esc(cl.said)}</strong></div>` : '');
   return {
@@ -273,6 +286,8 @@ function clueControls(c) {
     visual: `<div class="clue-screen"><div class="clue-meta"><span>${esc(cl.category)}</span><span>${cl.dd ? 'Daily Double' + (cl.wager != null ? ' · ' + gp(cl.wager) : '') : gp(cl.value)}</span></div>
       <div class="clue-text">${esc(c?.clue || '')}</div>${timerHTML(st)}</div>` };
 }
+
+const creditNote = (c) => (c?.suggested_by ? `<span class="muted note">Clue by <strong>${esc(byOf(c).name)}</strong>, credited on the reveal</span>` : '');
 
 function scorePanel() {
   return `<div class="panel scores"><strong>Scores</strong><ul class="plist">${seated().map((p) => `<li>
@@ -302,7 +317,7 @@ function wire() {
   main.querySelectorAll('[data-ddq]').forEach((b) => b.addEventListener('click', () => { $('ddv').value = gp(+b.dataset.ddq).replace('−', '-'); $('ddv').dispatchEvent(new Event('input')); }));
   main.querySelectorAll('[data-judge]').forEach((b) => b.addEventListener('click', () => judge(b.dataset.judge === '1')));
   main.querySelectorAll('[data-adj]').forEach((b) => b.addEventListener('click', async () => {
-    const p = bySeat(+b.dataset.adj); await setScore(p, +b.dataset.d); note(`Adjusted ${p.name} by ${gp(+b.dataset.d)}`); render(); }));
+    const p = bySeat(+b.dataset.adj); await setScore(p, +b.dataset.d); event('adjust', { delta: +b.dataset.d }, null, p.user_id); note(`Adjusted ${p.name} by ${gp(+b.dataset.d)}`); render(); }));
   main.querySelectorAll('[data-ctl]').forEach((b) => b.addEventListener('click', () => save({ control_seat: +b.dataset.ctl })));
   wireFinal();
 }
@@ -314,7 +329,7 @@ async function pickCell(col, row) {
   const clue = { id: cid, col, row, value: st.values[row], category: st.categories[col], dd, locked: [], buzz_seat: null,
     text: dd ? null : displayText(c), media_url: c.media?.audio ? clipUrl(c.media.audio) : null, answer: null };
   if (!game.is_test) sb.rpc('record_served', { p_clues: [cid] }).then(() => {});
-  event('pick', { col, row, dd }, cid);
+  event('pick', { col, row, dd, round: st.round }, cid);
   note(`${st.categories[col]} for ${gp(st.values[row])}${dd ? ' (Daily Double)' : ''}`);
   audio.fx(dd ? 'dd' : 'pick');
   if (dd) { liveDD = null; await sb.from('game_players').update({ dd_wager: null }).eq('game_id', id); }
@@ -328,7 +343,7 @@ async function ddShow(wager) {
   const ctl = bySeat(st.control_seat);
   const max = Math.max(ctl?.score || 0, roundVals()[4]);
   if (!(wager >= 0 && wager <= max)) return toast(Number.isNaN(wager) ? 'Type the wager like 500k or 1M' : `Wager must be 0 to ${gp(max)}`, 'bad');
-  event('dd_wager', { wager }, st.clue.id, ctl?.user_id);
+  event('dd_wager', { wager, score_before: ctl?.score ?? 0, round: st.round }, st.clue.id, ctl?.user_id);
   await save({ phase: 'clue', clue: { ...st.clue, wager, text: displayText(current()) }, timer: { id: 'dd' + Date.now(), kind: 'answer', ms: DD_ANSWER_MS } });
 }
 
@@ -408,7 +423,7 @@ async function judge(right) {
   const p = bySeat(seat);
   const amt = cl.dd ? cl.wager : cl.value;
   await setScore(p, right ? amt : -amt, right ? { correct_count: 1 } : { wrong_count: 1 });
-  event('judge', { right, amount: amt }, cl.id, p.user_id);
+  event('judge', { right, amount: amt, dd: !!cl.dd, round: st.round, score_after: p.score }, cl.id, p.user_id);
   note(`${p.name} ${right ? 'right' : 'wrong'} (${right ? '+' : '−'}${gp(amt)})`);
   audio.fx(right ? 'right' : 'wrong');
   st.last = { kind: right ? 'right' : 'wrong', n: (st.last?.n || 0) + 1 };
@@ -423,7 +438,7 @@ async function reveal(why, extra = {}, locked) {
   clearTimeout(buzzTimer);
   const c = current();
   if (why) { note(why); audio.fx('timeUp'); st.last = { kind: 'timeup', n: (st.last?.n || 0) + 1 }; }
-  await save({ phase: 'reveal', armed_seq: 0, timer: null, clue: { ...st.clue, answer: c.answer, locked: locked || st.clue.locked }, ...extra });
+  await save({ phase: 'reveal', armed_seq: 0, timer: null, clue: { ...st.clue, answer: c.answer, by: byOf(c), locked: locked || st.clue.locked }, ...extra });
 }
 
 async function backToBoard() {
@@ -482,7 +497,7 @@ function finalControls() {
   const fc = answers.get(secrets.board.final);
   const elig = seated().filter((p) => f.eligible?.includes(p.seat));
   const row = (p) => finalAnswers.find((a) => a.user_id === p.user_id) || {};
-  const ansLine = `<div class="bar-ans"><span class="muted">Answer</span> <span class="a">${esc(fc.answer)}</span></div>`;
+  const ansLine = `<div class="bar-ans"><span class="muted">Answer</span> <span class="a">${esc(fc.answer)}</span>${creditNote(fc)}</div>`;
   if (st.phase === 'final_category') {
     const inN = elig.filter((p) => row(p).final_wager != null).length;
     return {
@@ -509,7 +524,7 @@ function finalControls() {
         <div class="bar-btns">${st.phase === 'done' ? '' : `${tie ? '<button class="btn ghost" id="tiebreak">Tie: pick a tiebreaker clue</button>' : ''}<button class="btn primary" id="finish">${game.is_test ? 'Finish test game' : 'Finish and save to hiscores'}</button>`}</div>`,
       visual: `<div class="panel stack"><h2 style="margin:0">${st.phase === 'done' ? 'Final scores' : 'Standings'}</h2>
         <ol>${ranked.map((p) => `<li>${esc(p.name)} · ${gp(p.score)}${st.winner_seat === p.seat ? ' · winner' : ''}</li>`).join('')}</ol>
-        ${st.tiebreak ? `<div class="panel" style="background:var(--line)"><div>${esc(st.tiebreak.text)}</div><div class="bar-ans"><span class="muted">Answer</span> <span class="a">${esc(st.tiebreak.answer_host)}</span></div>
+        ${st.tiebreak ? `<div class="panel" style="background:var(--line)"><div>${esc(st.tiebreak.text)}</div><div class="bar-ans"><span class="muted">Answer</span> <span class="a">${esc(answers.get(st.tiebreak.id)?.answer || '')}</span>${creditNote(answers.get(st.tiebreak.id))}</div>
           <p>First tied player to answer right wins.</p><div class="ctrl">${ranked.filter((p) => p.score === ranked[0].score).map((p) => `<button class="btn good" data-tbwin="${p.seat}">${esc(p.name)} wins it</button>`).join('')}</div></div>` : ''}</div>` };
   }
   return { bar: '', visual: '' };
@@ -537,7 +552,9 @@ function wireFinal() {
   $('finish')?.addEventListener('click', finish);
   $('tiebreak')?.addEventListener('click', tiebreak);
   main.querySelectorAll('[data-tbwin]').forEach((b) => b.addEventListener('click', async () => {
-    await save({ winner_seat: +b.dataset.tbwin, tiebreak: { ...st.tiebreak, answer: st.tiebreak.answer_host } }); finish(); }));
+    const c = answers.get(st.tiebreak.id);
+    event('tiebreak', { winner_seat: +b.dataset.tbwin }, st.tiebreak.id, bySeat(+b.dataset.tbwin)?.user_id);
+    await save({ winner_seat: +b.dataset.tbwin, tiebreak: { ...st.tiebreak, answer: c?.answer || '', by: byOf(c) } }); finish(); }));
 }
 
 async function finalReveal() {
@@ -554,7 +571,7 @@ async function finalReveal() {
     reveal.push({ seat: p.seat, answer: a.final_answer, drawing: a.final_drawing, wager: w, correct: right });
   }
   audio.fx('reveal');
-  await save({ phase: 'final_reveal', final: { ...st.final, reveal, answer: fc.answer } });
+  await save({ phase: 'final_reveal', final: { ...st.final, reveal, answer: fc.answer, by: byOf(fc) } });
 }
 
 async function tiebreak() {
@@ -563,14 +580,16 @@ async function tiebreak() {
   const cands = pool.clues.filter((c) => c.pct > 0.4 && c.pct < 0.8 && !pool.seen.has(c.id) && !used.has(c.id) && !c.media);
   const c = cands[Math.floor(Math.random() * cands.length)];
   answers.set(c.id, c);
+  await loadWriters();
   if (!game.is_test) sb.rpc('record_served', { p_clues: [c.id] }).then(() => {});
-  await save({ phase: 'tiebreak', tiebreak: { id: c.id, text: c.clue, category: c.category, answer_host: c.answer } });
+  // The answer stays on the host's side; public_state is readable by everyone.
+  await save({ phase: 'tiebreak', tiebreak: { id: c.id, text: c.clue, category: c.category } });
 }
 
 async function finish() {
   const ranked = seated().slice().sort((a, b) => b.score - a.score);
   const winner = st.winner_seat || ranked[0]?.seat;
-  const publicTb = st.tiebreak ? { text: st.tiebreak.text, category: st.tiebreak.category, answer: st.tiebreak.answer } : null;
+  const publicTb = st.tiebreak ? { text: st.tiebreak.text, category: st.tiebreak.category, answer: st.tiebreak.answer, by: st.tiebreak.by || null } : null;
   game.status = 'done';
   await sb.from('games').update({ status: 'done', finished_at: new Date().toISOString() }).eq('id', id);
   await save({ phase: 'done', winner_seat: winner, tiebreak: publicTb });

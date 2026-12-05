@@ -8,15 +8,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796432390">
+<link rel="stylesheet" href="css/style.css?v=1796434036">
 <title>OSRS Jeopardy · Admin</title>
 </head>
 <body>
 <header id="top"></header>
 <main class="wrap" style="padding-top:20px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
 <script type="module">
-import { sb, header, me, esc, toast, avatar, clipUrl } from './js/app.js?v=1796432390';
-import { FINAL_SONG } from './js/audio.js?v=1796432390';
+import { sb, header, me, esc, toast, avatar, clipUrl } from './js/app.js?v=1796434036';
+import { FINAL_SONG } from './js/audio.js?v=1796434036';
 await header();
 const user = await me();
 const main = document.getElementById('main');
@@ -69,12 +69,18 @@ if (!user || user.role !== 'admin') {
     }
     const derived = Object.entries(bank.derived?.['Starts with'] || {}).map(([L, ids]) => ({ name: 'Starts with ' + L, clue_ids: ids }));
     if (derived.length) { const { error } = await sb.from('derived_categories').upsert(derived, { onConflict: 'name' }); if (error) { msg.textContent = 'Clues imported, but derived categories failed: ' + error.message; return; } }
+    // Clues a rebuilt category no longer uses: switch them off (they stay in the database for old games' records).
+    const retire = bank.retire || [];
+    for (let i = 0; i < retire.length; i += 200) {
+      const { error } = await sb.from('clues').update({ active: false }).in('id', retire.slice(i, i + 200));
+      if (error) { msg.textContent = 'Clues imported, but retiring old ones failed: ' + error.message; return; }
+    }
     let reviewed = 0;
     for (const d of bank.suggestions || []) {   // review decisions for player suggestions: { id, status, clue_id, review_note }
       const { error } = await sb.from('suggestions').update({ status: d.status, clue_id: d.clue_id || null, review_note: d.review_note || null, reviewed_at: new Date().toISOString() }).eq('id', d.id);
       if (!error) reviewed++;
     }
-    msg.textContent = `Done: ${rows.length} clues and ${derived.length} "Starts with" categories${reviewed ? `, ${reviewed} suggestions marked as reviewed` : ''}.`;
+    msg.textContent = `Done: ${rows.length} clues and ${derived.length} "Starts with" categories${retire.length ? `, ${retire.length} old clues retired` : ''}${reviewed ? `, ${reviewed} suggestions marked as reviewed` : ''}.`;
     if (reviewed) sugg();
   });
 
