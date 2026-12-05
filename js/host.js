@@ -31,7 +31,17 @@ if (!id) {
     location.href = 'host.html?id=' + data.id;
   });
   const { data: mine } = await sb.from('games').select('id,title,status,created_at,is_test').eq('host_id', user.id).order('created_at', { ascending: false }).limit(20);
-  $('mine').innerHTML = (mine || []).map((g) => `<a class="panel" style="text-decoration:none;color:var(--ink)" href="host.html?id=${g.id}"><strong style="color:var(--gold)">${esc(g.title || 'Untitled')}</strong> · ${esc(g.status)}${g.is_test ? ' · test' : ''}</a>`).join('') || '<p class="muted">None yet.</p>';
+  const drawMine = (list) => { $('mine').innerHTML = list.map((g) => `<div class="panel row" style="justify-content:space-between">
+      <a href="host.html?id=${g.id}" style="text-decoration:none;color:var(--ink)"><strong style="color:var(--gold)">${esc(g.title || 'Untitled')}</strong> · ${esc(g.status)}${g.is_test ? ' · test' : ''}</a>
+      ${g.status !== 'done' || user.role === 'admin' ? `<button class="btn bad sm" data-del="${g.id}" data-t="${esc(g.title || 'this game')}">Delete</button>` : ''}</div>`).join('') || '<p class="muted">None yet.</p>'; };
+  let mineList = mine || []; drawMine(mineList);
+  $('mine').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-del]'); if (!b) return;
+    if (!confirm(`Delete "${b.dataset.t}" and everything recorded for it? This can't be undone.`)) return;
+    const { error } = await sb.rpc('delete_game', { p_game: b.dataset.del, p_forget_clues: true });
+    if (error) return toast(error.message, 'bad');
+    mineList = mineList.filter((g) => g.id !== b.dataset.del); drawMine(mineList); toast('Deleted');
+  });
   throw new Error('done');
 }
 
@@ -92,6 +102,12 @@ function linksHTML() {
     <p class="muted" style="margin:0;font-size:14px">Players can also find this game in the Games list on the home page.</p></div>`;
 }
 
+function dangerHTML() {
+  if (game.status === 'done' && user.role !== 'admin') return '';
+  return `<div class="panel stack"><button class="btn bad sm" id="delgame" type="button" style="align-self:flex-start">Delete this game</button>
+    <p class="muted" style="margin:0;font-size:14px">Removes the game, its players and scores, buzzes and log. ${game.is_test ? '' : 'Clues it used go back in your pool.'}</p></div>`;
+}
+
 function renderLobby() {
   const count = seated().length;
   main.innerHTML = `<h1>${esc(game.title || 'Game')}${game.is_test ? ' <span class="muted" style="font-size:18px">(test game)</span>' : ''}</h1>
@@ -108,7 +124,7 @@ function renderLobby() {
     <div class="panel stack"><h2 style="margin:0">3 · Start</h2>
       <button class="btn primary" id="start" ${draft && count ? '' : 'disabled'} style="align-self:flex-start">Start the game</button>
       <p class="muted" style="margin:0">${!draft ? 'Build a board first.' : !count ? 'Pick at least one contestant.' : 'Ready when you are.'}</p></div>
-  </div><div class="stack">${linksHTML()}<div class="panel"><button class="btn ghost sm" id="abandon">Cancel this game</button></div></div></div>`;
+  </div><div class="stack">${linksHTML()}${dangerHTML()}</div></div>`;
   main.querySelectorAll('[data-seat]').forEach((cb) => cb.addEventListener('change', () => toggleSeat(cb.dataset.seat, cb.checked)));
   $('refresh').addEventListener('click', async () => { players = await loadPlayers(id); render(); });
   $('joinme')?.addEventListener('click', async () => {
@@ -123,10 +139,6 @@ function renderLobby() {
   });
   $('build')?.addEventListener('click', doBuild);
   $('start')?.addEventListener('click', startGame);
-  $('abandon').addEventListener('click', async () => {
-    if (!confirm('Cancel this game? Players in the lobby will see it as abandoned.')) return;
-    await sb.from('games').update({ status: 'abandoned' }).eq('id', id); location.href = 'host.html';
-  });
 }
 
 let fill1 = null, fill2 = null;
@@ -213,7 +225,7 @@ function renderRun() {
   main.innerHTML = `<div class="row" style="justify-content:space-between"><h1 style="margin:0">${esc(game.title || 'Game')}${game.is_test ? ' <span class="muted" style="font-size:18px">(test game)</span>' : ''}</h1>
       <span class="muted">${st.phase === 'done' ? 'Finished' : 'Round ' + (st.round || '')}</span></div>
     <div class="console" style="margin-top:14px"><div>${stage}</div>
-    <div class="stack">${scorePanel()}${linksHTML()}<div class="panel"><strong>Log</strong><div class="log">${log.map(esc).join('<br>')}</div></div></div></div>`;
+    <div class="stack">${scorePanel()}${linksHTML()}<div class="panel"><strong>Log</strong><div class="log">${log.map(esc).join('<br>')}</div></div>${dangerHTML()}</div></div>`;
   wire();
 }
 
@@ -521,6 +533,13 @@ main.addEventListener('click', async (e) => {
     return;
   }
   if (e.target.closest('#openplayer')) { window.open(base, 'osrsj-player-' + id); return; }
+  if (e.target.closest('#delgame')) {
+    if (!confirm(`Delete "${game.title || 'this game'}" and everything recorded for it? This can't be undone.`)) return;
+    const { error } = await sb.rpc('delete_game', { p_game: id, p_forget_clues: true });
+    if (error) return toast(error.message, 'bad');
+    location.href = 'host.html';
+    return;
+  }
   if (!e.target.closest('#streamview')) return;
   const url = location.href.replace(/host\.html.*$/, '') + 'game.html?id=' + id + '&view=board';
   const w = window.open(url, 'osrsj-stream-' + id, 'popup,width=1600,height=900');

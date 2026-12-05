@@ -37,6 +37,10 @@ if (!user || user.role !== 'admin') {
     <p class="muted" style="margin:0">Plays on the big board (and for anyone with music turned on) while players write their Final answers. Answers lock after 30 seconds, and the song stops there, so anything past 30 seconds is never heard. MP3 only. Uploading again replaces it; everyone has the new one within about ten minutes.</p>
     <div class="row"><input type="file" id="song" accept="audio/mpeg,.mp3" aria-label="Final song MP3"><button class="btn primary" id="songup">Upload</button></div>
     <div id="songnow"></div><p id="songmsg" class="muted" style="margin:0" role="status"></p></section>
+  <section class="panel stack"><h2 style="margin:0">Games</h2>
+    <p class="muted" style="margin:0">Deleting a game removes its players and scores (so it drops off the hiscores and profiles), buzzes, log and hidden board. Flags raised during it are kept.</p>
+    <label class="row" style="gap:8px;font-weight:400"><input type="checkbox" id="forget" checked style="width:20px;height:20px"> Also put the clues it used back in the host's pool</label>
+    <div class="tablewrap"><table><thead><tr><th>Game</th><th>Host</th><th>Status</th><th>Created</th><th></th></tr></thead><tbody id="games"></tbody></table></div></section>
   <section class="panel stack"><h2 style="margin:0">Who can host</h2>
     <p class="muted" style="margin:0">People appear here after they sign in once.</p>
     <div class="tablewrap"><table><thead><tr><th>Player</th><th>Role</th></tr></thead><tbody id="people"></tbody></table></div></section>
@@ -118,7 +122,20 @@ if (!user || user.role !== 'admin') {
     $('songmsg').textContent = error ? 'Upload failed: ' + error.message : 'Uploaded.';
     if (!error) songNow();
   });
-  people(); flags(); songNow();
+  async function games() {
+    const { data } = await sb.from('games').select('id,title,status,is_test,created_at,profiles!games_host_id_fkey(username)').order('created_at', { ascending: false }).limit(100);
+    $('games').innerHTML = (data || []).map((g) => `<tr><td><a href="game.html?id=${g.id}">${esc(g.title || 'Untitled')}</a>${g.is_test ? ' <span class="muted">· test</span>' : ''}</td>
+      <td>${esc(g.profiles?.username || '')}</td><td>${esc(g.status)}</td><td>${new Date(g.created_at).toLocaleString()}</td>
+      <td><button class="btn bad sm" data-delgame="${g.id}" data-t="${esc(g.title || 'this game')}">Delete</button></td></tr>`).join('')
+      || '<tr><td colspan="5" class="muted">No games.</td></tr>';
+  }
+  $('games').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-delgame]'); if (!b) return;
+    if (!confirm(`Delete "${b.dataset.t}" and everything recorded for it? This can't be undone.`)) return;
+    const { error } = await sb.rpc('delete_game', { p_game: b.dataset.delgame, p_forget_clues: $('forget').checked });
+    toast(error ? error.message : 'Deleted', error ? 'bad' : ''); if (!error) games();
+  });
+  people(); flags(); songNow(); games();
 }
 </script>
 </body>
