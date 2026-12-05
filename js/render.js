@@ -1,5 +1,5 @@
 // Draws the public game state. Shared by the contestant page, the big board and the host console.
-import { esc, gp, avatar, timeLeft, crown } from './app.js?v=1796439258';
+import { esc, gp, avatar, timeLeft, crown } from './app.js?v=1796440023';
 
 export function boardHTML(st, { clickable = false, ddMarks = [] } = {}) {
   if (!st.categories) return '';
@@ -147,4 +147,52 @@ export function fitClues(root) {
     for (let n = 0; n < 9; n++) { const mid = (lo + hi) / 2; scale(mid); if (fits()) lo = mid; else hi = mid; }
     scale(lo);
   });
+}
+
+// ── end of game: one card per player, gold/silver/bronze crowns, tonight's stats fading to lifetime stats and back ──
+// extra: { stats: Map(user_id -> { ddRight, ddAll, steals, biggest }), life: Map(user_id -> hiscores row + rank), isTest }
+export function resultsHTML(st, players, extra = {}) {
+  const seated = players.filter((p) => p.seat);
+  const order = seated.slice().sort((a, b) => (b.score - a.score) || ((b.seat === st.winner_seat) - (a.seat === st.winner_seat)));
+  const placeOf = (p) => (p.seat === st.winner_seat ? 1 : 1 + order.filter((o) => o.score > p.score || (o.score === p.score && o.seat === st.winner_seat)).length);
+  const ord = (n) => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
+  const pct = (r, w) => (r + w ? Math.round((100 * r) / (r + w)) + '%' : '–');
+  const row = (label, value) => `<div class="rrow"><span>${label}</span><strong>${value}</strong></div>`;
+  const cards = order.map((p) => {
+    const place = placeOf(p), g = extra.stats?.get(p.user_id) || {}, l = extra.life?.get(p.user_id);
+    const finalTxt = p.final_correct === true ? '<span class="good">Right</span>' : p.final_correct === false ? '<span class="bad">Wrong</span>' : '–';
+    const tonight = `<div class="rface rgame"><div class="rlabel">Tonight</div><div class="rbig">${gp(p.score)}</div>
+      ${row('Right / wrong', `${p.correct_count || 0} / ${p.wrong_count || 0}`)}${row('Accuracy', pct(p.correct_count || 0, p.wrong_count || 0))}
+      ${row('Fastest buzz', p.best_reaction_ms != null ? p.best_reaction_ms + ' ms' : '–')}
+      ${g.ddAll ? row('Daily Doubles', `${g.ddRight} / ${g.ddAll}`) : ''}${g.steals ? row('Steals', g.steals) : ''}
+      ${g.biggest ? row('Biggest clue', gp(g.biggest)) : ''}${row('Final', finalTxt)}</div>`;
+    const lifetime = l
+      ? `<div class="rface rlife"><div class="rlabel">Lifetime${extra.isTest ? ' · test games don\'t count' : ''}</div><div class="rbig">${gp(l.lifetime_gp)}</div>
+        ${row('Hiscores', '#' + l.rank)}${row('Games / wins', `${l.games_played} / ${l.wins}`)}${row('Accuracy', pct(l.correct || 0, l.wrong || 0))}
+        ${row('Best game', gp(l.best_game_gp))}${row('Fastest buzz', l.fastest_buzz_ms != null ? l.fastest_buzz_ms + ' ms' : '–')}
+        ${row('Finals right', l.finals_correct || 0)}</div>`
+      : `<div class="rface rlife"><div class="rlabel">Lifetime</div><p class="rnone">No saved games yet${extra.isTest ? ': test games don\'t count' : ''}.</p></div>`;
+    return `<div class="rcard place-${place}">
+      <div class="rhead">${place <= 3 ? `<span class="rcrown">${crown(place, 40)}</span>` : ''}${avatar(p.avatar_url, p.name, 56)}
+        <div class="rwho"><div class="rname">${esc(p.name)}</div><div class="rplace">${ord(place)}${p.seat === st.winner_seat ? ' · Winner' : ''}</div></div></div>
+      <div class="rfaces">${tonight}${lifetime}</div></div>`;
+  }).join('');
+  const cols = order.length <= 4 ? Math.max(1, order.length) : 3;
+  return `<div class="results rows-${order.length <= 4 ? 1 : 2} cols-${cols}" style="--cols:${cols}"><div class="rtitle">Final standings</div><div class="rgrid">${cards}</div></div>`;
+}
+
+/** Tonight's extras from the game log (readable by anyone once the game is finished). */
+export function gameLogStats(events) {
+  const ddClues = new Set(events.filter((e) => e.kind === 'dd_wager').map((e) => e.clue_id));
+  const out = new Map(), get = (u) => out.get(u) || out.set(u, { ddRight: 0, ddAll: 0, steals: 0, biggest: 0 }).get(u);
+  let cur = null, otherWrong = new Set();
+  for (const e of events) {
+    if (e.kind === 'pick') { cur = e.clue_id; otherWrong = new Set(); continue; }
+    if (e.kind !== 'judge' || !e.user_id) continue;
+    const right = !!e.data?.right, amt = +e.data?.amount || 0, dd = e.data?.dd ?? ddClues.has(e.clue_id), s = get(e.user_id);
+    if (dd) { s.ddAll++; if (right) s.ddRight++; }
+    if (right) { s.biggest = Math.max(s.biggest, amt); if (!dd && e.clue_id === cur && [...otherWrong].some((u) => u !== e.user_id)) s.steals++; }
+    else if (e.clue_id === cur) otherWrong.add(e.user_id);
+  }
+  return out;
 }

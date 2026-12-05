@@ -259,3 +259,69 @@ body.bigboard .clue-by { font-size: clamp(16px, 1.6vw, 30px); }
 .sound-gate { position: fixed; z-index: 50; right: 16px; bottom: 16px; background: var(--gold); color: var(--line); border: 0; border-radius: 99px;
   font: 800 16px/1 inherit; font-family: inherit; padding: 14px 22px; box-shadow: 0 6px 24px rgba(0,0,0,.45); cursor: pointer; }
 .sound-gate[hidden] { display: none; }
+
+/* ── end of game: results cards ── */
+.results { display: flex; flex-direction: column; gap: 14px; }
+.rtitle { font-family: var(--game-font); color: var(--gold); font-size: 32px; text-align: center; text-shadow: var(--px) var(--px) 0 #000; }
+.rgrid { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 14px; }
+.rcard { background: var(--card); border: 3px solid #3c4cc4; border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0;
+  animation: rcard-in .6s ease-out both; }
+.rcard.place-1 { border-color: #F5BD1F; box-shadow: 0 0 0 2px #F5BD1F55, 0 0 28px #F5BD1F55; }
+.rcard.place-2 { border-color: #C3CCDA; }
+.rcard.place-3 { border-color: #CD7F32; }
+.rgrid .rcard:nth-child(2) { animation-delay: .15s; } .rgrid .rcard:nth-child(3) { animation-delay: .3s; }
+.rgrid .rcard:nth-child(4) { animation-delay: .45s; } .rgrid .rcard:nth-child(5) { animation-delay: .6s; } .rgrid .rcard:nth-child(6) { animation-delay: .75s; }
+@keyframes rcard-in { from { opacity: 0; transform: translateY(18px) scale(.97); } to { opacity: 1; transform: none; } }
+.rhead { display: flex; align-items: center; gap: 12px; position: relative; padding-top: 6px; }
+.rhead .av { flex: none; width: 56px; height: 56px; border-radius: 50%; font-size: 26px; }
+.rcrown { position: absolute; left: 8px; top: -26px; filter: drop-shadow(0 2px 0 #000); }
+.rwho { min-width: 0; }
+.rname { font-weight: 800; font-size: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rplace { color: var(--muted); font-weight: 700; }
+.place-1 .rplace { color: #FFE27A; } .place-2 .rplace { color: #F2F5FA; } .place-3 .rplace { color: #EFB07A; }
+.rfaces { display: grid; flex: 1; min-height: 0; }
+.rface { grid-area: 1 / 1; display: flex; flex-direction: column; gap: 4px; transition: opacity .9s ease; min-height: 0; }
+.rlife { opacity: 0; pointer-events: none; }
+body[data-rside="life"] .rgame { opacity: 0; pointer-events: none; }
+body[data-rside="life"] .rlife { opacity: 1; pointer-events: auto; }
+.rlabel { text-transform: uppercase; letter-spacing: .08em; font-size: 12px; font-weight: 800; color: #9fb0ff; }
+.rbig { font-family: var(--game-font); color: var(--gold); font-size: 32px; line-height: 1.1; margin-bottom: 4px; text-shadow: var(--px) var(--px) 0 #000; }
+.rrow { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-bottom: 1px solid #ffffff14; font-size: 15px; }
+.rrow span { color: var(--muted); } .rrow .good { color: var(--ok); } .rrow .bad { color: var(--bad); }
+.rnone { color: var(--muted); margin: 8px 0 0; }
+/* stream view: fill the window, text scales with it */
+body.bigboard .results { height: 100%; gap: 1.6vh; }
+body.bigboard .rtitle { font-size: clamp(22px, 4.2vh, 56px); }
+body.bigboard .rgrid { flex: 1; min-height: 0; gap: 1.6vh 1.2vw; grid-auto-rows: minmax(0, 1fr); }
+body.bigboard .rcard { padding: 2vh 1.4vw; gap: 1.2vh; overflow: hidden; }
+body.bigboard .rhead .av { width: clamp(40px, 7vh, 96px); height: clamp(40px, 7vh, 96px); }
+body.bigboard .rname { font-size: clamp(16px, 3vh, 40px); }
+body.bigboard .rplace { font-size: clamp(13px, 2vh, 26px); }
+body.bigboard .rbig { font-size: clamp(22px, 5vh, 64px); }
+body.bigboard .rrow { font-size: clamp(12px, 2.1vh, 26px); padding: .35vh 0; }
+body.bigboard .rlabel { font-size: clamp(10px, 1.5vh, 18px); }
+body.bigboard .rcrown svg { width: clamp(28px, 5vh, 64px); height: clamp(28px, 5vh, 64px); }
+body.bigboard .rcrown { top: calc(-1 * clamp(16px, 3.2vh, 40px)); }
+@media (max-width: 700px) { .rgrid { grid-template-columns: 1fr; } }
+/* one row of cards: room to go bigger */
+body.bigboard .rows-1 .rcard { padding: 3vh 1.8vw; gap: 2vh; }
+body.bigboard .rows-1 .rhead .av { width: clamp(44px, 9vh, 120px); height: clamp(44px, 9vh, 120px); }
+body.bigboard .rows-1 .rname { font-size: clamp(18px, 4vh, 52px); }
+body.bigboard .rows-1 .rplace { font-size: clamp(14px, 2.6vh, 32px); }
+body.bigboard .rows-1 .rbig { font-size: clamp(26px, 7vh, 88px); }
+body.bigboard .rows-1 .rrow { font-size: clamp(13px, 2.9vh, 34px); padding: .8vh 0; }
+body.bigboard .rows-1 .rlabel { font-size: clamp(11px, 1.9vh, 22px); }
+/* two rows (5–6 players): tighter */
+body.bigboard .rows-2 .rcard { padding: 1.2vh 1.2vw; gap: .6vh; }
+body.bigboard .rows-2 .rhead { gap: .8vw; }
+body.bigboard .rows-2 .rhead .av { width: clamp(28px, 5.2vh, 72px); height: clamp(28px, 5.2vh, 72px); }
+body.bigboard .rows-2 .rname { font-size: clamp(13px, 2.5vh, 32px); }
+body.bigboard .rows-2 .rplace { font-size: clamp(11px, 1.7vh, 22px); }
+body.bigboard .rows-2 .rbig { font-size: clamp(16px, 3.6vh, 48px); margin-bottom: 0; }
+body.bigboard .rows-2 .rrow { font-size: clamp(10px, 1.65vh, 22px); padding: .15vh 0; }
+body.bigboard .rows-2 .rlabel { font-size: clamp(9px, 1.2vh, 16px); }
+body.bigboard .rows-2 .rcrown svg { width: clamp(22px, 3.6vh, 48px); height: clamp(22px, 3.6vh, 48px); }
+body.bigboard .rows-2 .rcrown { top: calc(-1 * clamp(13px, 2.4vh, 30px)); }
+body.bigboard .rows-2 .rgrid, body.bigboard .rows-2.results { gap: 1.2vh 1vw; }
+.results.cols-1 .rgrid { width: 100%; max-width: 760px; margin: 0 auto; }
+.results.cols-2 .rgrid { width: 100%; max-width: 1400px; margin: 0 auto; }

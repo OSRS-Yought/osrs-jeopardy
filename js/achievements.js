@@ -1,6 +1,6 @@
 // Achievements, worked out from a player's finished (non-test) games, suggestions and hosting.
 // Nothing is stored: past games count too, and fixing a rule here re-scores everyone.
-import { esc, gp } from './app.js?v=1796439258';
+import { esc, gp } from './app.js?v=1796440023';
 
 // Tier colours follow the OSRS metals.
 export const TIERS = {

@@ -1,7 +1,7 @@
 // Contestant page, spectator page and big-board view (?view=board) for one game.
-import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink } from './app.js?v=1796439258';
-import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues } from './render.js?v=1796439258';
-import { createAudio, mountPanel } from './audio.js?v=1796439258';
+import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink } from './app.js?v=1796440023';
+import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, gameLogStats } from './render.js?v=1796440023';
+import { createAudio, mountPanel } from './audio.js?v=1796440023';
 
 const id = qs('id');
 const bigBoard = qs('view') === 'board';
@@ -68,6 +68,28 @@ function noteArm() {
 
 // ── rendering ──
 let ddShown = null;
+// ── end of game: results cards. Extra numbers load once; the cards swap tonight/lifetime every 12 s. ──
+let results = null, resultsLoading = false, resultsTimer = null;
+async function loadResults() {
+  if (results || resultsLoading) return;
+  resultsLoading = true;
+  try {
+    players = await loadPlayers(id);   // final scores
+    const [{ data: ev }, { data: hs }] = await Promise.all([
+      sb.from('game_events').select('kind, clue_id, user_id, data').eq('game_id', id).in('kind', ['pick', 'judge', 'dd_wager']).order('id'),
+      sb.from('hiscores').select('*').order('lifetime_gp', { ascending: false }),
+    ]);
+    const life = new Map((hs || []).map((r, i) => [r.user_id, { ...r, rank: i + 1 }]));
+    results = { stats: gameLogStats(ev || []), life, isTest: !!game.is_test };
+  } catch (e) { results = { stats: new Map(), life: new Map(), isTest: !!game.is_test }; }
+  resultsLoading = false;
+  render();
+}
+function resultsCycle(on) {
+  if (on && !resultsTimer) { document.body.dataset.rside = 'game'; resultsTimer = setInterval(() => { document.body.dataset.rside = document.body.dataset.rside === 'game' ? 'life' : 'game'; }, 12000); }
+  if (!on && resultsTimer) { clearInterval(resultsTimer); resultsTimer = null; delete document.body.dataset.rside; }
+}
+
 function render() {
   // Daily Double: remember where the square was on the board, so the card can fly out of it.
   let ddFrom = null, ddBoard = '';
@@ -93,11 +115,13 @@ function render() {
         <div class="chips">${players.map((p) => `<span class="chip${p.seat ? ' on' : ''}">${avatar(p.avatar_url, p.name, 28)}${esc(p.name)}</span>`).join('')
           || '<span class="muted">Waiting for players…</span>'}</div></div>` : '';
   }
+  else if (st.phase === 'done' && players.some((p) => p.seat)) { stage.innerHTML = resultsHTML(st, players, results || {}); loadResults(); }
   else if (['final_category', 'final_clue', 'final_reveal', 'tiebreak'].includes(st.phase) || (st.phase === 'done' && st.final)) stage.innerHTML = finalHTML(st, players);
   else if (['clue', 'dd', 'answer', 'reveal'].includes(st.phase)) stage.innerHTML = clueHTML(st, players);
   else if (st.phase === 'intro') stage.innerHTML = introHTML(st);
   else if (st.categories) stage.innerHTML = boardHTML(st) + `<p class="muted statusline" style="margin:10px 0 0">${esc(statusLine(st, players))}</p>`;
-  $('podiums').innerHTML = game.status === 'lobby' ? '' : podiumsHTML(players, st, { crownMap, links: !bigBoard });
+  resultsCycle(st.phase === 'done');
+  $('podiums').innerHTML = game.status === 'lobby' || st.phase === 'done' ? '' : podiumsHTML(players, st, { crownMap, links: !bigBoard });
   renderMe();
   fitClues(stage);
   if (ddFrom) ddFlip(stage, stage.querySelector('.clue-screen'), ddFrom, ddBoard);
