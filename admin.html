@@ -8,15 +8,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796441111">
+<link rel="stylesheet" href="css/style.css?v=1796511317">
 <title>OSRS Jeopardy · Admin</title>
 </head>
 <body>
 <header id="top"></header>
 <main class="wrap" style="padding-top:20px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
 <script type="module">
-import { sb, header, me, esc, toast, avatar, clipUrl } from './js/app.js?v=1796441111';
-import { FINAL_SONG } from './js/audio.js?v=1796441111';
+import { sb, header, me, esc, toast, avatar, clipUrl, statusChip, BIN, fmtDate } from './js/app.js?v=1796511317';
+import { FINAL_SONG } from './js/audio.js?v=1796511317';
 await header();
 const user = await me();
 const main = document.getElementById('main');
@@ -25,26 +25,27 @@ if (!user || user.role !== 'admin') {
   main.innerHTML = '<p>Admins only.</p>';
 } else {
   main.innerHTML = `<h1>Admin</h1>
-  <section class="panel stack"><h2 style="margin:0">Clue bank</h2>
+  <nav class="jump" aria-label="Admin sections"><a href="#a-bank">Clue bank</a><a href="#a-clips">Music clips</a><a href="#a-song">Final song</a><a href="#a-games">Games</a><a href="#a-players">Players</a><a href="#a-sugg">Suggested clues</a><a href="#a-flags">Flagged clues</a></nav>
+  <section class="panel stack" id="a-bank"><h2 style="margin:0">Clue bank</h2>
     <p class="muted" style="margin:0">Pick <code>bank.json</code> from your computer. Clues are added or updated by id, so re-importing a newer bank is safe. The file never leaves your browser except into the database.</p>
     <div class="row"><input type="file" id="bank" accept=".json,application/json" aria-label="bank.json file"><button class="btn primary" id="imp">Import</button></div>
     <p id="bankmsg" class="muted" style="margin:0" role="status"></p></section>
-  <section class="panel stack"><h2 style="margin:0">Music clips</h2>
+  <section class="panel stack" id="a-clips"><h2 style="margin:0">Music clips</h2>
     <p class="muted" style="margin:0">Select every file in the <code>clips_upload</code> folder (Ctrl+A in the file picker). Files already uploaded are skipped.</p>
     <div class="row"><input type="file" id="clips" multiple accept="audio/mpeg,.mp3" aria-label="Music clip files"><button class="btn primary" id="up">Upload</button></div>
     <p id="clipmsg" class="muted" style="margin:0" role="status"></p></section>
-  <section class="panel stack"><h2 style="margin:0">Final song</h2>
+  <section class="panel stack" id="a-song"><h2 style="margin:0">Final song</h2>
     <p class="muted" style="margin:0">Plays on the big board (and for anyone with music turned on) while players write their Final answers. Answers lock after 30 seconds, and the song stops there, so anything past 30 seconds is never heard. MP3 only. Uploading again replaces it; everyone has the new one within about ten minutes.</p>
     <div class="row"><input type="file" id="song" accept="audio/mpeg,.mp3" aria-label="Final song MP3"><button class="btn primary" id="songup">Upload</button></div>
     <div id="songnow"></div><p id="songmsg" class="muted" style="margin:0" role="status"></p></section>
-  <section class="panel stack"><h2 style="margin:0">Games</h2>
+  <section class="panel stack" id="a-games"><h2 style="margin:0">Games</h2>
     <p class="muted" style="margin:0">Deleting a game removes its players and scores (so it drops off the hiscores and profiles), buzzes, log and hidden board. Flags raised during it are kept.</p>
     <label class="row" style="gap:8px;font-weight:400"><input type="checkbox" id="forget" checked style="width:20px;height:20px"> Also put the clues it used back in the host's pool</label>
     <div class="tablewrap"><table><thead><tr><th>Game</th><th>Host</th><th>Status</th><th>Created</th><th></th></tr></thead><tbody id="games"></tbody></table></div></section>
-  <section class="panel stack"><h2 style="margin:0">Players</h2>
+  <section class="panel stack" id="a-players"><h2 style="margin:0">Players</h2>
     <p class="muted" style="margin:0">People appear here after they sign in once. Change a display name or who can host.</p>
     <div class="tablewrap"><table><thead><tr><th>Player</th><th>Display name</th><th>Role</th></tr></thead><tbody id="people"></tbody></table></div></section>
-  <section class="panel stack"><h2 style="margin:0">Suggested clues</h2>
+  <section class="panel stack" id="a-sugg"><h2 style="margin:0">Suggested clues</h2>
     <p class="muted" style="margin:0">From the Suggest a clue page. Download the waiting ones and give the file to Claude to check against the wiki and tidy up;
       you'll get a new <code>bank.json</code> back, and importing it above adds the approved clues and marks every reviewed suggestion. You can also reject one here.</p>
     <div class="row"><div class="tabs" role="tablist" id="sgtabs" style="margin:0">
@@ -52,7 +53,7 @@ if (!user || user.role !== 'admin') {
         <button role="tab" data-sg="rejected" aria-selected="false">Not used</button></div>
       <button class="btn primary sm" id="sgdl" type="button">Download waiting suggestions</button></div>
     <div class="tablewrap"><table><thead><tr><th>From</th><th>Category</th><th>Clue</th><th>Answer</th><th>Note</th><th></th></tr></thead><tbody id="sugg"></tbody></table></div></section>
-  <section class="panel stack"><h2 style="margin:0">Flagged clues</h2>
+  <section class="panel stack" id="a-flags"><h2 style="margin:0">Flagged clues</h2>
     <div class="tablewrap"><table><thead><tr><th>Clue</th><th>Answer</th><th>Note</th><th></th></tr></thead><tbody id="flags"></tbody></table></div></section>`;
 
   $('imp').addEventListener('click', async () => {
@@ -125,7 +126,7 @@ if (!user || user.role !== 'admin') {
   async function flags() {
     const { data } = await sb.from('clue_flags').select('id,note,resolved,clue_id,clues(clue,answer,active)').eq('resolved', false).order('created_at', { ascending: false });
     $('flags').innerHTML = (data || []).map((f) => `<tr><td>${esc(f.clues?.clue)}</td><td>${esc(f.clues?.answer)}</td><td>${esc(f.note || '')}</td>
-      <td class="row"><button class="btn bad sm" data-off="${esc(f.clue_id)}" data-flag="${f.id}">Retire clue</button><button class="btn ghost sm" data-keep="${f.id}">Keep</button></td></tr>`).join('')
+      <td class="row"><button class="btn ghost danger sm" data-off="${esc(f.clue_id)}" data-flag="${f.id}">Retire clue</button><button class="btn ghost sm" data-keep="${f.id}">Keep</button></td></tr>`).join('')
       || '<tr><td colspan="4" class="muted">Nothing flagged.</td></tr>';
     document.querySelectorAll('[data-off]').forEach((b) => b.addEventListener('click', async () => {
       await sb.from('clues').update({ active: false }).eq('id', b.dataset.off);
@@ -137,7 +138,7 @@ if (!user || user.role !== 'admin') {
     const { data } = await sb.storage.from('clips').list('site', { search: 'final-song' });
     const f = (data || []).find((o) => o.name === 'final-song.mp3');
     document.getElementById('songnow').innerHTML = f
-      ? `<p style="margin:0 0 6px">Current song, uploaded ${new Date(f.updated_at || f.created_at).toLocaleString()}:</p><audio controls preload="none" src="${clipUrl(FINAL_SONG)}?v=${Date.now()}"></audio>`
+      ? `<p style="margin:0 0 6px">Current song, uploaded ${new Date(f.updated_at || f.created_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}:</p><audio controls preload="none" src="${clipUrl(FINAL_SONG)}?v=${Date.now()}"></audio>`
       : '<p class="muted" style="margin:0">No song uploaded yet, so the Final runs in silence.</p>';
   }
   $('songup').addEventListener('click', async () => {
@@ -151,8 +152,8 @@ if (!user || user.role !== 'admin') {
   async function games() {
     const { data } = await sb.from('games').select('id,title,status,is_test,created_at,profiles!games_host_id_fkey(username)').order('created_at', { ascending: false }).limit(100);
     $('games').innerHTML = (data || []).map((g) => `<tr><td><a href="game.html?id=${g.id}">${esc(g.title || 'Untitled')}</a>${g.is_test ? ' <span class="muted">· test</span>' : ''}</td>
-      <td>${esc(g.profiles?.username || '')}</td><td>${esc(g.status)}</td><td>${new Date(g.created_at).toLocaleString()}</td>
-      <td><button class="btn bad sm" data-delgame="${g.id}" data-t="${esc(g.title || 'this game')}">Delete</button></td></tr>`).join('')
+      <td>${esc(g.profiles?.username || '')}</td><td>${statusChip(g.status)}</td><td>${new Date(g.created_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</td>
+      <td><button class="btn ghost danger sm" data-delgame="${g.id}" data-t="${esc(g.title || 'this game')}">${BIN} Delete</button></td></tr>`).join('')
       || '<tr><td colspan="5" class="muted">No games.</td></tr>';
   }
   $('games').addEventListener('click', async (e) => {
@@ -166,9 +167,9 @@ if (!user || user.role !== 'admin') {
     const { data, error } = await sb.from('suggestions').select('id,user_id,category,clue,answer,note,status,review_note,created_at,profiles(username)')
       .eq('status', sgTab).order('created_at', { ascending: sgTab === 'pending' }).limit(500);
     if (error) { $('sugg').innerHTML = `<tr><td colspan="6" class="muted">${/relation|schema cache|does not exist/i.test(error.message) ? 'Run patch 006 in the Supabase SQL Editor first.' : esc(error.message)}</td></tr>`; return; }
-    $('sugg').innerHTML = (data || []).map((r) => `<tr><td><a href="profile.html?id=${r.user_id}">${esc(r.profiles?.username || '?')}</a><div class="muted" style="font-size:12px">${new Date(r.created_at).toLocaleDateString()}</div></td>
+    $('sugg').innerHTML = (data || []).map((r) => `<tr><td><a href="profile.html?id=${r.user_id}">${esc(r.profiles?.username || '?')}</a><div class="muted" style="font-size:12px">${fmtDate(r.created_at)}</div></td>
       <td>${esc(r.category)}</td><td>${esc(r.clue)}</td><td>${esc(r.answer)}</td><td>${esc(r.note || r.review_note || '')}</td>
-      <td>${r.status === 'pending' ? `<button class="btn bad sm" data-rej="${r.id}">Reject</button>` : ''}</td></tr>`).join('')
+      <td>${r.status === 'pending' ? `<button class="btn ghost danger sm" data-rej="${r.id}">Reject</button>` : ''}</td></tr>`).join('')
       || `<tr><td colspan="6" class="muted">${sgTab === 'pending' ? 'Nothing waiting.' : 'None.'}</td></tr>`;
   }
   $('sgtabs').addEventListener('click', (e) => {

@@ -1,6 +1,6 @@
 // Achievements, worked out from a player's finished (non-test) games, suggestions and hosting.
 // Nothing is stored: past games count too, and fixing a rule here re-scores everyone.
-import { esc, gp } from './app.js?v=1796441111';
+import { esc, gp, fmtDate } from './app.js?v=1796511317';
 
 // Tier colours follow the OSRS metals.
 export const TIERS = {
@@ -107,10 +107,18 @@ export function badge(a, size = 52) {
 export function achievementsHTML(list) {
   const got = list.filter((a) => a.got).length;
   const order = list.slice().sort((a, b) => (b.got - a.got) || (b.got ? (b.date || 0) - (a.date || 0) : (b.have / b.goal) - (a.have / a.goal)));
-  return `<p class="muted" style="margin:-4px 0 12px">${got} of ${list.length} unlocked</p><div class="ach-grid">${order.map((a) => `
-    <div class="ach${a.got ? ' got' : ''}">${badge(a)}
+  const card = (a) => {
+    const prog = !a.got && a.goal > 1 && a.have > 0 ? Math.min(100, Math.round((100 * Math.max(0, a.have)) / a.goal)) : 0;
+    return `<div class="ach${a.got ? ' got' : ''}">${badge(a)}
       <div class="ach-t"><strong>${esc(a.name)}</strong> <span class="ach-tier" style="color:${TIERS[a.tier]}">${a.tier}</span>
         <div class="ach-d">${esc(a.desc)}</div>
-        <div class="ach-s">${a.got ? (a.now ? 'Right now' : a.date ? 'Unlocked ' + a.date.toLocaleDateString() : 'Unlocked')
-          : a.goal > 1 ? `${a.noteText ? esc(a.noteText) + ' · ' : ''}${a.money ? gp(Math.max(0, a.have)) : a.have} / ${a.money ? gp(a.goal) : a.goal}` : 'Locked'}${a.got && a.noteText ? ' · ' + esc(a.noteText) : ''}</div></div></div>`).join('')}</div>`;
+        <div class="ach-s">${a.got ? (a.now ? 'Right now' : a.date ? 'Unlocked ' + fmtDate(a.date) : 'Unlocked')
+          : a.goal > 1 ? `${a.noteText ? esc(a.noteText) + ' · ' : ''}${a.money ? gp(Math.max(0, a.have)) : a.have} / ${a.money ? gp(a.goal) : a.goal}` : 'Locked'}${a.got && a.noteText ? ' · ' + esc(a.noteText) : ''}</div>
+        ${prog ? `<div class="ach-bar" aria-hidden="true"><i style="width:${prog}%"></i></div>` : ''}</div></div>`;
+  };
+  // Unlocked ones, then the six closest to unlocking; the rest fold away.
+  const shown = got + Math.min(6, list.length - got);
+  return `<p class="muted" style="margin:-4px 0 12px">${got} of ${list.length} unlocked</p>
+    <div class="ach-grid">${order.slice(0, shown).map(card).join('')}</div>
+    ${list.length > shown ? `<details class="ach-more"><summary>Show all ${list.length}</summary><div class="ach-grid">${order.slice(shown).map(card).join('')}</div></details>` : ''}`;
 }

@@ -1,9 +1,9 @@
 // Host console: create a game, seat players, build the board, then run it.
-import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES } from './app.js?v=1796441111';
-import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML } from './render.js?v=1796441111';
-import { info } from './categories.js?v=1796441111';
-import { loadPool, buildGame, fillable, forPlayers } from './builder.js?v=1796441111';
-import { createAudio, mountPanel } from './audio.js?v=1796441111';
+import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN } from './app.js?v=1796511317';
+import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML } from './render.js?v=1796511317';
+import { info } from './categories.js?v=1796511317';
+import { loadPool, buildGame, fillable, forPlayers } from './builder.js?v=1796511317';
+import { createAudio, mountPanel } from './audio.js?v=1796511317';
 
 await header();
 const user = await me();
@@ -12,8 +12,8 @@ const main = document.getElementById('main');
 const $ = (s) => document.getElementById(s);
 
 if (!user || !['host', 'admin'].includes(user.role)) {
-  main.innerHTML = `<p>Only hosts can open the host console. ${user ? 'Ask the admin to make you a host.' : 'Sign in first.'}</p>`;
-  throw new Error('not host');
+  main.innerHTML = `<h1>Host a game</h1><div class="panel empty"><p>Only hosts can open the host console.</p><p class="muted">${user ? 'Ask the admin to make you a host.' : 'Sign in first.'}</p></div>`;
+  await new Promise(() => {}); // stop here; nothing below applies
 }
 
 const id = qs('id');
@@ -21,7 +21,7 @@ if (!id) {
   main.innerHTML = `<h1>Host a game</h1>
     <form id="new" class="panel stack" style="max-width:520px">
       <label for="t">Game name</label><input id="t" type="text" required maxlength="60" placeholder="Friday night trivia">
-      <label class="row" style="gap:8px;font-weight:400"><input type="checkbox" id="test" style="width:20px;height:20px"> Test game: doesn't count toward the hiscores and doesn't use up clues</label>
+      <label class="check"><input type="checkbox" id="test"> <span>Test game: doesn't count toward the hiscores and doesn't use up clues</span></label>
       <button class="btn primary">Create lobby</button></form>
     <h2 style="margin-top:30px">Your games</h2><div id="mine" class="stack"></div>`;
   $('new').addEventListener('submit', async (e) => {
@@ -31,9 +31,11 @@ if (!id) {
     location.href = 'host.html?id=' + data.id;
   });
   const { data: mine } = await sb.from('games').select('id,title,status,created_at,is_test').eq('host_id', user.id).order('created_at', { ascending: false }).limit(20);
-  const drawMine = (list) => { $('mine').innerHTML = list.map((g) => `<div class="panel row" style="justify-content:space-between">
-      <a href="host.html?id=${g.id}" style="text-decoration:none;color:var(--ink)"><strong style="color:var(--gold)">${esc(g.title || 'Untitled')}</strong> · ${esc(g.status)}${g.is_test ? ' · test' : ''}</a>
-      ${g.status !== 'done' || user.role === 'admin' ? `<button class="btn bad sm" data-del="${g.id}" data-t="${esc(g.title || 'this game')}">Delete</button>` : ''}</div>`).join('') || '<p class="muted">None yet.</p>'; };
+  const drawMine = (list) => { $('mine').innerHTML = list.map((g) => `<div class="panel gamerow${g.status === 'done' ? ' over' : ''}">
+      <a class="g-main" href="host.html?id=${g.id}"><span class="g-title">${esc(g.title || 'Untitled')}</span>
+        <span class="g-sub">Created ${new Date(g.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span></a>
+      <span class="g-side">${statusChip(g.status, g.is_test)}<a class="btn ${g.status === 'done' ? 'ghost' : 'primary'} sm" href="host.html?id=${g.id}" style="text-decoration:none">${g.status === 'done' ? 'Open' : 'Continue'}</a>
+      ${g.status !== 'done' || user.role === 'admin' ? `<button class="btn ghost danger sm icon" data-del="${g.id}" data-t="${esc(g.title || 'this game')}" aria-label="Delete ${esc(g.title || 'game')}" title="Delete">${BIN}</button>` : ''}</span></div>`).join('') || '<div class="panel empty"><p class="muted">No games yet. Name one above to open a lobby.</p></div>'; };
   let mineList = mine || []; drawMine(mineList);
   $('mine').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-del]'); if (!b) return;
@@ -42,7 +44,7 @@ if (!id) {
     if (error) return toast(error.message, 'bad');
     mineList = mineList.filter((g) => g.id !== b.dataset.del); drawMine(mineList); toast('Deleted');
   });
-  throw new Error('done');
+  await new Promise(() => {}); // the start page is all there is without a game id
 }
 
 // ───────────────────────── state ─────────────────────────
@@ -127,7 +129,7 @@ function renderLobby() {
     <div class="panel stack"><h2 style="margin:0">1 · Pick who plays</h2>
       <p class="muted" style="margin:0">Everyone who joins the lobby shows up here. Pick 1 to 6 contestants.</p>
       <ul class="plist">${players.map((p) => `<li>${avatar(p.avatar_url, p.name)}<span style="flex:1">${esc(p.name)}</span>
-        <label class="row" style="gap:6px"><input type="checkbox" data-seat="${p.user_id}" ${p.seat ? 'checked' : ''} ${!p.seat && count >= 6 ? 'disabled' : ''} style="width:22px;height:22px"> Playing</label></li>`).join('') || '<li class="muted">Nobody yet. Share the player link.</li>'}</ul>
+        <label class="check" style="align-items:center"><input type="checkbox" data-seat="${p.user_id}" ${p.seat ? 'checked' : ''} ${!p.seat && count >= 6 ? 'disabled' : ''}> Playing</label></li>`).join('') || '<li class="muted">Nobody yet. Share the player link.</li>'}</ul>
       <div class="row"><button class="btn ghost sm" id="refresh">Refresh list</button>
         ${players.some((p) => p.user_id === user.id) ? '' : '<button class="btn ghost sm" id="joinme">Add me as a player</button>'}</div></div>
     <div class="panel stack"><h2 style="margin:0">2 · Build the board</h2>
@@ -136,7 +138,8 @@ function renderLobby() {
     <div class="panel stack"><h2 style="margin:0">3 · Start</h2>
       <button class="btn primary" id="start" ${draft && count ? '' : 'disabled'} style="align-self:flex-start">Start the game</button>
       <p class="muted" style="margin:0">${!draft ? 'Build a board first.' : !count ? 'Pick at least one contestant.' : 'Ready when you are.'}</p></div>
-  </div><div class="stack">${linksHTML()}${dangerHTML()}</div></div>`;
+  </div><div class="stack">${linksHTML()}<div id="side-snd"></div>${dangerHTML()}</div></div>`;
+  $('side-snd').appendChild(sndEl);
   main.querySelectorAll('[data-seat]').forEach((cb) => cb.addEventListener('change', () => toggleSeat(cb.dataset.seat, cb.checked)));
   $('refresh').addEventListener('click', async () => { players = await loadPlayers(id); render(); });
   $('joinme')?.addEventListener('click', async () => {
@@ -231,7 +234,7 @@ function renderRun() {
         <button class="btn ${i >= 5 ? 'primary' : 'ghost'}" id="startround">${i >= 5 ? 'Start the round' : 'Skip to the board'}</button></div>`;
     visual = introHTML(st);
   } else if (st.phase === 'board') {
-    bar = `<div class="bar-info">Click the square <strong>${esc(bySeat(st.control_seat)?.name || 'the player')}</strong> picks. <span class="muted">Gold outlines are Daily Doubles; only you see them.</span></div>
+    bar = `<div class="bar-info"><span>Click the square <strong>${esc(bySeat(st.control_seat)?.name || 'the player')}</strong> picks.</span> <span class="muted">Gold outlines are Daily Doubles; only you see them.</span></div>
       <div class="bar-btns"><button class="btn ghost sm" id="endround">End round now</button></div>`;
     visual = boardHTML(st, { clickable: true, ddMarks: secrets.daily_doubles['round' + st.round] });
   } else if (['clue', 'dd', 'answer', 'reveal'].includes(st.phase)) ({ bar, visual } = clueControls(c));
@@ -241,7 +244,7 @@ function renderRun() {
     visual = boardHTML(st);
   } else if (st.phase?.startsWith('final') || st.phase === 'done' || st.phase === 'tiebreak') { ({ bar, visual } = finalControls()); scroll = true; }
   main.innerHTML = `<div class="run-head"><h1>${esc(game.title || 'Game')}${game.is_test ? ' <span class="testtag">TEST</span>' : ''}</h1>
-      <span class="muted">${st.phase === 'done' ? 'Finished' : 'Round ' + (st.round || '')}</span></div>
+      <span class="muted">${st.phase === 'done' ? 'Finished' : String(st.phase || '').startsWith('final') || st.phase === 'tiebreak' ? 'Final' : st.round === 2 ? 'Round two' : 'Round one'}</span></div>
     <div class="run-grid"><div class="run-left"><div class="bar">${bar}</div><div class="visual${scroll ? ' scroll' : ''}">${visual}</div></div>
     <div class="run-side">${scorePanel()}${linksHTML()}<div class="panel log-panel"><strong>Log</strong><div class="log">${log.map(esc).join('<br>')}</div></div>
       <div id="side-snd"></div>${dangerHTML()}</div></div>`;

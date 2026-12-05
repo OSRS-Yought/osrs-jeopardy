@@ -1,6 +1,6 @@
 // Shared helpers: Supabase client, sign-in, header, formatting.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796441111';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796511317';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
@@ -45,7 +45,7 @@ export async function signOut() { await sb.auth.signOut(); location.reload(); }
 export function avatar(url, name, size = 28) {
   return url
     ? `<img class="av" src="${esc(url)}" alt="" width="${size}" height="${size}" referrerpolicy="no-referrer">`
-    : `<span class="av av-blank" style="width:${size}px;height:${size}px" aria-hidden="true">${esc((name || '?')[0].toUpperCase())}</span>`;
+    : `<span class="av av-blank" style="width:${size}px;height:${size}px;font-size:${Math.max(12, Math.round(size * 0.45))}px" aria-hidden="true">${esc((name || '?')[0].toUpperCase())}</span>`;
 }
 
 // ── hiscore crowns: gold, silver and bronze for the top three by lifetime winnings ──
@@ -89,9 +89,29 @@ export async function header() {
         ? `<a href="profile.html" class="row" style="gap:8px;color:var(--ink);text-decoration:none" title="Your profile">${avatar(p.avatar_url, p.username)}<span class="who-name">${esc(p.username)}</span></a><button class="btn ghost sm" id="signout">Sign out</button>`
         : `<button class="btn primary sm" id="signin">Sign in with Discord</button>`}</div>
     </div>`;
+  // mark the page you're on
+  const here = location.pathname.split('/').pop() || 'index.html', hash = location.hash;
+  el.querySelectorAll('nav a').forEach((a) => {
+    const [file, frag] = a.getAttribute('href').replace('./', 'index.html').split('#');
+    if (file === here && (!frag || '#' + frag === hash) && !(file === 'index.html' && !frag && hash === '#hiscores')) a.setAttribute('aria-current', 'page');
+  });
   el.querySelector('#signin')?.addEventListener('click', signIn);
   el.querySelector('#signout')?.addEventListener('click', signOut);
 }
+
+// ── game status, shown the same way on every page ──
+/** Dates everywhere on the site: "Dec 4, 2026". */
+export const fmtDate = (d) => (d ? new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '');
+
+export const STATUS = { lobby: 'Lobby open', round1: 'Round one', round2: 'Round two', final: 'Final', done: 'Finished', abandoned: 'Abandoned' };
+/** A small status pill: live games pulse, open lobbies are gold, finished games are quiet. */
+export function statusChip(status, isTest = false) {
+  const kind = status === 'lobby' ? 'open' : ['round1', 'round2', 'final'].includes(status) ? 'live' : 'over';
+  return `<span class="status-chip ${kind}">${kind === 'live' ? '<i aria-hidden="true"></i>' : ''}${esc(STATUS[status] || status)}</span>`
+    + (isTest ? ' <span class="testtag">TEST</span>' : '');
+}
+/** Bin icon for small delete buttons (always paired with a visible or aria label). */
+export const BIN = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M6 1h4l1 1h3v2H2V2h3zM3 5h10l-1 10H4zm3 2v6h1V7zm3 0v6h1V7z"/></svg>';
 
 export function toast(msg, kind = '') {
   let t = document.getElementById('toast');

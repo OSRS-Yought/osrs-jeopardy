@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796441111">
+<link rel="stylesheet" href="css/style.css?v=1796511317">
 <title>OSRS Jeopardy · Suggest a clue</title>
 <style>
 .sform textarea { min-height: 96px; resize: vertical; }
@@ -21,8 +21,8 @@
 <header id="top"></header>
 <main class="wrap" style="padding-top:28px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
 <script type="module">
-import { sb, header, me, esc, toast, signIn } from './js/app.js?v=1796441111';
-import { CATEGORY_INFO } from './js/categories.js?v=1796441111';
+import { sb, header, me, esc, toast, signIn } from './js/app.js?v=1796511317';
+import { CATEGORY_INFO } from './js/categories.js?v=1796511317';
 await header();
 const user = await me();
 const main = document.getElementById('main');
@@ -35,19 +35,31 @@ if (!user) {
   main.innerHTML = `<h1>Suggest a clue</h1>
     <p class="muted" style="max-width:70ch">Got a good one? Write the clue and its answer. Every suggestion is checked against the wiki before it goes in the game.
       If yours is picked, you'll never get it on your own board, so it's fair for everyone.</p>
-    <form id="f" class="panel stack sform" autocomplete="off" style="max-width:760px">
+    <div class="sgrid"><form id="f" class="panel stack sform" autocomplete="off">
       <label for="cat">Category</label>
       <select id="cat">${[...Object.keys(CATEGORY_INFO), OTHER].map((c) => `<option>${esc(c)}</option>`).join('')}</select>
       <div class="hint" id="hint" aria-live="polite"></div>
       <div id="otherwrap" hidden><label for="other">Name the new category</label><input id="other" type="text" maxlength="60" placeholder="e.g. Slayer Masters"></div>
       <label for="clue">Clue <span class="muted">(what goes on the screen)</span></label>
-      <textarea id="clue" maxlength="500" required placeholder="e.g. This Slayer Master lives in Edgeville and only gives out Wilderness tasks"></textarea>
+      <textarea id="clue" maxlength="500" required placeholder="Write it the way it should appear on the screen"></textarea>
       <label for="ans">Answer</label>
-      <input id="ans" type="text" maxlength="150" required placeholder="e.g. Krystilia">
+      <input id="ans" type="text" maxlength="150" required placeholder="The one right answer">
       <label for="note">Anything we should know? <span class="muted">(optional: a wiki page, other answers to accept)</span></label>
       <input id="note" type="text" maxlength="500">
       <div class="row"><button class="btn primary">Send suggestion</button><span class="muted" id="left"></span></div>
     </form>
+    <aside class="panel tips" aria-labelledby="tips-h">
+      <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><rect x="12" y="8" width="40" height="48" rx="4" fill="#e9d9a6" stroke="#B8820E" stroke-width="3"/>
+        <path d="M20 20h24M20 28h24M20 36h16" stroke="#8a6a1a" stroke-width="3" stroke-linecap="round"/><path d="M40 52 L56 30 L60 34 L44 56 L38 58 Z" fill="#F5BD1F" stroke="#050a3d" stroke-width="2"/></svg>
+      <h2 id="tips-h">What makes a good clue</h2>
+      <ul>
+        <li><strong>One right answer.</strong> If two things fit, add a detail that rules one out.</li>
+        <li><strong>Checkable on the wiki.</strong> Facts, not opinions or community lore.</li>
+        <li><strong>Fair, not obscure.</strong> Someone who's played a while should have a shot at it.</li>
+        <li><strong>The answer isn't in the clue.</strong> Watch for names hiding in the wording.</li>
+        <li><strong>Still true next year.</strong> Prices and drop tables change; quests and lore don't.</li>
+      </ul>
+    </aside></div>
     <section aria-labelledby="mine-h"><h2 id="mine-h">Your suggestions</h2><div id="mine"><p class="muted">Loading…</p></div></section>`;
   const hint = () => {
     const c = $('cat').value; $('otherwrap').hidden = c !== OTHER;

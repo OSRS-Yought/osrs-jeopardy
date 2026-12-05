@@ -1,7 +1,7 @@
 // Contestant page, spectator page and big-board view (?view=board) for one game.
-import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink } from './app.js?v=1796441111';
-import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, gameLogStats } from './render.js?v=1796441111';
-import { createAudio, mountPanel } from './audio.js?v=1796441111';
+import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink } from './app.js?v=1796511317';
+import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, gameLogStats } from './render.js?v=1796511317';
+import { createAudio, mountPanel } from './audio.js?v=1796511317';
 
 const id = qs('id');
 const bigBoard = qs('view') === 'board';
@@ -37,7 +37,7 @@ const audio = createAudio(where);
 // show a button until then, so the host can't go live with a silent stream window.
 const gate = document.createElement('button');
 gate.className = 'sound-gate'; gate.type = 'button'; gate.textContent = 'Click to turn on sound';
-gate.hidden = true; document.body.appendChild(gate);
+gate.hidden = true; (document.querySelector('main .row') || document.body).appendChild(gate);
 const showGate = () => { gate.hidden = audio.unlocked || !audio.settings.local || audio.settings.master <= 0; };
 gate.addEventListener('click', () => setTimeout(showGate, 50));
 audio.onBlocked = () => { gate.hidden = false; };
@@ -161,13 +161,15 @@ function renderLobby() {
   if (game.status !== 'lobby' || bigBoard) { el.classList.add('hidden'); return; }
   el.classList.remove('hidden');
   const m = mine();
-  const list = players.map((p) => `<li>${nameLink(p.user_id, p.name, crownMap)}${p.seat ? ' · <strong style="color:var(--gold)">playing</strong>' : ''}</li>`).join('');
-  let action = '';
-  if (!user) action = `<button class="btn primary" id="join-si">Sign in with Discord to join</button>`;
-  else if (!m) action = `<button class="btn primary" id="join">Join this game</button>`;
-  else action = `<p>You're in the lobby${m.seat ? ' and picked to play' : ''}. The host chooses who plays.</p>${m.seat ? '' : '<button class="btn ghost sm" id="leave">Leave</button>'}`;
-  el.innerHTML = `<div class="panel stack"><h3 style="margin:0">Lobby</h3>${action}
-    <div><p class="muted" style="margin:0 0 6px">${players.length} joined</p><ul style="margin:0;padding-left:20px">${list}</ul></div></div>`;
+  const chips = players.map((p) => `<li class="chip${p.seat ? ' on' : ''}">${avatar(p.avatar_url, p.name, 28)}${nameLink(p.user_id, p.name, crownMap)}${p.seat ? '<span class="chip-tag">Playing</span>' : ''}</li>`).join('');
+  let msg, action = '';
+  if (!user) { msg = 'Sign in to join this game.'; action = `<button class="btn primary" id="join-si">Sign in with Discord to join</button>`; }
+  else if (!m) { msg = 'This lobby is open.'; action = `<button class="btn primary" id="join">Join this game</button>`; }
+  else if (m.seat) msg = `You're picked to play. Waiting for the host to start<span class="dots" aria-hidden="true"></span>`;
+  else { msg = `You're in. The host picks who plays<span class="dots" aria-hidden="true"></span>`; action = '<button class="btn ghost sm" id="leave">Leave the lobby</button>'; }
+  el.innerHTML = `<div class="panel lobby-card"><img src="img/emblem.svg" alt="" width="96" height="96">
+    <p class="lobby-msg">${msg}</p>${action}
+    <p class="muted lobby-count">${players.length ? `${players.length} joined` : 'Nobody here yet.'}</p>${chips ? `<ul class="chips">${chips}</ul>` : ''}</div>`;
   $('join-si')?.addEventListener('click', signIn);
   $('join')?.addEventListener('click', async () => {
     const { error } = await sb.from('game_players').insert({ game_id: id, user_id: user.id });
