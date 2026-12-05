@@ -1,5 +1,5 @@
 // Draws the public game state. Shared by the contestant page, the big board and the host console.
-import { esc, gp, avatar, timeLeft } from './app.js?v=1796431157';
+import { esc, gp, avatar, timeLeft } from './app.js?v=1796431555';
 
 export function boardHTML(st, { clickable = false, ddMarks = [] } = {}) {
   if (!st.categories) return '';
@@ -49,11 +49,13 @@ export function clueHTML(st, players, { showAnswer = false, answer = '' } = {}) 
       <div class="dd-banner">DAILY<br>DOUBLE</div></div>`;
   }
   const media = c.media_url ? `<p class="muted" style="margin-top:16px">Listen for the 10-second clip</p>` : '';
+  const who = buzzer || (c.dd && c.wager != null ? players.find((p) => p.seat === st.control_seat) : null);
   const status = st.armed_seq ? `<p style="margin-top:14px"><span class="armed-dot"></span>Buzzers open</p>`
     : buzzer ? `<p style="margin-top:14px;font-weight:700">${esc(buzzer.name)} buzzed in</p>` : '';
+  const said = c.said && who ? `<p class="said"><span>${esc(who.name)}:</span> ${esc(c.said)}</p>` : '';
   const ans = (c.answer || (showAnswer && answer)) ? `<div class="clue-answer">${esc(c.answer || answer)}</div>` : '';
   return `<div class="clue-screen"><div class="clue-meta"><span>${esc(c.category)}</span><span>${c.dd ? 'Daily Double · ' + gp(c.wager) : gp(c.value)}</span></div>
-    <div class="clue-text">${esc(c.text)}</div>${media}${ans}${status}${timerHTML(st)}</div>`;
+    <div class="clue-text">${esc(c.text)}</div>${media}${said}${ans}${status}${timerHTML(st)}</div>`;
 }
 
 export function finalHTML(st, players) {

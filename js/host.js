@@ -1,9 +1,9 @@
 // Host console: create a game, seat players, build the board, then run it.
-import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES } from './app.js?v=1796431157';
-import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues } from './render.js?v=1796431157';
-import { info } from './categories.js?v=1796431157';
-import { loadPool, buildGame, fillable } from './builder.js?v=1796431157';
-import { createAudio, mountPanel } from './audio.js?v=1796431157';
+import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES } from './app.js?v=1796431555';
+import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues } from './render.js?v=1796431555';
+import { info } from './categories.js?v=1796431555';
+import { loadPool, buildGame, fillable } from './builder.js?v=1796431555';
+import { createAudio, mountPanel } from './audio.js?v=1796431555';
 
 await header();
 const user = await me();
@@ -204,6 +204,7 @@ function current() { return st.clue ? answers.get(st.clue.id) : null; }
 
 function renderRun() {
   document.body.classList.add('run');
+  ensureLivePoll();
   const c = current();
   let bar = '', visual = '', scroll = false;
   if (st.phase === 'intro') {
@@ -241,10 +242,16 @@ function clueControls(c) {
   if (st.phase === 'dd') {
     const max = Math.max(ctl?.score || 0, roundVals()[4]);
     const quick = [...new Set([...roundVals().filter((v) => v <= max), max])];
-    btns = `<form id="ddw" class="stack" style="gap:8px"><div class="row"><label for="ddv">${esc(ctl?.name)}'s wager (0 to ${gp(max)})</label>
-      <input id="ddv" type="text" inputmode="decimal" autocomplete="off" required placeholder="e.g. 500k or 1M" style="width:200px">
-      <span id="ddp" class="muted" aria-live="polite"></span><button class="btn primary">Show the clue</button></div>
-      <div class="row" style="gap:6px">${quick.map((v) => `<button type="button" class="btn ghost sm" data-ddq="${v}">${v === max && max !== roundVals()[4] ? 'All in · ' : ''}${gp(v)}</button>`).join('')}</div></form>`;
+    const form = `<form id="ddw" class="stack" style="gap:8px;margin-top:8px"><div class="row"><label for="ddv">Wager (0 to ${gp(max)})</label>
+      <input id="ddv" type="text" inputmode="decimal" autocomplete="off" required placeholder="e.g. 500k or 1M" style="width:180px">
+      <span id="ddp" class="muted" aria-live="polite"></span><button class="btn ghost sm">Use this wager</button></div>
+      <div class="row" style="gap:6px">${quick.map((v) => `<button type="button" class="btn ghost xs" data-ddq="${v}">${v === max && max !== roundVals()[4] ? 'All in · ' : ''}${gp(v)}</button>`).join('')}</div></form>`;
+    btns = liveDD != null
+      ? `<span class="dd-in"><strong>${esc(ctl?.name)}</strong> wagered <span class="amt">${gp(liveDD)}</span></span>
+         <button class="btn primary" id="ddgo">Show the clue</button>
+         <details class="ddfor"><summary>Change it</summary>${form}</details>`
+      : `<span class="muted">Waiting for <strong>${esc(ctl?.name)}</strong> to lock in a wager…</span>
+         <details class="ddfor"><summary>Enter it for them</summary>${form}</details>`;
   } else if (st.phase === 'clue' && cl.dd) {
     btns = `<button class="btn good" data-judge="1">${esc(ctl?.name)} is right (+${gp(cl.wager)})</button><button class="btn bad" data-judge="0">Wrong (−${gp(cl.wager)})</button>`;
   } else if (st.phase === 'clue') {
@@ -256,7 +263,8 @@ function clueControls(c) {
   } else if (st.phase === 'reveal') btns = `<button class="btn primary" id="back">Back to the board</button>`;
   const ans = c ? `<div class="bar-ans"><span class="muted">Answer</span> <span class="a">${esc(c.answer)}</span>
       ${c.host_notes ? `<span class="muted note">${esc(c.host_notes)}</span>` : ''}</div>` : '';
-  const buzzInfo = buzzer ? `<div class="bar-buzz">${esc(buzzer.name)} buzzed${cl.reaction != null ? ` in ${cl.reaction} ms` : ''}</div>` : '';
+  const buzzInfo = (buzzer ? `<div class="bar-buzz">${esc(buzzer.name)} buzzed${cl.reaction != null ? ` in ${cl.reaction} ms` : ''}</div>` : '')
+    + (cl.said ? `<div class="bar-said">Typed: <strong>${esc(cl.said)}</strong></div>` : '');
   return {
     bar: `<div class="bar-info">${ans}${buzzInfo}</div><div class="bar-btns">${btns}<button class="btn ghost sm" id="flag" title="Flag this clue as bad">Flag clue</button></div>`,
     visual: `<div class="clue-screen"><div class="clue-meta"><span>${esc(cl.category)}</span><span>${cl.dd ? 'Daily Double' + (cl.wager != null ? ' · ' + gp(cl.wager) : '') : gp(cl.value)}</span></div>
@@ -285,6 +293,7 @@ function wire() {
   $('back')?.addEventListener('click', backToBoard);
   $('play')?.addEventListener('click', playClip);
   $('flag')?.addEventListener('click', flag);
+  $('ddgo')?.addEventListener('click', () => ddShow(liveDD));
   $('ddw')?.addEventListener('submit', (e) => { e.preventDefault(); ddShow(parseGP($('ddv').value)); });
   $('ddv')?.addEventListener('input', () => { const v = parseGP($('ddv').value); $('ddp').textContent = $('ddv').value.trim() ? (Number.isNaN(v) ? 'Add k or M, e.g. 500k' : '= ' + gp(v)) : ''; });
   main.querySelectorAll('[data-ddq]').forEach((b) => b.addEventListener('click', () => { $('ddv').value = gp(+b.dataset.ddq).replace('−', '-'); $('ddv').dispatchEvent(new Event('input')); }));
@@ -305,8 +314,11 @@ async function pickCell(col, row) {
   event('pick', { col, row, dd }, cid);
   note(`${st.categories[col]} for ${gp(st.values[row])}${dd ? ' (Daily Double)' : ''}`);
   audio.fx(dd ? 'dd' : 'pick');
+  if (dd) { liveDD = null; await sb.from('game_players').update({ dd_wager: null }).eq('game_id', id); }
   await save({ phase: dd ? 'dd' : 'clue', clue, armed_seq: 0, timer: null });
 }
+// How long players get. The Final stays at 30 seconds to match the Final song.
+const BUZZ_MS = 10000, ANSWER_MS = 10000, DD_ANSWER_MS = 20000;
 const displayText = (c) => (c.from ? `${c.from}: ` : '') + c.clue;
 
 async function ddShow(wager) {
@@ -314,17 +326,43 @@ async function ddShow(wager) {
   const max = Math.max(ctl?.score || 0, roundVals()[4]);
   if (!(wager >= 0 && wager <= max)) return toast(Number.isNaN(wager) ? 'Type the wager like 500k or 1M' : `Wager must be 0 to ${gp(max)}`, 'bad');
   event('dd_wager', { wager }, st.clue.id, ctl?.user_id);
-  await save({ phase: 'clue', clue: { ...st.clue, wager, text: displayText(current()) }, timer: { id: 'dd' + Date.now(), kind: 'answer', ms: 15000 } });
+  await save({ phase: 'clue', clue: { ...st.clue, wager, text: displayText(current()) }, timer: { id: 'dd' + Date.now(), kind: 'answer', ms: DD_ANSWER_MS } });
+}
+
+// While a Daily Double waits for a wager, or a contestant may type an answer, check what they've sent.
+let livePoll = null, liveDD = null;
+function ensureLivePoll() {
+  const need = st.phase === 'dd' || st.phase === 'answer' || (st.phase === 'clue' && st.clue?.dd && st.clue?.wager != null);
+  if (need && !livePoll) { livePoll = setInterval(pollLive, 800); pollLive(); }
+  if (!need && livePoll) { clearInterval(livePoll); livePoll = null; }
+}
+async function pollLive() {
+  const { data } = await sb.from('game_players').select('user_id, seat, dd_wager, answer_text, answer_tag').eq('game_id', id);
+  if (!data) return;
+  const cl = st.clue;
+  if (!cl) return;
+  if (st.phase === 'dd') {
+    const w = data.find((x) => x.seat === st.control_seat)?.dd_wager ?? null;
+    if (w !== liveDD) { liveDD = w; if (w != null) { audio.fx('wager'); note(`${bySeat(st.control_seat)?.name} wagered ${gp(w)}`); } render(); }
+    return;
+  }
+  const seat = st.phase === 'answer' ? cl.buzz_seat : st.control_seat;
+  const tag = cl.id + ':' + (st.phase === 'answer' ? (st.armed_seq_last || 0) : 'dd');
+  const row = data.find((x) => x.seat === seat && x.answer_tag === tag);
+  if (row?.answer_text && row.answer_text !== cl.said) {
+    note(`${bySeat(seat)?.name} typed: ${row.answer_text}`);
+    await save({ clue: { ...st.clue, said: row.answer_text } });
+  }
 }
 
 // Buzzers: bump the sequence number, save it (so the buzz RPC accepts it), then broadcast for speed.
 async function arm() {
   const seq = (st.armed_seq_last || 0) + 1;
-  await save({ armed_seq: seq, armed_seq_last: seq, timer: { id: 'b' + seq, kind: 'buzz', ms: 5000 } });
+  await save({ armed_seq: seq, armed_seq_last: seq, timer: { id: 'b' + seq, kind: 'buzz', ms: BUZZ_MS } });
   channel?.send({ type: 'broadcast', event: 'arm', payload: { seq } });
   audio.fx('open');
   clearTimeout(buzzTimer);
-  buzzTimer = setTimeout(() => { if (st.armed_seq === seq && st.phase === 'clue') reveal("Time's up"); }, 5000);
+  buzzTimer = setTimeout(() => { if (st.armed_seq === seq && st.phase === 'clue') reveal("Time's up"); }, BUZZ_MS);
   watchBuzzes(seq);
 }
 
@@ -349,7 +387,7 @@ function watchBuzzes(seq) {
     event('buzz', { reaction_ms: win.reaction_ms, others: [...got.values()].filter((b) => b !== win).map((b) => b.reaction_ms) }, st.clue.id, p.user_id);
     note(`${p.name} buzzed (${win.reaction_ms} ms)`);
     audio.fx('buzzIn');
-    await save({ phase: 'answer', armed_seq: 0, clue: { ...st.clue, buzz_seat: p.seat, reaction: win.reaction_ms }, timer: { id: 'a' + seq, kind: 'answer', ms: 5000 } });
+    await save({ phase: 'answer', armed_seq: 0, clue: { ...st.clue, buzz_seat: p.seat, reaction: win.reaction_ms, said: null }, timer: { id: 'a' + seq, kind: 'answer', ms: ANSWER_MS } });
   };
   const sub = sb.channel('buzz-' + id + '-' + seq)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'buzzes', filter: 'game_id=eq.' + id }, (m) => consider(m.new))
@@ -375,7 +413,7 @@ async function judge(right) {
   if (cl.dd) return reveal(null);
   const locked = [...cl.locked, seat];
   if (locked.length >= seated().length) return reveal(null, {}, locked);
-  await save({ phase: 'clue', clue: { ...cl, locked, buzz_seat: null }, timer: null });
+  await save({ phase: 'clue', clue: { ...cl, locked, buzz_seat: null, said: null }, timer: null });
 }
 
 async function reveal(why, extra = {}, locked) {

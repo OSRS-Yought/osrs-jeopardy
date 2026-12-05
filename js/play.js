@@ -1,7 +1,7 @@
 // Contestant page, spectator page and big-board view (?view=board) for one game.
-import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP } from './app.js?v=1796431157';
-import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues } from './render.js?v=1796431157';
-import { createAudio, mountPanel } from './audio.js?v=1796431157';
+import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP } from './app.js?v=1796431555';
+import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues } from './render.js?v=1796431555';
+import { createAudio, mountPanel } from './audio.js?v=1796431555';
 
 const id = qs('id');
 const bigBoard = qs('view') === 'board';
@@ -137,16 +137,26 @@ function renderLobby() {
   });
 }
 
-// ── my controls: buzzer, Final wager and answer ──
+// ── my controls: buzzer, typed answer, wagers ──
 let finalDraft = { answer: '', drawing: null, typing: false, wagerSent: false };
 function renderMe() {
   const el = $('me');
   const seat = mySeat();
-  if (bigBoard || !seat || game.status === 'lobby') { el.innerHTML = ''; return; }
+  if (bigBoard || !seat || game.status === 'lobby') { el.innerHTML = ''; el.dataset.mode = ''; return; }
   const meP = mine();
   if (st.phase === 'final_category' || st.phase === 'final_clue') return renderFinalControls(el, meP);
-  if (st.phase === 'final_reveal' || st.phase === 'done') { el.innerHTML = ''; return; }
+  if (st.phase === 'final_reveal' || st.phase === 'done') { el.innerHTML = ''; el.dataset.mode = ''; return; }
   const c = st.clue;
+  if (st.phase === 'dd' && c?.dd && st.control_seat === seat) {
+    const top = st.values?.[4] || 1000000, max = Math.max(meP.score, top);
+    const presets = st.values.filter((v) => v <= max).map((v) => [gp(v), v]);
+    if (meP.score > 0 && !st.values.includes(meP.score)) presets.push([`All in · ${gp(meP.score)}`, meP.score]);
+    return mountWager(el, { key: 'dd:' + c.id, title: 'Daily Double! Your wager', max, presets,
+      sentText: 'The host will show the clue.',
+      lock: async (v) => { const { error } = await sb.rpc('submit_dd_wager', { p_game: id, p_wager: v }); if (error) { toast(error.message, 'bad'); return false; } return true; } });
+  }
+  // Buzzer, plus a text box once it's your turn to answer (for players not in voice chat)
+  if (el.dataset.mode !== 'play') { el.innerHTML = '<div id="me-buzz"></div><div id="me-type"></div>'; el.dataset.mode = 'play'; }
   const lockedOut = c?.locked?.includes(seat);
   const won = c?.buzz_seat === seat;
   const armed = !!st.armed_seq && !lockedOut && st.phase === 'clue';
@@ -154,12 +164,75 @@ function renderMe() {
   if (won) { cls += ' won'; label = 'YOU'; }
   else if (lockedOut) { cls += ' locked'; label = 'OUT'; }
   else if (armed && performance.now() >= lockoutUntil) cls += ' armed';
-  const ddMine = c?.dd && st.control_seat === seat;
-  el.innerHTML = c && !c.dd && ['clue', 'answer'].includes(st.phase)
+  $('me-buzz').innerHTML = c && !c.dd && ['clue', 'answer'].includes(st.phase)
     ? `<button class="${cls}" id="buzz" aria-label="Buzz in (or press Space)">${label}</button>
-       <p class="muted" style="text-align:center;margin:0">Tap the button or press Space. Buzzing before the buzzers open locks you out for a quarter second.</p>`
-    : ddMine && st.phase === 'dd' ? `<p style="text-align:center;font-size:20px;font-weight:700">Daily Double: tell the host your wager.</p>` : '';
+       <p class="muted" style="text-align:center;margin:0">Tap the button or press Space. Buzzing before the buzzers open locks you out for a quarter second.</p>` : '';
   $('buzz')?.addEventListener('pointerdown', (e) => { e.preventDefault(); press(); });
+  const canType = c && ((st.phase === 'answer' && won) || (st.phase === 'clue' && c.dd && c.wager != null && st.control_seat === seat));
+  const slot = $('me-type');
+  const key = canType ? c.id + ':' + (st.phase === 'answer' ? st.armed_seq_last || 0 : 'dd') : '';
+  if (slot.dataset.key === key) return;
+  slot.dataset.key = key;
+  if (!canType) { slot.innerHTML = ''; return; }
+  slot.innerHTML = `<form class="panel typed" id="typed" autocomplete="off">
+      <label for="ta1"><strong>Not in voice?</strong> Type your answer</label>
+      <div class="row"><input id="ta1" type="text" maxlength="200" placeholder="Your answer" style="flex:1">
+        <button class="btn primary">Send</button></div><p class="muted" id="tsent" aria-live="polite" style="margin:0"></p></form>`;
+  $('ta1').focus({ preventScroll: true });
+  $('typed').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const t = $('ta1').value.trim(); if (!t) return;
+    const { error } = await sb.rpc('submit_answer', { p_game: id, p_text: t });
+    if (error) toast(error.message, 'bad'); else $('tsent').textContent = 'Sent: ' + t;
+  });
+}
+
+// One wager panel for Daily Doubles and the Final: quick picks, nudges, or type it.
+let wagerState = { key: null, value: null, sent: null };
+function mountWager(el, { key, title, max, presets, sentText, lock }) {
+  if (wagerState.key !== key) wagerState = { key, value: null, sent: null };
+  const mode = 'wager:' + key + (wagerState.sent != null ? ':sent' : '');
+  if (el.dataset.mode === mode) return;
+  el.dataset.mode = mode;
+  if (wagerState.sent != null) {
+    el.innerHTML = `<div class="panel wager" style="text-align:center"><div class="muted">Wager locked in</div>
+      <div class="wager-amt">${gp(wagerState.sent)}</div><p class="muted" style="margin:0 0 8px">${esc(sentText)}</p>
+      <button class="btn ghost sm" id="wchange" type="button">Change it</button></div>`;
+    $('wchange').addEventListener('click', () => { wagerState.sent = null; renderMe(); });
+    return;
+  }
+  el.innerHTML = `<form class="panel wager" id="wform" autocomplete="off">
+    <div class="wager-top"><strong>${esc(title)}</strong><span class="muted">0 to ${gp(max)}</span></div>
+    <div class="wager-amt" id="wamt" aria-live="polite">—</div>
+    <div class="wager-quick">${presets.map(([l, v]) => `<button type="button" class="btn ghost" data-wq="${v}">${esc(l)}</button>`).join('')}</div>
+    <div class="wager-row"><button type="button" class="btn ghost" data-wn="-100000" aria-label="100k less">−100k</button>
+      <input id="wv" type="text" inputmode="decimal" placeholder="Or type it: 650k, 1.2M" aria-label="Wager amount">
+      <button type="button" class="btn ghost" data-wn="100000" aria-label="100k more">+100k</button></div>
+    <p class="wager-err" id="werr" aria-live="polite"></p>
+    <button class="btn primary wager-lock" id="wlock" disabled>Lock in</button></form>`;
+  const ok = (v) => Number.isFinite(v) && v >= 0 && v <= max;
+  const set = (v, fromInput) => {
+    wagerState.value = v;
+    $('wamt').textContent = v == null ? '—' : Number.isNaN(v) ? '?' : gp(v);
+    $('werr').textContent = v == null || ok(v) ? '' : Number.isNaN(v) ? 'Type it like 500k or 1.2M' : v > max ? `The most you can wager is ${gp(max)}` : 'It can\'t go below zero';
+    $('wlock').disabled = !ok(v);
+    $('wlock').textContent = ok(v) ? `Lock in ${gp(v)}` : 'Lock in';
+    if (!fromInput) $('wv').value = v == null ? '' : gp(v);
+    el.querySelectorAll('[data-wq]').forEach((b) => b.classList.toggle('on', +b.dataset.wq === v));
+  };
+  el.querySelectorAll('[data-wq]').forEach((b) => b.addEventListener('click', () => { audio.fx('click'); set(+b.dataset.wq); }));
+  el.querySelectorAll('[data-wn]').forEach((b) => b.addEventListener('click', () => {
+    const base = Number.isFinite(wagerState.value) ? wagerState.value : 0;
+    audio.fx('click'); set(Math.max(0, Math.min(max, base + +b.dataset.wn)));
+  }));
+  $('wv').addEventListener('input', () => { const t = $('wv').value.trim(); set(!t ? null : /^0+$/.test(t) ? 0 : parseGP(t), true); });
+  $('wform').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const v = wagerState.value; if (!ok(v)) return;
+    $('wlock').disabled = true;
+    if (await lock(v)) { audio.fx('wager'); wagerState.sent = v; renderMe(); } else $('wlock').disabled = false;
+  });
+  set(wagerState.value);
 }
 
 async function press() {
@@ -183,29 +256,18 @@ document.addEventListener('keydown', (e) => {
 });
 
 function renderFinalControls(el, meP) {
+  if (!String(el.dataset.mode).startsWith('wager:final')) el.dataset.mode = 'final';
   const eligible = meP.score > 0;
   if (!eligible) { el.innerHTML = '<p class="muted" style="text-align:center">You need more than zero to play the Final. Enjoy the show.</p>'; return; }
   const f = st.final || {};
   if (st.phase === 'final_category') {
-    el.innerHTML = finalDraft.wagerSent
-      ? `<p style="text-align:center;font-weight:700">Wager locked in. Wait for the clue.</p>`
-      : `<form id="wager" class="panel row" style="justify-content:center">
-          <label for="w">Your wager (0 to ${gp(meP.score)})</label>
-          <input id="w" type="text" inputmode="decimal" autocomplete="off" required placeholder="e.g. 500k or 1M" style="width:200px">
-          <span id="wp" class="muted" aria-live="polite"></span>
-          <button class="btn ghost sm" type="button" id="allin">All in</button>
-          <button class="btn primary">Lock in wager</button></form>`;
-    $('w')?.addEventListener('input', () => { const v = parseGP($('w').value); $('wp').textContent = $('w').value.trim() ? (Number.isNaN(v) ? 'Add k or M' : '= ' + gp(v)) : ''; });
-    $('allin')?.addEventListener('click', () => { $('w').value = String(meP.score); $('w').dispatchEvent(new Event('input')); });
-    $('wager')?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const v = parseGP($('w').value);
-      if (Number.isNaN(v)) return toast('Type the wager like 500k or 1M', 'bad');
-      if (v > meP.score) return toast('You can wager up to ' + gp(meP.score), 'bad');
-      const { error } = await sb.rpc('submit_final', { p_game: id, p_wager: v, p_answer: null, p_drawing: null });
-      if (error) toast(error.message, 'bad'); else { audio.fx('wager'); finalDraft.wagerSent = true; renderMe(); }
-    });
-    return;
+    const q = (k) => Math.floor((meP.score * k) / 10000) * 10000;
+    const presets = [['Nothing', 0], [`Quarter · ${gp(q(.25))}`, q(.25)], [`Half · ${gp(q(.5))}`, q(.5)], [`Three quarters · ${gp(q(.75))}`, q(.75)], [`All in · ${gp(meP.score)}`, meP.score]]
+      .filter(([, v], i, a) => a.findIndex(([, w]) => w === v) === i);
+    return mountWager(el, { key: 'final', title: `Final wager: ${f.category || ''}`, max: meP.score, presets,
+      sentText: 'Wait for the clue.',
+      lock: async (v) => { const { error } = await sb.rpc('submit_final', { p_game: id, p_wager: v, p_answer: null, p_drawing: null });
+        if (error) { toast(error.message, 'bad'); return false; } finalDraft.wagerSent = true; return true; } });
   }
   if (f.locked) { el.innerHTML = `<p style="text-align:center;font-weight:700">Answers are locked. The host is revealing them now.</p>`; return; }
   if (el.dataset.final === 'on') return; // pad already up; don't wipe the drawing on re-render

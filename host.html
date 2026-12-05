@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796431157">
+<link rel="stylesheet" href="css/style.css?v=1796431555">
 <title>OSRS Jeopardy · Host console</title>
 <style>
 .console { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; }
@@ -37,6 +37,10 @@ body.run main.wrap { flex: 1; min-height: 0; width: 100%; max-width: 1760px; pad
 .bar-ans .a { font-weight: 800; font-size: 24px; color: var(--ok); }
 .bar-ans .note { display: block; font-size: 13px; }
 .bar-buzz { font-weight: 700; color: var(--gold); }
+.bar-said { font-size: 20px; } .bar-said strong { color: #fff; background: var(--line); border-radius: 6px; padding: 1px 8px; }
+.dd-in { font-size: 18px; } .dd-in .amt { font-weight: 800; color: var(--gold); font-size: 22px; }
+.ddfor { flex-basis: 100%; text-align: right; } .ddfor summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+.ddfor form { text-align: left; }
 .visual { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 10px; }
 .visual.scroll { overflow: auto; }
 .visual > .board, .visual .intro-wrap { flex: 1; min-height: 0; }
@@ -68,6 +72,6 @@ body.run main.wrap { flex: 1; min-height: 0; width: 100%; max-width: 1760px; pad
 <header id="top"></header>
 <div class="wrap" id="snd" style="padding-top:14px"></div>
 <main class="wrap" style="padding-top:20px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
-<script type="module" src="js/host.js?v=1796431157"></script>
+<script type="module" src="js/host.js?v=1796431555"></script>
 </body>
 </html>
