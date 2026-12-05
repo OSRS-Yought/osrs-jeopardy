@@ -112,3 +112,13 @@ export function timeLeft(timer) {
   if (!timerSeen.has(key)) timerSeen.set(key, performance.now());
   return Math.max(0, timer.ms - (performance.now() - timerSeen.get(key)));
 }
+
+/** "500k" -> 500000, "1.2m" -> 1200000, "750,000" -> 750000. Bare numbers under 1,000 need a k or M. Returns NaN if unreadable. */
+export function parseGP(input) {
+  const s = String(input ?? '').trim().toLowerCase().replace(/[,\s_]/g, '').replace(/gp$/, '');
+  const m = /^(\d+(?:\.\d+)?)([kmb])?$/.exec(s);
+  if (!m) return NaN;
+  const n = parseFloat(m[1]) * ({ k: 1e3, m: 1e6, b: 1e9 }[m[2]] || 1);
+  if (!m[2] && n > 0 && n < 1000) return NaN;
+  return Math.round(n);
+}

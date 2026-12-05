@@ -86,9 +86,19 @@ export function statusLine(st, players) {
   const ctl = players.find((p) => p.seat === st.control_seat);
   switch (st.phase) {
     case 'lobby': return 'Waiting for the host to start.';
+    case 'intro': return 'Meet the categories.';
     case 'board': return ctl ? `${ctl.name} picks the next clue.` : 'Pick a clue.';
     case 'round_end': return st.round === 1 ? 'End of round one.' : 'End of round two. Final coming up.';
     case 'done': return 'Game over.';
     default: return '';
   }
+}
+
+export function introHTML(st) {
+  const i = st.intro?.i ?? -1;
+  const roundName = st.round === 2 ? 'Round two' : 'Round one';
+  const strip = `<div class="so-far">${st.categories.map((c, k) => `<div class="${k <= i ? 'on' : ''}">${k <= i ? esc(c) : ''}</div>`).join('')}</div>`;
+  if (i < 0) return `<div class="intro"><div class="kicker">${roundName}</div><div class="cname">Here are the categories</div>${strip}</div>`;
+  return `<div class="intro"><div class="kicker">${roundName} · category ${i + 1} of 6</div>
+    <div class="cname">${esc(st.categories[i])}</div>${st.intro.blurbs?.[i] ? `<div class="blurb">${esc(st.intro.blurbs[i])}</div>` : ''}${strip}</div>`;
 }

@@ -1,6 +1,6 @@
 // Contestant page, spectator page and big-board view (?view=board) for one game.
-import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar } from './app.js';
-import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine } from './render.js';
+import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP } from './app.js';
+import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML } from './render.js';
 import { createAudio, mountPanel } from './audio.js';
 
 const id = qs('id');
@@ -71,6 +71,7 @@ function render() {
   }
   else if (['final_category', 'final_clue', 'final_reveal'].includes(st.phase) || (st.phase === 'done' && st.final)) stage.innerHTML = finalHTML(st, players);
   else if (['clue', 'dd', 'answer', 'reveal'].includes(st.phase)) stage.innerHTML = clueHTML(st, players);
+  else if (st.phase === 'intro') stage.innerHTML = introHTML(st);
   else if (st.categories) stage.innerHTML = boardHTML(st) + `<p class="muted" style="margin:10px 0 0">${esc(statusLine(st, players))}</p>`;
   $('podiums').innerHTML = game.status === 'lobby' ? '' : podiumsHTML(players, st);
   renderMe();
@@ -153,11 +154,17 @@ function renderFinalControls(el, meP) {
       ? `<p style="text-align:center;font-weight:700">Wager locked in. Wait for the clue.</p>`
       : `<form id="wager" class="panel row" style="justify-content:center">
           <label for="w">Your wager (0 to ${gp(meP.score)})</label>
-          <input id="w" type="number" min="0" max="${meP.score}" step="1000" required inputmode="numeric" style="width:200px">
+          <input id="w" type="text" inputmode="decimal" autocomplete="off" required placeholder="e.g. 500k or 1M" style="width:200px">
+          <span id="wp" class="muted" aria-live="polite"></span>
+          <button class="btn ghost sm" type="button" id="allin">All in</button>
           <button class="btn primary">Lock in wager</button></form>`;
+    $('w')?.addEventListener('input', () => { const v = parseGP($('w').value); $('wp').textContent = $('w').value.trim() ? (Number.isNaN(v) ? 'Add k or M' : '= ' + gp(v)) : ''; });
+    $('allin')?.addEventListener('click', () => { $('w').value = String(meP.score); $('w').dispatchEvent(new Event('input')); });
     $('wager')?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const v = Math.floor(Number($('w').value));
+      const v = parseGP($('w').value);
+      if (Number.isNaN(v)) return toast('Type the wager like 500k or 1M', 'bad');
+      if (v > meP.score) return toast('You can wager up to ' + gp(meP.score), 'bad');
       const { error } = await sb.rpc('submit_final', { p_game: id, p_wager: v, p_answer: null, p_drawing: null });
       if (error) toast(error.message, 'bad'); else { audio.fx('wager'); finalDraft.wagerSent = true; renderMe(); }
     });
@@ -208,6 +215,7 @@ function sounds(before, now) {
   if (now.clue?.buzz_seat && now.clue.buzz_seat !== before.clue?.buzz_seat) audio.fx('buzzIn');
   if (now.last && now.last.n !== before.last?.n) audio.fx(now.last.kind === 'right' ? 'right' : now.last.kind === 'wrong' ? 'wrong' : 'timeUp');
   if (now.phase === 'round_end' && before.phase !== 'round_end') audio.fx('roundEnd');
+  if (now.phase === 'intro' && (before.phase !== 'intro' || now.intro?.i !== before.intro?.i)) audio.fx('reveal');
   if (now.phase === 'final_clue' && before.phase !== 'final_clue') audio.startSong();
   if ((now.final?.locked && !before.final?.locked) || (before.phase === 'final_clue' && now.phase !== 'final_clue')) { audio.stopSong(); if (now.final?.locked) audio.fx('locked'); }
   if (now.phase === 'final_reveal' && before.phase !== 'final_reveal') audio.fx('reveal');

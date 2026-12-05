@@ -1,6 +1,7 @@
 // Host console: create a game, seat players, build the board, then run it.
-import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, R1_VALUES, R2_VALUES } from './app.js';
-import { boardHTML, podiumsHTML, timerHTML } from './render.js';
+import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES } from './app.js';
+import { boardHTML, podiumsHTML, timerHTML, introHTML } from './render.js';
+import { info } from './categories.js';
 import { loadPool, buildGame, fillable } from './builder.js';
 import { createAudio, mountPanel } from './audio.js';
 
@@ -180,7 +181,8 @@ async function startGame() {
 }
 
 function roundState(round, control) {
-  return { phase: 'board', round, categories: secrets.board['round' + round].categories,
+  const categories = secrets.board['round' + round].categories;
+  return { phase: 'intro', intro: { i: -1, blurbs: categories.map((c) => info(c).blurb) }, round, categories,
     values: round === 1 ? R1_VALUES : R2_VALUES, taken: [0, 1, 2, 3, 4, 5].map(() => [false, false, false, false, false]),
     control_seat: control, clue: null, armed_seq: 0, timer: null };
 }
@@ -191,7 +193,16 @@ function current() { return st.clue ? answers.get(st.clue.id) : null; }
 function renderRun() {
   const c = current();
   let stage = '';
-  if (st.phase === 'board') {
+  if (st.phase === 'intro') {
+    const i = st.intro.i, name = st.categories[i], inf = info(name);
+    stage = introHTML(st) + (i < 0
+      ? `<div class="host-answer"><div class="muted" style="color:#9fe7bb">Say something like</div>
+          <div>"Welcome to ${esc(game.title || 'OSRS Jeopardy')}! Let's meet today's ${st.round === 2 ? 'round two ' : ''}categories."</div></div>`
+      : `<div class="host-answer"><div class="muted" style="color:#9fe7bb">Read out</div><div style="font-size:20px">"${esc(name)}." ${esc(inf.blurb)}</div>
+          ${inf.host ? `<div class="muted" style="color:#9fe7bb;margin-top:8px">Judging (only you see this)</div><div>${esc(inf.host)}</div>` : ''}</div>`)
+      + `<div class="ctrl">${i < 5 ? `<button class="btn primary" id="nextcat">${i < 0 ? 'Show the first category' : 'Next category'}</button>` : ''}
+          <button class="btn ${i >= 5 ? 'primary' : 'ghost'}" id="startround">${i >= 5 ? 'Start the round' : 'Skip to the board'}</button></div>`;
+  } else if (st.phase === 'board') {
     stage = boardHTML(st, { clickable: true, ddMarks: secrets.daily_doubles['round' + st.round] })
       + `<p class="muted">Gold-outlined squares are Daily Doubles (only you see that). Click the square the player with control picks.</p>
       <div class="ctrl"><button class="btn ghost sm" id="endround">End round now</button></div>`;
@@ -214,8 +225,11 @@ function clueControls(c) {
   let btns = '';
   if (st.phase === 'dd') {
     const max = Math.max(ctl?.score || 0, roundVals()[4]);
-    btns = `<form id="ddw" class="row"><label for="ddv">${esc(ctl?.name)}'s wager (0 to ${gp(max)})</label>
-      <input id="ddv" type="number" min="0" max="${max}" step="1000" required style="width:180px"><button class="btn primary">Show the clue</button></form>`;
+    const quick = [...new Set([...roundVals().filter((v) => v <= max), max])];
+    btns = `<form id="ddw" class="stack" style="gap:8px"><div class="row"><label for="ddv">${esc(ctl?.name)}'s wager (0 to ${gp(max)})</label>
+      <input id="ddv" type="text" inputmode="decimal" autocomplete="off" required placeholder="e.g. 500k or 1M" style="width:200px">
+      <span id="ddp" class="muted" aria-live="polite"></span><button class="btn primary">Show the clue</button></div>
+      <div class="row" style="gap:6px">${quick.map((v) => `<button type="button" class="btn ghost sm" data-ddq="${v}">${v === max && max !== roundVals()[4] ? 'All in · ' : ''}${gp(v)}</button>`).join('')}</div></form>`;
   } else if (st.phase === 'clue' && cl.dd) {
     btns = `<button class="btn good" data-judge="1">${esc(ctl?.name)} is right (+${gp(cl.wager)})</button><button class="btn bad" data-judge="0">Wrong (−${gp(cl.wager)})</button>`;
   } else if (st.phase === 'clue') {
@@ -245,6 +259,8 @@ function scorePanel() {
 
 function wire() {
   main.querySelectorAll('button.cell').forEach((b) => b.addEventListener('click', () => pickCell(+b.dataset.col, +b.dataset.row)));
+  $('nextcat')?.addEventListener('click', () => save({ intro: { ...st.intro, i: st.intro.i + 1 } }));
+  $('startround')?.addEventListener('click', () => { audio.fx('pick'); save({ phase: 'board', intro: null }); });
   $('endround')?.addEventListener('click', () => confirm('End this round now?') && endRound());
   $('r2')?.addEventListener('click', startRound2);
   $('fin')?.addEventListener('click', startFinal);
@@ -254,7 +270,9 @@ function wire() {
   $('back')?.addEventListener('click', backToBoard);
   $('play')?.addEventListener('click', playClip);
   $('flag')?.addEventListener('click', flag);
-  $('ddw')?.addEventListener('submit', (e) => { e.preventDefault(); ddShow(Math.floor(+$('ddv').value)); });
+  $('ddw')?.addEventListener('submit', (e) => { e.preventDefault(); ddShow(parseGP($('ddv').value)); });
+  $('ddv')?.addEventListener('input', () => { const v = parseGP($('ddv').value); $('ddp').textContent = $('ddv').value.trim() ? (Number.isNaN(v) ? 'Add k or M, e.g. 500k' : '= ' + gp(v)) : ''; });
+  main.querySelectorAll('[data-ddq]').forEach((b) => b.addEventListener('click', () => { $('ddv').value = gp(+b.dataset.ddq).replace('−', '-'); $('ddv').dispatchEvent(new Event('input')); }));
   main.querySelectorAll('[data-judge]').forEach((b) => b.addEventListener('click', () => judge(b.dataset.judge === '1')));
   main.querySelectorAll('[data-adj]').forEach((b) => b.addEventListener('click', async () => {
     const p = bySeat(+b.dataset.adj); await setScore(p, +b.dataset.d); note(`Adjusted ${p.name} by ${gp(+b.dataset.d)}`); render(); }));
@@ -279,7 +297,7 @@ const displayText = (c) => (c.from ? `${c.from}: ` : '') + c.clue;
 async function ddShow(wager) {
   const ctl = bySeat(st.control_seat);
   const max = Math.max(ctl?.score || 0, roundVals()[4]);
-  if (!(wager >= 0 && wager <= max)) return toast(`Wager must be 0 to ${gp(max)}`, 'bad');
+  if (!(wager >= 0 && wager <= max)) return toast(Number.isNaN(wager) ? 'Type the wager like 500k or 1M' : `Wager must be 0 to ${gp(max)}`, 'bad');
   event('dd_wager', { wager }, st.clue.id, ctl?.user_id);
   await save({ phase: 'clue', clue: { ...st.clue, wager, text: displayText(current()) }, timer: { id: 'dd' + Date.now(), kind: 'answer', ms: 15000 } });
 }
