@@ -1,5 +1,5 @@
 // Draws the public game state. Shared by the contestant page, the big board and the host console.
-import { esc, gp, avatar, timeLeft, crown } from './app.js?v=1796440807';
+import { esc, gp, avatar, timeLeft, crown } from './app.js?v=1796441111';
 
 export function boardHTML(st, { clickable = false, ddMarks = [] } = {}) {
   if (!st.categories) return '';
@@ -173,7 +173,7 @@ export function resultsHTML(st, players, extra = {}) {
         ${row('Finals right', l.finals_correct || 0)}</div>`
       : `<div class="rface rlife"><div class="rlabel">Lifetime</div><p class="rnone">No saved games yet${extra.isTest ? ': test games don\'t count' : ''}.</p></div>`;
     return `<div class="rcard place-${place}">
-      <div class="rhead">${place <= 3 ? `<span class="rcrown">${crown(place, 40)}</span>` : ''}${avatar(p.avatar_url, p.name, 56)}
+      <div class="rhead"><span class="ravatar">${avatar(p.avatar_url, p.name, 56)}${place <= 3 ? `<span class="rcrown">${crown(place, 40)}</span>` : ''}</span>
         <div class="rwho"><div class="rname">${esc(p.name)}</div><div class="rplace">${ord(place)}${p.seat === st.winner_seat ? ' · Winner' : ''}</div></div></div>
       <div class="rfaces">${tonight}${lifetime}</div></div>`;
   }).join('');
