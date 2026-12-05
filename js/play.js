@@ -1,11 +1,17 @@
 // Contestant page, spectator page and big-board view (?view=board) for one game.
-import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft } from './app.js';
+import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar } from './app.js';
 import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine } from './render.js';
 import { createAudio, mountPanel } from './audio.js';
 
 const id = qs('id');
 const bigBoard = qs('view') === 'board';
-if (bigBoard) document.body.classList.add('bigboard');
+if (bigBoard) {
+  document.body.classList.add('bigboard');
+  const fs = document.createElement('button');
+  fs.id = 'fs'; fs.className = 'btn ghost sm'; fs.textContent = 'Full screen';
+  fs.addEventListener('click', () => document.documentElement.requestFullscreen?.().catch(() => {}));
+  document.body.appendChild(fs);
+}
 await header();
 const user = await me();
 
@@ -55,7 +61,14 @@ function render() {
   $('status').textContent = status[game.status] || '';
   renderLobby();
   const stage = $('stage');
-  if (game.status === 'lobby') { stage.innerHTML = ''; }
+  if (game.status === 'lobby') {
+    const joinAt = location.href.split('?')[0].replace(/^https?:\/\//, '');
+    stage.innerHTML = bigBoard ? `<div class="splash"><img src="img/emblem.svg" alt="" width="220" height="220">
+        <h1>${esc(game.title || 'OSRS Jeopardy')}</h1>
+        <p class="join">Join at <strong style="color:var(--gold)">${esc(joinAt.replace(/game\.html$/, ''))}</strong>, then pick <strong>${esc(game.title || 'this game')}</strong> under Games</p>
+        <div class="chips">${players.map((p) => `<span class="chip${p.seat ? ' on' : ''}">${avatar(p.avatar_url, p.name, 28)}${esc(p.name)}</span>`).join('')
+          || '<span class="muted">Waiting for players…</span>'}</div></div>` : '';
+  }
   else if (['final_category', 'final_clue', 'final_reveal'].includes(st.phase) || (st.phase === 'done' && st.final)) stage.innerHTML = finalHTML(st, players);
   else if (['clue', 'dd', 'answer', 'reveal'].includes(st.phase)) stage.innerHTML = clueHTML(st, players);
   else if (st.categories) stage.innerHTML = boardHTML(st) + `<p class="muted" style="margin:10px 0 0">${esc(statusLine(st, players))}</p>`;
@@ -65,7 +78,7 @@ function render() {
 
 function renderLobby() {
   const el = $('lobby');
-  if (game.status !== 'lobby') { el.classList.add('hidden'); return; }
+  if (game.status !== 'lobby' || bigBoard) { el.classList.add('hidden'); return; }
   el.classList.remove('hidden');
   const m = mine();
   const list = players.map((p) => `<li>${esc(p.name)}${p.seat ? ' · <strong style="color:var(--gold)">playing</strong>' : ''}</li>`).join('');
