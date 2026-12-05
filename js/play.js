@@ -1,7 +1,7 @@
 // Contestant page, spectator page and big-board view (?view=board) for one game.
-import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink } from './app.js?v=1796440023';
-import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, gameLogStats } from './render.js?v=1796440023';
-import { createAudio, mountPanel } from './audio.js?v=1796440023';
+import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink } from './app.js?v=1796440807';
+import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, gameLogStats } from './render.js?v=1796440807';
+import { createAudio, mountPanel } from './audio.js?v=1796440807';
 
 const id = qs('id');
 const bigBoard = qs('view') === 'board';
@@ -100,9 +100,12 @@ function render() {
     ddBoard = cell ? $('stage').innerHTML : '';
   }
   noteArm();
-  // A seated contestant in the main rounds gets the one-screen layout; the Final and finished games scroll normally.
-  document.body.classList.toggle('contestant', !bigBoard && !!mySeat() && game.status !== 'lobby'
-    && !String(st.phase || '').startsWith('final') && !['done', 'tiebreak'].includes(st.phase));
+  // A seated contestant gets the one-screen layout for the whole game, Final and results included.
+  document.body.classList.toggle('contestant', !bigBoard && game.status !== 'lobby' && (!!mySeat() || st.phase === 'done'));
+  document.body.classList.toggle('phase-done', st.phase === 'done');
+  // Final wager and drawing pad: on wide screens they sit beside the clue instead of under it.
+  document.body.classList.toggle('final-side', !bigBoard && (players.find((p) => p.user_id === user?.id)?.score > 0)
+    && ['final_category', 'final_clue'].includes(st.phase) && !st.final?.locked);
   const status = { lobby: 'Lobby', round1: 'Round one', round2: 'Round two', final: 'Final', done: 'Finished', abandoned: 'Abandoned' };
   $('status').textContent = status[game.status] || '';
   renderLobby();

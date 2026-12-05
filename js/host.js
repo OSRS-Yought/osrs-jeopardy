@@ -1,9 +1,9 @@
 // Host console: create a game, seat players, build the board, then run it.
-import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES } from './app.js?v=1796440023';
-import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML } from './render.js?v=1796440023';
-import { info } from './categories.js?v=1796440023';
-import { loadPool, buildGame, fillable, forPlayers } from './builder.js?v=1796440023';
-import { createAudio, mountPanel } from './audio.js?v=1796440023';
+import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES } from './app.js?v=1796440807';
+import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML } from './render.js?v=1796440807';
+import { info } from './categories.js?v=1796440807';
+import { loadPool, buildGame, fillable, forPlayers } from './builder.js?v=1796440807';
+import { createAudio, mountPanel } from './audio.js?v=1796440807';
 
 await header();
 const user = await me();
