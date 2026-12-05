@@ -1,11 +1,14 @@
+@font-face { font-family: "RuneScape Bold"; src: url("../fonts/RuneScape-Bold-12.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "RuneScape Plain"; src: url("../fonts/RuneScape-Plain-12.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 /* OSRS Jeopardy — one stylesheet for every page.
-   Palette from the emblem: night navy, board blue, gold; Pixelify Sans for game numbers and titles. */
+   Palette from the emblem: night navy, board blue, gold; the OSRS bold font (RuneStar recreation, CC0) for game numbers and titles. */
 :root {
   --night: #070E57; --navy: #0B1785; --board: #1530BE; --board-hi: #1d3fe0; --line: #050a3d;
   --gold: #F5BD1F; --gold-hi: #FFE27A; --gold-dk: #B8820E; --ink: #EEF1FF; --muted: #AEB8F0;
   --card: #0d1a8a; --bad: #ff6b6b; --ok: #5be38f;
   --clue-font: "Libre Baskerville", Georgia, serif;
-  --game-font: "Pixelify Sans", ui-monospace, monospace;
+  --game-font: "RuneScape Bold", ui-monospace, monospace;
+  --px: .0625em; /* one font pixel: the OSRS fonts are 16 units to the em */
 }
 * { box-sizing: border-box; min-width: 0; }
 html, body { margin: 0; background: var(--night); color: var(--ink); font: 16px/1.5 Inter, system-ui, sans-serif; }
@@ -13,16 +16,17 @@ a { color: var(--gold); } a:hover { color: var(--gold-hi); }
 button { font: inherit; cursor: pointer; }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .wrap { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
-h1, h2, h3 { font-family: var(--game-font); font-weight: 700; letter-spacing: .5px; margin: 0 0 12px; }
-h1 { font-size: clamp(32px, 5vw, 52px); color: var(--gold); text-shadow: 4px 4px 0 var(--line); }
-h2 { font-size: 26px; color: var(--gold); }
+h1, h2, h3 { font-family: var(--game-font); font-weight: 400; margin: 0 0 12px; }
+h3 { font-size: 16px; }
+h1 { font-size: clamp(32px, 5vw, 48px); font-size: round(down, clamp(32px, 5vw, 48px), 16px); color: var(--gold); text-shadow: var(--px) var(--px) 0 #000; }
+h2 { font-size: 32px; color: var(--gold); text-shadow: var(--px) var(--px) 0 #000; }
 .muted { color: var(--muted); }
 .hidden { display: none !important; }
 
 /* header */
 #top { background: var(--line); border-bottom: 3px solid var(--gold-dk); }
 .top-in { max-width: 1200px; margin: 0 auto; padding: 10px 20px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
-.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--gold); font-family: var(--game-font); font-weight: 700; font-size: 22px; }
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--gold); font-family: var(--game-font); font-size: 32px; text-shadow: var(--px) var(--px) 0 #000; }
 nav { display: flex; gap: 18px; flex-wrap: wrap; flex: 1; }
 nav a { color: var(--ink); text-decoration: none; font-weight: 600; padding: 8px 0; }
 nav a:hover { color: var(--gold); }
@@ -61,17 +65,17 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .board { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; background: var(--line); padding: 6px; border-radius: 8px; }
 .cat, .cell { background: var(--board); display: grid; place-items: center; text-align: center; border-radius: 3px; }
 .cat { font-family: var(--clue-font); font-weight: 700; text-transform: uppercase; font-size: clamp(11px, 1.3vw, 18px); line-height: 1.2; padding: 10px 6px; min-height: 84px; text-shadow: 2px 2px 0 var(--line); }
-.cell { font-family: var(--game-font); font-weight: 700; color: var(--gold); font-size: clamp(18px, 2.6vw, 40px); text-shadow: 3px 3px 0 var(--line); min-height: 76px; border: none; }
+.cell { font-family: var(--game-font); font-weight: 700; color: var(--gold); font-size: clamp(16px, 3vw, 48px); font-size: round(down, clamp(16px, 3vw, 48px), 16px); text-shadow: var(--px) var(--px) 0 #000; min-height: 76px; border: none; }
 button.cell:hover:not(:disabled) { background: var(--board-hi); }
 .cell.taken { color: transparent; text-shadow: none; }
 .cell.dd-mark { box-shadow: inset 0 0 0 3px var(--gold); }
 
 /* clue screen */
 .clue-screen { background: var(--board); border: 6px solid var(--line); border-radius: 8px; min-height: 52vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 4vh 5vw; position: relative; }
-.clue-meta { position: absolute; top: 14px; left: 18px; right: 18px; display: flex; justify-content: space-between; font-family: var(--game-font); color: var(--gold); font-size: 20px; }
+.clue-meta { position: absolute; top: 14px; left: 18px; right: 18px; display: flex; justify-content: space-between; font-family: var(--game-font); color: var(--gold); font-size: 24px; text-shadow: var(--px) var(--px) 0 #000; }
 .clue-text { font-family: var(--clue-font); font-weight: 700; text-transform: uppercase; font-size: clamp(22px, 3.4vw, 52px); line-height: 1.35; text-shadow: 3px 3px 0 var(--line); max-width: 1100px; }
 .clue-answer { margin-top: 24px; font-family: Inter, system-ui, sans-serif; font-weight: 700; font-size: clamp(22px, 3vw, 44px); color: var(--gold); text-shadow: 2px 2px 0 var(--line); }
-.dd-banner { font-family: var(--game-font); font-weight: 700; color: var(--gold); font-size: clamp(48px, 9vw, 120px); text-shadow: 6px 6px 0 var(--line); line-height: 1; }
+.dd-banner { font-family: var(--game-font); font-weight: 700; color: var(--gold); font-size: clamp(48px, 9vw, 128px); font-size: round(down, clamp(48px, 9vw, 128px), 16px); text-shadow: var(--px) var(--px) 0 #000; line-height: 1; }
 .timerbar { height: 10px; background: var(--line); border-radius: 99px; overflow: hidden; margin-top: 18px; width: min(600px, 80%); }
 .timerbar i { display: block; height: 100%; background: var(--gold); }
 .armed-dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 12px var(--ok); margin-right: 8px; vertical-align: middle; }
@@ -82,7 +86,7 @@ button.cell:hover:not(:disabled) { background: var(--board-hi); }
 .podium.control { border-color: var(--gold); }
 .podium.buzzed { border-color: var(--ok); box-shadow: 0 0 20px rgba(91, 227, 143, .5); }
 .podium.locked { opacity: .5; }
-.podium .score { font-family: var(--game-font); font-size: 28px; font-weight: 700; color: var(--gold); }
+.podium .score { font-family: var(--game-font); font-size: 32px; text-shadow: var(--px) var(--px) 0 #000; font-weight: 700; color: var(--gold); }
 .podium .score.neg { color: var(--bad); }
 .podium .pname { font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px; }
 
@@ -120,7 +124,7 @@ button.cell:hover:not(:disabled) { background: var(--board-hi); }
 .cat-hidden img { width: min(64px, 60%); height: auto; opacity: .9; border-radius: 50%; }
 .cat.reveal { background: var(--board-hi); box-shadow: 0 0 0 4px var(--gold), 0 0 28px rgba(245, 189, 31, .55); position: relative; z-index: 1; transform: scale(1.04); transition: transform .25s ease; }
 .intro-cap { background: var(--line); border-top: 3px solid var(--gold); border-radius: 8px; padding: 12px 20px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; }
-.intro-cap .cap-k { font-family: var(--game-font); color: var(--gold); font-size: clamp(14px, 1.3vw, 22px); }
+.intro-cap .cap-k { font-family: var(--game-font); color: var(--gold); font-size: 24px; text-shadow: var(--px) var(--px) 0 #000; }
 .intro-cap .cap-n { font-family: var(--clue-font); font-weight: 700; text-transform: uppercase; font-size: clamp(20px, 2.2vw, 40px); }
 .intro-cap .cap-b { flex-basis: 100%; color: #dfe5ff; font-size: clamp(15px, 1.4vw, 26px); }
 .testtag { font-family: Inter, system-ui, sans-serif; font-size: .45em; font-weight: 800; background: var(--gold); color: var(--line); border-radius: 6px; padding: 2px 8px; vertical-align: middle; letter-spacing: 1px; text-shadow: none; }
@@ -130,12 +134,12 @@ body.bigboard { overflow: hidden; }
 body.bigboard #top, body.bigboard #lobby, body.bigboard #me, body.bigboard .statusline { display: none !important; }
 body.bigboard main.wrap { max-width: none; height: 100vh; padding: 1.2vh 1.6vw !important; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 1.2vh; }
 body.bigboard main.wrap > .row:first-child { min-height: 0; }
-body.bigboard #title { font-size: clamp(16px, 1.8vw, 30px); }
+body.bigboard #title { font-size: clamp(16px, 1.8vw, 32px); font-size: round(down, clamp(16px, 1.8vw, 32px), 16px); }
 body.bigboard #stage { margin: 0 !important; min-height: 0; display: flex; flex-direction: column; }
 body.bigboard #stage > * { flex: 1; min-height: 0; }
 body.bigboard .board { height: 100%; grid-template-rows: 1.15fr repeat(5, 1fr); gap: .5vw; padding: .5vw; }
 body.bigboard .cat { min-height: 0; font-size: clamp(12px, 1.45vw, 28px); padding: .5vh .5vw; }
-body.bigboard .cell { min-height: 0; font-size: clamp(22px, 4.2vh, 72px); }
+body.bigboard .cell { min-height: 0; font-size: clamp(32px, 6vh, 96px); font-size: round(down, clamp(32px, 6vh, 96px), 16px); }
 body.bigboard .clue-screen, body.bigboard .splash { min-height: 0; height: 100%; overflow: hidden; }
 body.bigboard .intro-wrap { height: 100%; min-height: 0; }
 body.bigboard .intro-wrap .board { flex: 1; min-height: 0; }
@@ -145,7 +149,7 @@ body.bigboard #podiums { min-height: 0; }
 body.bigboard .podiums { display: flex; gap: 1vw; margin: 0; justify-content: center; }
 body.bigboard .podium { flex: 1 1 0; max-width: 520px; padding: .8vh 1vw; display: flex; align-items: center; justify-content: space-between; gap: 1vw; position: relative; min-height: 9vh; }
 body.bigboard .podium .pname { font-size: clamp(14px, 1.6vw, 28px); justify-content: flex-start; }
-body.bigboard .podium .score { font-size: clamp(22px, 3.4vh, 56px); }
+body.bigboard .podium .score { font-size: clamp(32px, 4vh, 64px); font-size: round(down, clamp(32px, 4vh, 64px), 16px); }
 body.bigboard .podium.control { box-shadow: 0 0 0 3px var(--gold) inset; }
 .ctl-tag { position: absolute; top: -1.4em; left: 50%; transform: translateX(-50%); background: var(--gold); color: var(--line); font-weight: 800; font-size: 13px; padding: 2px 10px; border-radius: 99px; white-space: nowrap; }
 body.bigboard #sound-panel { position: fixed; top: 10px; right: 120px; width: min(420px, 60vw); z-index: 6; margin: 0 !important; opacity: .35; }

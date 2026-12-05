@@ -1,70 +1,70 @@
 // What each category is, for the category introduction.
-// blurb: shown on screen to everyone. host: judging notes, host console only.
+// blurb: read out and shown on screen. host: judging notes, host console only.
 export const CATEGORY_INFO = {
   'Examine: Items': {
-    blurb: 'You get an item\'s examine text. Name the item.',
-    host: 'Accept the item\'s name. Dose counts, (p++), (i) and colour variants don\'t matter unless the clue hinges on them.' },
+    blurb: 'We\'ll read you an item\'s examine text. What\'s the item?',
+    host: 'Item name is enough. Ignore doses, (p++), (i) and colours unless the clue is about that.' },
   'Examine: NPCs': {
-    blurb: 'You get the examine text of an NPC or monster. Name it.',
-    host: 'Accept the name; titles like Sir or Lord are optional. No combat level needed.' },
+    blurb: 'Examine text from an NPC or monster. Who or what is it?',
+    host: 'Name is enough. Sir, Lord and so on are optional. No combat level needed.' },
   'Examine: Objects': {
-    blurb: 'You get the examine text of something in the world: scenery, furniture, buildings. Name it.',
-    host: 'Judge loosely. Players rarely know these by an exact name, so accept anything that clearly identifies the thing ("the haystack").' },
+    blurb: 'Examine text from scenery around the world: furniture, rocks, buildings. What are we looking at?',
+    host: 'Be generous. Most of these don\'t have a name anyone knows, so take anything that clearly gets it ("the haystack").' },
   'Name That Track': {
-    blurb: 'Listen to ten seconds of music. Name the track. The hint says where it unlocks.',
-    host: 'Click Play the clip on the big board, then open the buzzers. Accept the track name; small wording slips are fine.' },
+    blurb: 'We\'ll play a few seconds of music. Which track is it? The hint tells you where it unlocks.',
+    host: 'Hit Play the clip on the big board before you open the buzzers. Close enough on the name is fine.' },
   'Abbrev. & Slang': {
-    blurb: 'Player shorthand. Tell us what it means.',
-    host: 'Accept the thing it refers to (the item, place or boss). The exact wiki name isn\'t required.' },
+    blurb: 'Stuff players say. What does it actually mean?',
+    host: 'They just need the thing it refers to. Doesn\'t have to be the wiki name.' },
   'Anagrams': {
-    blurb: 'The letters are scrambled. Unscramble them into a name. Spaces may move.',
-    host: 'Clue-scroll anagrams and NPC names. The name must be the right one; minor spelling slips are your call.' },
+    blurb: 'Scrambled letters. Unscramble them into a name. Spaces can move.',
+    host: 'Clue scroll anagrams and NPC names. Has to be the right name; small spelling slips are up to you.' },
   'Before & After': {
-    blurb: 'Two things that share a word, joined into one. Give the whole combined phrase.',
-    host: 'Both halves, with the shared word said once ("Theatre of Blood Moon"). Half an answer is wrong.' },
+    blurb: 'Two things that share a word, mashed into one. Give us the whole thing.',
+    host: 'Both halves, shared word said once ("Theatre of Blood Moon"). Half of it doesn\'t count.' },
   'By the Numbers': {
-    blurb: 'Every answer is a number.',
-    host: 'Exact number by default. Rounding (e.g. "13 million") is your call; decide before the first clue and stick to it.' },
+    blurb: 'Every answer here is a number.',
+    host: 'Exact unless you say otherwise. If you\'ll take rounded answers, decide before the first clue.' },
   'Drop Rates': {
-    blurb: 'We name a monster and one of its unique drops. Give the drop rate, as 1 in something.',
-    host: 'Exact denominator ("1/512"), unless you choose to be generous; decide before the first clue.' },
+    blurb: 'We give you a monster and one of its uniques. What\'s the drop rate?',
+    host: 'Exact, like 1/512, unless you decide up front to take close answers.' },
   'Who Drops It?': {
-    blurb: 'Name the monster or boss that drops this unique.',
-    host: 'Accept the creature\'s name. A variant of the same creature is fine.' },
+    blurb: 'Here\'s a unique. What drops it?',
+    host: 'Monster name. Any version of it counts.' },
   'Fairy Rings': {
-    blurb: 'Here\'s a three-letter fairy ring code. Tell us where it takes you.',
-    host: 'The answer shows region and place. Accept the place, or any landmark from the notes under the answer that clearly pins it down.' },
+    blurb: 'A three-letter fairy ring code. Where does it take you?',
+    host: 'The place, or any landmark from the notes under the answer that clearly pins it down.' },
   'High Alch': {
-    blurb: 'You get an item\'s High Level Alchemy value. Name the item.',
-    host: 'The exact item. Every value in this category belongs to one item only.' },
+    blurb: 'Here\'s what an item high alchs for. What\'s the item?',
+    host: 'Has to be the exact item. Each value here belongs to one item only.' },
   'Lore': {
-    blurb: 'Gods, history, places and characters from the stories of Gielinor.',
-    host: 'Accept the name; alternate spellings are fine.' },
+    blurb: 'Gods, history and characters from the story of Gielinor.',
+    host: 'Name is enough; spelling slips are fine.' },
   'The Name\'s the Same': {
-    blurb: 'Two different things share one name. Give the name.',
-    host: 'One name that answers both halves.' },
+    blurb: 'Two different things with the same name. What\'s the name?',
+    host: 'One name that covers both.' },
   'Quests': {
-    blurb: 'A quest\'s description or where it starts. Name the quest. Words from the title are blanked out.',
-    host: 'Accept the quest name. Part numbers matter when there\'s a sequel (Desert Treasure I vs II).' },
+    blurb: 'We describe a quest or where it starts. Which quest is it? Words from the title are blanked out.',
+    host: 'Quest name. Part numbers count when there\'s a sequel (Desert Treasure I vs II).' },
   'What Year?': {
-    blurb: 'Name the year it arrived in Old School.',
-    host: 'Exact year. Old School launched in February 2013, so nothing here is earlier.' },
+    blurb: 'What year did it come out in Old School?',
+    host: 'Exact year. OSRS launched February 2013, so nothing\'s earlier.' },
   'Rhyme Time': {
-    blurb: 'Every answer is a pair of rhyming words.',
-    host: 'Both words, and they must rhyme as given. A synonym that breaks the rhyme is wrong.' },
+    blurb: 'Every answer is two words that rhyme.',
+    host: 'Both words, and they have to rhyme. A synonym that breaks the rhyme is wrong.' },
   'What Level?': {
-    blurb: 'Name the level you need.',
-    host: 'Exact level. Whether it\'s boostable doesn\'t matter.' },
+    blurb: 'What level do you need?',
+    host: 'Exact level. Boosts don\'t matter.' },
   'Who Said It?': {
-    blurb: 'A line of dialogue from the game. Name who said it.',
-    host: 'Accept the character\'s name; titles are optional.' },
+    blurb: 'Somebody says this line in the game. Who?',
+    host: 'Character\'s name; titles are optional.' },
 };
 
 export function info(name) {
   if (CATEGORY_INFO[name]) return CATEGORY_INFO[name];
   const m = /^Starts with (\w)$/.exec(name || '');
   if (m) return {
-    blurb: `Every answer starts with the letter ${m[1]}. Clues come from all over the game, with their original category shown.`,
-    host: 'The clue\'s original category is shown in front of it; judge it by that category\'s rules.' };
+    blurb: `Every answer starts with ${m[1]}. Clues come from all over the game, and each one shows the category it came from.`,
+    host: 'Judge each clue by the rules of the category shown in front of it.' };
   return { blurb: '', host: '' };
 }

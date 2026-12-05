@@ -1,9 +1,9 @@
 // Host console: create a game, seat players, build the board, then run it.
-import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES } from './app.js?v=1796430368';
-import { boardHTML, podiumsHTML, timerHTML, introHTML } from './render.js?v=1796430368';
-import { info } from './categories.js?v=1796430368';
-import { loadPool, buildGame, fillable } from './builder.js?v=1796430368';
-import { createAudio, mountPanel } from './audio.js?v=1796430368';
+import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES } from './app.js?v=1796430630';
+import { boardHTML, podiumsHTML, timerHTML, introHTML } from './render.js?v=1796430630';
+import { info } from './categories.js?v=1796430630';
+import { loadPool, buildGame, fillable } from './builder.js?v=1796430630';
+import { createAudio, mountPanel } from './audio.js?v=1796430630';
 
 await header();
 const user = await me();
@@ -208,7 +208,7 @@ function renderRun() {
     const i = st.intro.i, name = st.categories[i], inf = info(name);
     stage = introHTML(st) + (i < 0
       ? `<div class="host-answer"><div class="muted" style="color:#9fe7bb">Say something like</div>
-          <div>"Welcome to ${esc(game.title || 'OSRS Jeopardy')}! Let's meet today's ${st.round === 2 ? 'round two ' : ''}categories."</div></div>`
+          <div>"Welcome to ${esc(game.title || 'OSRS Jeopardy')}. Here are your ${st.round === 2 ? 'round two ' : ''}categories."</div></div>`
       : `<div class="host-answer"><div class="muted" style="color:#9fe7bb">Read out</div><div style="font-size:20px">"${esc(name)}." ${esc(inf.blurb)}</div>
           ${inf.host ? `<div class="muted" style="color:#9fe7bb;margin-top:8px">Judging (only you see this)</div><div>${esc(inf.host)}</div>` : ''}</div>`)
       + `<div class="ctrl">${i < 5 ? `<button class="btn primary" id="nextcat">${i < 0 ? 'Show the first category' : 'Next category'}</button>` : ''}

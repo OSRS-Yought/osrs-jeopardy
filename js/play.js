@@ -1,7 +1,7 @@
 // Contestant page, spectator page and big-board view (?view=board) for one game.
-import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP } from './app.js?v=1796430368';
-import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML } from './render.js?v=1796430368';
-import { createAudio, mountPanel } from './audio.js?v=1796430368';
+import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP } from './app.js?v=1796430630';
+import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML } from './render.js?v=1796430630';
+import { createAudio, mountPanel } from './audio.js?v=1796430630';
 
 const id = qs('id');
 const bigBoard = qs('view') === 'board';
