@@ -85,7 +85,9 @@ function render() {
 
 function linksHTML() {
   const base = location.href.replace(/host\.html.*$/, '');
-  return `<div class="panel stack links"><strong>Links</strong>
+  return `<div class="panel stack links"><button class="btn primary" id="streamview" type="button">Open stream view</button>
+    <p class="muted" style="margin:0;font-size:14px">Opens the big board in its own window. Share that window in Discord, with sound on. Never share this console.</p>
+    <strong>Links</strong>
     <label for="l1">Players join and buzz here</label><input id="l1" type="text" readonly value="${base}game.html?id=${id}">
     <label for="l2">Screen-share this one in Discord (big board, plays music clips)</label><input id="l2" type="text" readonly value="${base}game.html?id=${id}&view=board"></div>`;
 }
@@ -492,6 +494,15 @@ async function finish() {
   note('Game finished');
   audio.fx('gameOver');
 }
+
+// Stream view button (rendered in both the lobby and the running console)
+main.addEventListener('click', (e) => {
+  if (!e.target.closest('#streamview')) return;
+  const url = location.href.replace(/host\.html.*$/, '') + 'game.html?id=' + id + '&view=board';
+  const w = window.open(url, 'osrsj-stream-' + id, 'popup,width=1600,height=900');
+  if (!w) location.assign(url); // popup blocked: fall back to opening it here
+  else w.focus();
+});
 
 // ───────────────────────── live updates ─────────────────────────
 watchGame(id, async (kind, row) => {

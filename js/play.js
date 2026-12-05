@@ -28,6 +28,15 @@ const where = bigBoard ? 'board' : (user && players.some((x) => x.user_id === us
 const audio = createAudio(where);
 audio.onBlocked = () => toast('Click anywhere on the page once so the browser allows sound.');
 mountPanel($('sound-panel'), audio, where);
+if (!bigBoard && user && (game.host_id === user.id || user.role === 'admin')) {
+  const b = document.createElement('a');
+  b.className = 'btn primary sm'; b.style.textDecoration = 'none'; b.textContent = 'Open stream view';
+  b.href = 'game.html?id=' + id + '&view=board'; b.target = 'osrsj-stream-' + id;
+  $('status').after(b);
+  const h = document.createElement('a');
+  h.className = 'btn ghost sm'; h.style.textDecoration = 'none'; h.textContent = 'Host console'; h.href = 'host.html?id=' + id;
+  b.after(h);
+}
 lastPlayNonce = st.play_nonce || 0;
 let prev = JSON.parse(JSON.stringify(st));
 
