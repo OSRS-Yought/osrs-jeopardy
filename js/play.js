@@ -29,7 +29,7 @@ async function loadGame() {
 }
 await loadGame();
 players = await loadPlayers(id);
-$('title').textContent = (game.title || 'Game') + (game.is_test ? ' (test game)' : '');
+$('title').innerHTML = esc(game.title || 'Game') + (game.is_test ? ' <span class="testtag">TEST</span>' : '');
 const where = bigBoard ? 'board' : (user && players.some((x) => x.user_id === user.id) ? 'player' : 'spectator');
 const audio = createAudio(where);
 audio.onBlocked = () => toast('Click anywhere on the page once so the browser allows sound.');

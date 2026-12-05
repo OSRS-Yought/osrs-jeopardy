@@ -110,7 +110,7 @@ function dangerHTML() {
 
 function renderLobby() {
   const count = seated().length;
-  main.innerHTML = `<h1>${esc(game.title || 'Game')}${game.is_test ? ' <span class="muted" style="font-size:18px">(test game)</span>' : ''}</h1>
+  main.innerHTML = `<h1>${esc(game.title || 'Game')}${game.is_test ? ' <span class="testtag">TEST</span>' : ''}</h1>
   <div class="console"><div class="stack">
     <div class="panel stack"><h2 style="margin:0">1 · Pick who plays</h2>
       <p class="muted" style="margin:0">Everyone who joins the lobby shows up here. Pick 1 to 6 contestants.</p>
@@ -222,7 +222,7 @@ function renderRun() {
     stage = `<div class="panel stack"><h2 style="margin:0">${st.round === 1 ? 'Round one is done' : 'Round two is done'}</h2>
       <div class="ctrl">${st.round === 1 ? '<button class="btn primary" id="r2">Start round two</button>' : '<button class="btn primary" id="fin">Go to the Final</button>'}</div></div>`;
   } else if (st.phase?.startsWith('final') || st.phase === 'done' || st.phase === 'tiebreak') stage = finalControls();
-  main.innerHTML = `<div class="row" style="justify-content:space-between"><h1 style="margin:0">${esc(game.title || 'Game')}${game.is_test ? ' <span class="muted" style="font-size:18px">(test game)</span>' : ''}</h1>
+  main.innerHTML = `<div class="row" style="justify-content:space-between"><h1 style="margin:0">${esc(game.title || 'Game')}${game.is_test ? ' <span class="testtag">TEST</span>' : ''}</h1>
       <span class="muted">${st.phase === 'done' ? 'Finished' : 'Round ' + (st.round || '')}</span></div>
     <div class="console" style="margin-top:14px"><div>${stage}</div>
     <div class="stack">${scorePanel()}${linksHTML()}<div class="panel"><strong>Log</strong><div class="log">${log.map(esc).join('<br>')}</div></div>${dangerHTML()}</div></div>`;

@@ -97,9 +97,14 @@ export function statusLine(st, players) {
 
 export function introHTML(st) {
   const i = st.intro?.i ?? -1;
-  const roundName = st.round === 2 ? 'Round two' : 'Round one';
-  const strip = `<div class="so-far">${st.categories.map((c, k) => `<div class="${k <= i ? 'on' : ''}">${k <= i ? esc(c) : ''}</div>`).join('')}</div>`;
-  if (i < 0) return `<div class="intro"><div class="kicker">${roundName}</div><div class="cname">Here are the categories</div>${strip}</div>`;
-  return `<div class="intro"><div class="kicker">${roundName} · category ${i + 1} of 6</div>
-    <div class="cname">${esc(st.categories[i])}</div>${st.intro.blurbs?.[i] ? `<div class="blurb">${esc(st.intro.blurbs[i])}</div>` : ''}${strip}</div>`;
+  const vals = st.values?.length ? st.values : (st.round === 2 ? [400000, 800000, 1200000, 1600000, 2000000] : [200000, 400000, 600000, 800000, 1000000]);
+  const cats = st.categories.map((c, k) => k <= i
+    ? `<div class="cat${k === i ? ' reveal' : ''}">${esc(c)}</div>`
+    : `<div class="cat cat-hidden"><img src="img/emblem.svg" alt="" width="64" height="64"></div>`).join('');
+  let cells = '';
+  for (let r = 0; r < 5; r++) for (let c = 0; c < 6; c++) cells += `<div class="cell">${gp(vals[r])}</div>`;
+  const cap = i < 0
+    ? `<div class="intro-cap"><span class="cap-k">${st.round === 2 ? 'Round two' : 'Round one'}</span><span class="cap-n">Here are the categories</span></div>`
+    : `<div class="intro-cap"><span class="cap-k">${i + 1} of 6</span><span class="cap-n">${esc(st.categories[i])}</span>${st.intro.blurbs?.[i] ? `<span class="cap-b">${esc(st.intro.blurbs[i])}</span>` : ''}</div>`;
+  return `<div class="intro-wrap"><div class="board" aria-label="Categories being revealed">${cats}${cells}</div>${cap}</div>`;
 }

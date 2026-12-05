@@ -114,14 +114,16 @@ button.cell:hover:not(:disabled) { background: var(--board-hi); }
 #fs:hover, #fs:focus-visible { opacity: 1; }
 :fullscreen #fs { display: none; }
 
-/* category introduction */
-.intro { background: var(--board); border: 6px solid var(--line); border-radius: 8px; padding: 3vh 4vw; min-height: 52vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 2vh; }
-.intro .kicker { font-family: var(--game-font); color: var(--gold); font-size: clamp(18px, 2vw, 30px); letter-spacing: 2px; }
-.intro .cname { font-family: var(--clue-font); font-weight: 700; text-transform: uppercase; font-size: clamp(32px, 5vw, 84px); line-height: 1.15; text-shadow: 4px 4px 0 var(--line); }
-.intro .blurb { font-size: clamp(18px, 1.8vw, 30px); max-width: 1000px; color: #dfe5ff; }
-.intro .so-far { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; width: 100%; max-width: 1400px; margin-top: 2vh; }
-.intro .so-far div { background: var(--navy); border-radius: 3px; min-height: 56px; display: grid; place-items: center; padding: 6px; font-family: var(--clue-font); font-weight: 700; font-size: clamp(10px, 1vw, 15px); text-transform: uppercase; }
-.intro .so-far div.on { background: var(--board-hi); }
+/* category introduction: the real board, categories light up one at a time */
+.intro-wrap { display: flex; flex-direction: column; gap: 10px; }
+.cat-hidden { background: var(--navy); }
+.cat-hidden img { width: min(64px, 60%); height: auto; opacity: .9; border-radius: 50%; }
+.cat.reveal { background: var(--board-hi); box-shadow: 0 0 0 4px var(--gold), 0 0 28px rgba(245, 189, 31, .55); position: relative; z-index: 1; transform: scale(1.04); transition: transform .25s ease; }
+.intro-cap { background: var(--line); border-top: 3px solid var(--gold); border-radius: 8px; padding: 12px 20px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; }
+.intro-cap .cap-k { font-family: var(--game-font); color: var(--gold); font-size: clamp(14px, 1.3vw, 22px); }
+.intro-cap .cap-n { font-family: var(--clue-font); font-weight: 700; text-transform: uppercase; font-size: clamp(20px, 2.2vw, 40px); }
+.intro-cap .cap-b { flex-basis: 100%; color: #dfe5ff; font-size: clamp(15px, 1.4vw, 26px); }
+.testtag { font-family: Inter, system-ui, sans-serif; font-size: .45em; font-weight: 800; background: var(--gold); color: var(--line); border-radius: 6px; padding: 2px 8px; vertical-align: middle; letter-spacing: 1px; text-shadow: none; }
 
 /* ── big board view (the window the host streams): fits the window exactly, never scrolls ── */
 body.bigboard { overflow: hidden; }
@@ -134,13 +136,14 @@ body.bigboard #stage > * { flex: 1; min-height: 0; }
 body.bigboard .board { height: 100%; grid-template-rows: 1.15fr repeat(5, 1fr); gap: .5vw; padding: .5vw; }
 body.bigboard .cat { min-height: 0; font-size: clamp(12px, 1.45vw, 28px); padding: .5vh .5vw; }
 body.bigboard .cell { min-height: 0; font-size: clamp(22px, 4.2vh, 72px); }
-body.bigboard .clue-screen, body.bigboard .intro, body.bigboard .splash { min-height: 0; height: 100%; overflow: hidden; }
+body.bigboard .clue-screen, body.bigboard .splash { min-height: 0; height: 100%; overflow: hidden; }
+body.bigboard .intro-wrap { height: 100%; min-height: 0; }
+body.bigboard .intro-wrap .board { flex: 1; min-height: 0; }
 body.bigboard .clue-text { font-size: clamp(24px, min(4vw, 6.5vh), 80px); }
-body.bigboard .intro .cname { font-size: clamp(30px, min(5vw, 9vh), 96px); }
 body.bigboard .panel { overflow: auto; }
 body.bigboard #podiums { min-height: 0; }
-body.bigboard .podiums { display: flex; gap: 1vw; margin: 0; }
-body.bigboard .podium { flex: 1 1 0; padding: .8vh 1vw; display: flex; align-items: center; justify-content: space-between; gap: 1vw; position: relative; min-height: 9vh; }
+body.bigboard .podiums { display: flex; gap: 1vw; margin: 0; justify-content: center; }
+body.bigboard .podium { flex: 1 1 0; max-width: 520px; padding: .8vh 1vw; display: flex; align-items: center; justify-content: space-between; gap: 1vw; position: relative; min-height: 9vh; }
 body.bigboard .podium .pname { font-size: clamp(14px, 1.6vw, 28px); justify-content: flex-start; }
 body.bigboard .podium .score { font-size: clamp(22px, 3.4vh, 56px); }
 body.bigboard .podium.control { box-shadow: 0 0 0 3px var(--gold) inset; }
