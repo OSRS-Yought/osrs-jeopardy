@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="img/favicon-64.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=1796432390">
+<title>OSRS Jeopardy · Suggest a clue</title>
+<style>
+.sform textarea { min-height: 96px; resize: vertical; }
+.hint { background: var(--line); border-left: 3px solid var(--gold); border-radius: 8px; padding: 8px 12px; font-size: 14px; color: #dfe5ff; }
+.st { font-size: 12px; font-weight: 800; border-radius: 6px; padding: 2px 8px; text-transform: uppercase; letter-spacing: .04em; }
+.st.pending { background: #2a3aa8; } .st.accepted { background: var(--ok); color: var(--line); } .st.rejected { background: #5a2a3a; }
+</style>
+</head>
+<body>
+<header id="top"></header>
+<main class="wrap" style="padding-top:28px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
+<script type="module">
+import { sb, header, me, esc, toast, signIn } from './js/app.js?v=1796432390';
+import { CATEGORY_INFO } from './js/categories.js?v=1796432390';
+await header();
+const user = await me();
+const main = document.getElementById('main');
+const $ = (s) => document.getElementById(s);
+const OTHER = 'Something else';
+if (!user) {
+  main.innerHTML = `<h1>Suggest a clue</h1><p>Sign in to suggest clues for the game.</p><button class="btn primary" id="si">Sign in with Discord</button>`;
+  $('si').addEventListener('click', signIn);
+} else {
+  main.innerHTML = `<h1>Suggest a clue</h1>
+    <p class="muted" style="max-width:70ch">Got a good one? Write the clue and its answer. Every suggestion is checked against the wiki before it goes in the game.
+      If yours is picked, you'll never get it on your own board, so it's fair for everyone.</p>
+    <form id="f" class="panel stack sform" autocomplete="off" style="max-width:760px">
+      <label for="cat">Category</label>
+      <select id="cat">${[...Object.keys(CATEGORY_INFO), OTHER].map((c) => `<option>${esc(c)}</option>`).join('')}</select>
+      <div class="hint" id="hint" aria-live="polite"></div>
+      <div id="otherwrap" hidden><label for="other">Name the new category</label><input id="other" type="text" maxlength="60" placeholder="e.g. Slayer Masters"></div>
+      <label for="clue">Clue <span class="muted">(what goes on the screen)</span></label>
+      <textarea id="clue" maxlength="500" required placeholder="e.g. This Slayer Master lives in Edgeville and only gives out Wilderness tasks"></textarea>
+      <label for="ans">Answer</label>
+      <input id="ans" type="text" maxlength="150" required placeholder="e.g. Krystilia">
+      <label for="note">Anything we should know? <span class="muted">(optional: a wiki page, other answers to accept)</span></label>
+      <input id="note" type="text" maxlength="500">
+      <div class="row"><button class="btn primary">Send suggestion</button><span class="muted" id="left"></span></div>
+    </form>
+    <section aria-labelledby="mine-h"><h2 id="mine-h">Your suggestions</h2><div id="mine"><p class="muted">Loading…</p></div></section>`;
+  const hint = () => {
+    const c = $('cat').value; $('otherwrap').hidden = c !== OTHER;
+    $('hint').textContent = c === OTHER ? 'Got an idea for a whole new category? Name it, and send a few clues for it.' : CATEGORY_INFO[c].blurb;
+  };
+  $('cat').addEventListener('change', hint); hint();
+  async function loadMine() {
+    const { data, error } = await sb.from('suggestions').select('id,category,clue,answer,status,review_note,created_at').order('created_at', { ascending: false }).limit(200);
+    if (error) { $('mine').innerHTML = `<p class="muted">${/relation|schema cache|does not exist/i.test(error.message) ? 'Suggestions open soon.' : esc(error.message)}</p>`; return; }
+    const today = (data || []).filter((r) => Date.now() - new Date(r.created_at) < 864e5).length;
+    $('left').textContent = today ? `${Math.max(0, 20 - today)} of 20 left today` : '';
+    $('mine').innerHTML = data?.length ? `<div class="tablewrap panel" style="padding:0"><table><thead><tr><th>Category</th><th>Clue</th><th>Answer</th><th>Status</th><th></th></tr></thead><tbody>
+      ${data.map((r) => `<tr><td>${esc(r.category)}</td><td>${esc(r.clue)}</td><td>${esc(r.answer)}</td>
+        <td><span class="st ${r.status}">${r.status === 'accepted' ? 'In the game' : r.status === 'rejected' ? 'Not used' : 'Waiting'}</span>${r.review_note ? `<div class="muted" style="font-size:13px">${esc(r.review_note)}</div>` : ''}</td>
+        <td>${r.status === 'pending' ? `<button class="btn ghost sm" data-w="${r.id}">Withdraw</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`
+      : '<p class="muted">None yet.</p>';
+  }
+  $('mine').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-w]'); if (!b) return;
+    const { error } = await sb.from('suggestions').delete().eq('id', b.dataset.w);
+    if (error) toast(error.message, 'bad'); else loadMine();
+  });
+  $('f').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const category = $('cat').value === OTHER ? $('other').value.trim() : $('cat').value;
+    if (!category) return toast('Name the new category', 'bad');
+    const row = { category, clue: $('clue').value.trim(), answer: $('ans').value.trim(), note: $('note').value.trim() || null };
+    if (row.clue.length < 3 || !row.answer) return toast('Fill in the clue and the answer', 'bad');
+    const { error } = await sb.from('suggestions').insert(row);
+    if (error) return toast(error.message, 'bad');
+    toast('Thanks! Your suggestion is in.');
+    $('clue').value = ''; $('ans').value = ''; $('note').value = ''; $('clue').focus();
+    loadMine();
+  });
+  loadMine();
+}
+</script>
+</body>
+</html>

@@ -8,15 +8,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796431555">
+<link rel="stylesheet" href="css/style.css?v=1796432390">
 <title>OSRS Jeopardy · Admin</title>
 </head>
 <body>
 <header id="top"></header>
 <main class="wrap" style="padding-top:20px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
 <script type="module">
-import { sb, header, me, esc, toast, avatar, clipUrl } from './js/app.js?v=1796431555';
-import { FINAL_SONG } from './js/audio.js?v=1796431555';
+import { sb, header, me, esc, toast, avatar, clipUrl } from './js/app.js?v=1796432390';
+import { FINAL_SONG } from './js/audio.js?v=1796432390';
 await header();
 const user = await me();
 const main = document.getElementById('main');
@@ -44,6 +44,14 @@ if (!user || user.role !== 'admin') {
   <section class="panel stack"><h2 style="margin:0">Players</h2>
     <p class="muted" style="margin:0">People appear here after they sign in once. Change a display name or who can host.</p>
     <div class="tablewrap"><table><thead><tr><th>Player</th><th>Display name</th><th>Role</th></tr></thead><tbody id="people"></tbody></table></div></section>
+  <section class="panel stack"><h2 style="margin:0">Suggested clues</h2>
+    <p class="muted" style="margin:0">From the Suggest a clue page. Download the waiting ones and give the file to Claude to check against the wiki and tidy up;
+      you'll get a new <code>bank.json</code> back, and importing it above adds the approved clues and marks every reviewed suggestion. You can also reject one here.</p>
+    <div class="row"><div class="tabs" role="tablist" id="sgtabs" style="margin:0">
+        <button role="tab" data-sg="pending" aria-selected="true">Waiting</button><button role="tab" data-sg="accepted" aria-selected="false">In the game</button>
+        <button role="tab" data-sg="rejected" aria-selected="false">Not used</button></div>
+      <button class="btn primary sm" id="sgdl" type="button">Download waiting suggestions</button></div>
+    <div class="tablewrap"><table><thead><tr><th>From</th><th>Category</th><th>Clue</th><th>Answer</th><th>Note</th><th></th></tr></thead><tbody id="sugg"></tbody></table></div></section>
   <section class="panel stack"><h2 style="margin:0">Flagged clues</h2>
     <div class="tablewrap"><table><thead><tr><th>Clue</th><th>Answer</th><th>Note</th><th></th></tr></thead><tbody id="flags"></tbody></table></div></section>`;
 
@@ -53,7 +61,7 @@ if (!user || user.role !== 'admin') {
     let bank;
     try { bank = JSON.parse(await f.text()); } catch { return toast('That file isn\'t valid JSON', 'bad'); }
     const rows = bank.clues.map((c) => ({ id: c.id, category: c.category, clue: c.clue, answer: c.answer, host_notes: c.host_notes || null,
-      media: c.media || null, pct: c.pct, slots: c.slots, timeless: c.timeless !== false, source: c.source || null, updated_at: new Date().toISOString() }));
+      media: c.media || null, pct: c.pct, slots: c.slots, timeless: c.timeless !== false, source: c.source || null, suggested_by: c.suggested_by || null, updated_at: new Date().toISOString() }));
     for (let i = 0; i < rows.length; i += 500) {
       msg.textContent = `Importing ${Math.min(i + 500, rows.length)} of ${rows.length}…`;
       const { error } = await sb.from('clues').upsert(rows.slice(i, i + 500), { onConflict: 'id' });
@@ -61,7 +69,13 @@ if (!user || user.role !== 'admin') {
     }
     const derived = Object.entries(bank.derived?.['Starts with'] || {}).map(([L, ids]) => ({ name: 'Starts with ' + L, clue_ids: ids }));
     if (derived.length) { const { error } = await sb.from('derived_categories').upsert(derived, { onConflict: 'name' }); if (error) { msg.textContent = 'Clues imported, but derived categories failed: ' + error.message; return; } }
-    msg.textContent = `Done: ${rows.length} clues and ${derived.length} "Starts with" categories.`;
+    let reviewed = 0;
+    for (const d of bank.suggestions || []) {   // review decisions for player suggestions: { id, status, clue_id, review_note }
+      const { error } = await sb.from('suggestions').update({ status: d.status, clue_id: d.clue_id || null, review_note: d.review_note || null, reviewed_at: new Date().toISOString() }).eq('id', d.id);
+      if (!error) reviewed++;
+    }
+    msg.textContent = `Done: ${rows.length} clues and ${derived.length} "Starts with" categories${reviewed ? `, ${reviewed} suggestions marked as reviewed` : ''}.`;
+    if (reviewed) sugg();
   });
 
   $('up').addEventListener('click', async () => {
@@ -141,7 +155,37 @@ if (!user || user.role !== 'admin') {
     const { error } = await sb.rpc('delete_game', { p_game: b.dataset.delgame, p_forget_clues: $('forget').checked });
     toast(error ? error.message : 'Deleted', error ? 'bad' : ''); if (!error) games();
   });
-  people(); flags(); songNow(); games();
+  let sgTab = 'pending';
+  async function sugg() {
+    const { data, error } = await sb.from('suggestions').select('id,user_id,category,clue,answer,note,status,review_note,created_at,profiles(username)')
+      .eq('status', sgTab).order('created_at', { ascending: sgTab === 'pending' }).limit(500);
+    if (error) { $('sugg').innerHTML = `<tr><td colspan="6" class="muted">${/relation|schema cache|does not exist/i.test(error.message) ? 'Run patch 006 in the Supabase SQL Editor first.' : esc(error.message)}</td></tr>`; return; }
+    $('sugg').innerHTML = (data || []).map((r) => `<tr><td><a href="profile.html?id=${r.user_id}">${esc(r.profiles?.username || '?')}</a><div class="muted" style="font-size:12px">${new Date(r.created_at).toLocaleDateString()}</div></td>
+      <td>${esc(r.category)}</td><td>${esc(r.clue)}</td><td>${esc(r.answer)}</td><td>${esc(r.note || r.review_note || '')}</td>
+      <td>${r.status === 'pending' ? `<button class="btn bad sm" data-rej="${r.id}">Reject</button>` : ''}</td></tr>`).join('')
+      || `<tr><td colspan="6" class="muted">${sgTab === 'pending' ? 'Nothing waiting.' : 'None.'}</td></tr>`;
+  }
+  $('sgtabs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sg]'); if (!b) return; sgTab = b.dataset.sg;
+    $('sgtabs').querySelectorAll('[data-sg]').forEach((x) => x.setAttribute('aria-selected', x === b)); sugg();
+  });
+  $('sugg').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-rej]'); if (!b) return;
+    const why = prompt('Reason (the player sees this). Leave blank for none.', '');
+    if (why === null) return;
+    const { error } = await sb.from('suggestions').update({ status: 'rejected', review_note: why.trim() || null, reviewed_at: new Date().toISOString() }).eq('id', b.dataset.rej);
+    toast(error ? error.message : 'Rejected', error ? 'bad' : ''); if (!error) sugg();
+  });
+  $('sgdl').addEventListener('click', async () => {
+    const { data, error } = await sb.from('suggestions').select('id,user_id,category,clue,answer,note,created_at,profiles(username)').eq('status', 'pending').order('created_at').limit(5000);
+    if (error) return toast(error.message, 'bad');
+    if (!data.length) return toast('Nothing waiting');
+    const out = data.map((r) => ({ id: r.id, user_id: r.user_id, player: r.profiles?.username || null, category: r.category, clue: r.clue, answer: r.answer, note: r.note, submitted: r.created_at }));
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify({ exported: new Date().toISOString(), suggestions: out }, null, 1)], { type: 'application/json' }));
+    a.download = `suggestions-${new Date().toISOString().slice(0, 10)}.json`; a.click(); URL.revokeObjectURL(a.href);
+  });
+  people(); flags(); songNow(); games(); sugg();
 }
 </script>
 </body>

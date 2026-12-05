@@ -1,7 +1,7 @@
 // Board builder: picks categories and clues for a game.
 // Rules: every answer appears once per board; a host never gets a clue they've already seen as host;
 // less-served clues are more likely; music only in round two; Daily Doubles 1 (round one) and 2 (round two).
-import { sb, R1_VALUES, R2_VALUES } from './app.js?v=1796431555';
+import { sb, R1_VALUES, R2_VALUES } from './app.js?v=1796432390';
 
 const NO_R1 = new Set(['Name That Track']);
 const NO_FINAL = new Set(['Name That Track', 'Anagrams', 'Abbrev. & Slang', 'Fairy Rings', 'Rhyme Time', 'Before & After']);
@@ -9,10 +9,13 @@ const NO_FINAL = new Set(['Name That Track', 'Anagrams', 'Abbrev. & Slang', 'Fai
 /** Fetch every active clue (with answers: hosts only) plus derived categories and this host's seen list. */
 export async function loadPool(hostId, onProgress = () => {}) {
   const clues = [];
+  let cols = 'id,category,clue,answer,host_notes,media,pct,slots,served_count,suggested_by';
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await sb.from('clues')
-      .select('id,category,clue,answer,host_notes,media,pct,slots,served_count')
-      .eq('active', true).order('id').range(from, from + 999);
+    let { data, error } = await sb.from('clues').select(cols).eq('active', true).order('id').range(from, from + 999);
+    if (error && /suggested_by/.test(error.message)) {   // before patch 006 there's no suggested_by column
+      cols = cols.replace(',suggested_by', '');
+      ({ data, error } = await sb.from('clues').select(cols).eq('active', true).order('id').range(from, from + 999));
+    }
     if (error) throw error;
     clues.push(...data);
     onProgress(clues.length);
@@ -27,6 +30,14 @@ export async function loadPool(hostId, onProgress = () => {}) {
   }
   const { data: derived } = await sb.from('derived_categories').select('name,clue_ids');
   return { clues, seen, derived: derived || [] };
+}
+
+/** The pool as a given table sees it: clues suggested by anyone playing are treated as seen, so nobody gets their own clue. */
+export function forPlayers(pool, userIds) {
+  const ids = new Set(userIds);
+  const own = pool.clues.filter((c) => c.suggested_by && ids.has(c.suggested_by));
+  if (!own.length) return pool;
+  return { ...pool, seen: new Set([...pool.seen, ...own.map((c) => c.id)]) };
 }
 
 /** Category name -> list of clues (derived categories reuse clues from other categories). */

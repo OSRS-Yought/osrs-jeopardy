@@ -1,6 +1,6 @@
 // Shared helpers: Supabase client, sign-in, header, formatting.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796431555';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796432390';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
@@ -48,12 +48,37 @@ export function avatar(url, name, size = 28) {
     : `<span class="av av-blank" style="width:${size}px;height:${size}px" aria-hidden="true">${esc((name || '?')[0].toUpperCase())}</span>`;
 }
 
+// ── hiscore crowns: gold, silver and bronze for the top three by lifetime winnings ──
+const CROWN = { 1: ['#F5BD1F', '#FFE27A', '#9a6a00', 'Gold crown: #1 on the hiscores'],
+                2: ['#C3CCDA', '#F2F5FA', '#6b7385', 'Silver crown: #2 on the hiscores'],
+                3: ['#CD7F32', '#EFB07A', '#7a4512', 'Bronze crown: #3 on the hiscores'] };
+export function crown(rank, size = 18) {
+  const c = CROWN[rank]; if (!c) return '';
+  return `<svg class="crown" width="${size}" height="${size}" viewBox="0 0 16 16" role="img" aria-label="${c[3]}"><title>${c[3]}</title>`
+    + `<path d="M1 5 L4.5 8.5 L8 2.5 L11.5 8.5 L15 5 L13.5 13 H2.5 Z" fill="${c[0]}" stroke="${c[2]}" stroke-width="1" stroke-linejoin="round"/>`
+    + `<rect x="2.5" y="11" width="11" height="2" fill="${c[2]}" opacity=".45"/><path d="M5 9.5 L8 5 L11 9.5" fill="none" stroke="${c[1]}" stroke-width="1"/>`
+    + `<circle cx="8" cy="2.4" r="1.3" fill="${c[1]}" stroke="${c[2]}" stroke-width=".6"/></svg>`;
+}
+let _crowns;
+/** Map of user id -> 1, 2 or 3 for the hiscore leaders (only players who are up overall). */
+export async function crowns() {
+  if (_crowns) return _crowns;
+  const { data } = await sb.from('hiscores').select('user_id,lifetime_gp').gt('lifetime_gp', 0).order('lifetime_gp', { ascending: false }).limit(3);
+  _crowns = new Map((data || []).map((r, i) => [r.user_id, i + 1]));
+  return _crowns;
+}
+/** A player's name linking to their profile, with their crown if they have one. */
+export function nameLink(userId, name, crownMap, { av = null, size = 22 } = {}) {
+  const r = crownMap?.get(userId);
+  return `<a class="plink" href="profile.html?id=${esc(userId)}">${av !== null ? avatar(av, name, size) : ''}<span>${esc(name)}</span>${r ? crown(r, Math.round(size * .8)) : ''}</a>`;
+}
+
 /** Renders the site header into #top. */
 export async function header() {
   const el = document.getElementById('top');
   if (!el) return;
   const p = await me();
-  const links = [`<a href="./">Home</a>`, `<a href="./#hiscores">Hiscores</a>`];
+  const links = [`<a href="./">Home</a>`, `<a href="./#hiscores">Hiscores</a>`, `<a href="suggest.html">Suggest a clue</a>`];
   if (p && (p.role === 'host' || p.role === 'admin')) links.push(`<a href="host.html">Host a game</a>`);
   if (p && p.role === 'admin') links.push(`<a href="admin.html">Admin</a>`);
   el.innerHTML = `

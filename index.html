@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796431555">
+<link rel="stylesheet" href="css/style.css?v=1796432390">
 <title>OSRS Jeopardy</title>
 <meta name="description" content="Jeopardy-style trivia about Old School RuneScape. Join a game, buzz in, climb the hiscores.">
 <meta property="og:title" content="OSRS Jeopardy">
@@ -46,7 +46,7 @@
   </section>
 </main>
 <script type="module">
-import { sb, header, me, esc, gp, avatar, signIn, toast } from './js/app.js?v=1796431555';
+import { sb, header, me, esc, gp, avatar, signIn, toast, crowns, nameLink } from './js/app.js?v=1796432390';
 await header();
 const p = await me();
 const cta = document.getElementById('cta');
@@ -79,11 +79,12 @@ document.getElementById('games').addEventListener('click', async (e) => {
 
 // Hiscores
 const { data: rows } = await sb.from('hiscores').select('*');
+const crownMap = await crowns();
 let sortKey = 'lifetime_gp';
 function draw() {
   const list = (rows || []).slice().sort((a, b) => (b[sortKey] ?? 0) - (a[sortKey] ?? 0));
   document.getElementById('hs').innerHTML = list.length ? list.map((r, i) => `<tr>
-    <td class="num">${i + 1}</td><td><a href="profile.html?id=${r.user_id}" style="color:var(--ink);text-decoration:none">${avatar(r.avatar_url, r.username, 24)} ${esc(r.username)}</a></td>
+    <td class="num">${i + 1}</td><td>${nameLink(r.user_id, r.username, crownMap, { av: r.avatar_url || '', size: 24 })}</td>
     <td class="num">${gp(r.lifetime_gp)}</td><td class="num">${gp(r.best_game_gp)}</td><td class="num">${r.games_played}</td>
     <td class="num">${r.wins}</td><td class="num">${r.correct} / ${r.wrong}</td><td class="num">${r.finals_correct}</td>
     <td class="num">${r.fastest_buzz_ms != null ? r.fastest_buzz_ms + ' ms' : '–'}</td></tr>`).join('')

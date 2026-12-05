@@ -1,7 +1,7 @@
 // Contestant page, spectator page and big-board view (?view=board) for one game.
-import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP } from './app.js?v=1796431555';
-import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues } from './render.js?v=1796431555';
-import { createAudio, mountPanel } from './audio.js?v=1796431555';
+import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink } from './app.js?v=1796432390';
+import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues } from './render.js?v=1796432390';
+import { createAudio, mountPanel } from './audio.js?v=1796432390';
 
 const id = qs('id');
 const bigBoard = qs('view') === 'board';
@@ -29,6 +29,7 @@ async function loadGame() {
 }
 await loadGame();
 players = await loadPlayers(id);
+const crownMap = await crowns();
 $('title').innerHTML = esc(game.title || 'Game') + (game.is_test ? ' <span class="testtag">TEST</span>' : '');
 const where = bigBoard ? 'board' : (user && players.some((x) => x.user_id === user.id) ? 'player' : 'spectator');
 const audio = createAudio(where);
@@ -82,7 +83,7 @@ function render() {
   else if (['clue', 'dd', 'answer', 'reveal'].includes(st.phase)) stage.innerHTML = clueHTML(st, players);
   else if (st.phase === 'intro') stage.innerHTML = introHTML(st);
   else if (st.categories) stage.innerHTML = boardHTML(st) + `<p class="muted statusline" style="margin:10px 0 0">${esc(statusLine(st, players))}</p>`;
-  $('podiums').innerHTML = game.status === 'lobby' ? '' : podiumsHTML(players, st);
+  $('podiums').innerHTML = game.status === 'lobby' ? '' : podiumsHTML(players, st, { crownMap, links: !bigBoard });
   renderMe();
   fitClues(stage);
   if (ddFrom) ddFlip(stage, stage.querySelector('.clue-screen'), ddFrom, ddBoard);
@@ -119,7 +120,7 @@ function renderLobby() {
   if (game.status !== 'lobby' || bigBoard) { el.classList.add('hidden'); return; }
   el.classList.remove('hidden');
   const m = mine();
-  const list = players.map((p) => `<li>${esc(p.name)}${p.seat ? ' · <strong style="color:var(--gold)">playing</strong>' : ''}</li>`).join('');
+  const list = players.map((p) => `<li>${nameLink(p.user_id, p.name, crownMap)}${p.seat ? ' · <strong style="color:var(--gold)">playing</strong>' : ''}</li>`).join('');
   let action = '';
   if (!user) action = `<button class="btn primary" id="join-si">Sign in with Discord to join</button>`;
   else if (!m) action = `<button class="btn primary" id="join">Join this game</button>`;

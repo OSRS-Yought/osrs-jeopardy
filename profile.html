@@ -8,12 +8,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796431555">
+<link rel="stylesheet" href="css/style.css?v=1796432390">
 <title>OSRS Jeopardy · Profile</title>
 <style>
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
 .stat { background: var(--card); border: 2px solid #22309e; border-radius: 12px; padding: 14px 16px; }
-.stat .v { font-family: var(--game-font); font-size: 30px; font-weight: 700; color: var(--gold); line-height: 1.1; }
+.stat .v { font-family: var(--game-font); font-size: 32px; text-shadow: var(--px) var(--px) 0 #000; color: var(--gold); line-height: 1.1; }
 .stat .v.neg { color: var(--bad); }
 .stat .k { color: var(--muted); font-size: 14px; }
 .place { font-family: var(--game-font); font-weight: 700; }
@@ -23,7 +23,8 @@
 <header id="top"></header>
 <main class="wrap" style="padding-top:28px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
 <script type="module">
-import { sb, header, me, esc, gp, qs, avatar, toast, signIn } from './js/app.js?v=1796431555';
+import { sb, header, me, esc, gp, qs, avatar, toast, signIn, crowns, crown } from './js/app.js?v=1796432390';
+import { computeAchievements, achievementsHTML } from './js/achievements.js?v=1796432390';
 await header();
 const user = await me();
 const main = document.getElementById('main');
@@ -40,11 +41,20 @@ if (!pid) {
     const { data: all } = await sb.from('hiscores').select('user_id,lifetime_gp');
     const rank = hs ? (all || []).filter((r) => r.lifetime_gp > hs.lifetime_gp).length + 1 : null;
     // game history: finished, non-test games this player sat in
-    const { data: mine } = await sb.from('game_players').select('game_id,score,seat,correct_count,wrong_count,final_correct,games!inner(title,status,is_test,finished_at,public_state)')
-      .eq('user_id', pid).not('seat', 'is', null).eq('games.status', 'done').eq('games.is_test', false).order('joined_at', { ascending: false }).limit(50);
+    const { data: mine } = await sb.from('game_players').select('game_id,score,seat,correct_count,wrong_count,final_correct,best_reaction_ms,games!inner(title,status,is_test,finished_at,public_state)')
+      .eq('user_id', pid).not('seat', 'is', null).eq('games.status', 'done').eq('games.is_test', false).order('joined_at', { ascending: false }).limit(1000);
     const ids = (mine || []).map((g) => g.game_id);
     const { data: others } = ids.length ? await sb.from('game_players').select('game_id,score,seat').in('game_id', ids).not('seat', 'is', null) : { data: [] };
     const placeOf = (g) => 1 + (others || []).filter((o) => o.game_id === g.game_id && o.score > g.score).length;
+    const crownMap = await crowns();
+    const myCrown = crownMap.get(pid);
+    const { count: hosted } = await sb.from('games').select('id', { count: 'exact', head: true }).eq('host_id', pid).eq('status', 'done').eq('is_test', false);
+    const { data: sc } = await sb.rpc('suggestion_counts', { p_user: pid });
+    const ach = computeAchievements((mine || []).map((g) => ({
+      date: g.games.finished_at ? new Date(g.games.finished_at) : null, score: g.score, won: g.games.public_state?.winner_seat === g.seat,
+      players: (others || []).filter((o) => o.game_id === g.game_id).length, correct: g.correct_count, wrong: g.wrong_count,
+      reaction: g.best_reaction_ms, finalRight: g.final_correct === true })),
+      { submitted: sc?.[0]?.submitted || 0, accepted: sc?.[0]?.accepted || 0, hosted: hosted || 0, top3: myCrown ? 1 : 0, top1: myCrown === 1 ? 1 : 0 });
     const ord = (n) => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
     const s = hs || { lifetime_gp: 0, best_game_gp: null, games_played: 0, wins: 0, correct: 0, wrong: 0, finals_correct: 0, fastest_buzz_ms: null };
     const acc = s.correct + s.wrong ? Math.round(100 * s.correct / (s.correct + s.wrong)) + '%' : '–';
@@ -52,7 +62,7 @@ if (!pid) {
     const stat = (v, k, neg) => `<div class="stat"><div class="v${neg ? ' neg' : ''}">${v}</div><div class="k">${k}</div></div>`;
     main.innerHTML = `
       <div class="row" style="gap:20px">${avatar(prof.avatar_url, prof.username, 96)}
-        <div class="stack" style="gap:4px"><h1 style="margin:0" id="nm">${esc(prof.username)}</h1>
+        <div class="stack" style="gap:4px"><h1 style="margin:0;display:flex;align-items:center;gap:10px"><span id="nm">${esc(prof.username)}</span>${myCrown ? crown(myCrown, 34) : ''}</h1>
           <p class="muted" style="margin:0">${prof.role === 'admin' ? 'Admin · ' : prof.role === 'host' ? 'Host · ' : ''}Joined ${new Date(prof.created_at).toLocaleDateString()}${rank ? ` · #${rank} on the hiscores` : ''}</p></div></div>
       ${!own && user?.role === 'admin' ? `<form id="arename" class="panel row" style="margin-top:20px">
           <label for="an">Display name (admin)</label><input id="an" type="text" maxlength="32" required value="${esc(prof.username)}" style="flex:1 1 240px">
@@ -61,6 +71,7 @@ if (!pid) {
           <label for="nn">Display name</label><input id="nn" type="text" maxlength="32" required value="${esc(prof.username)}" style="flex:1 1 240px">
           <button class="btn primary">Save name</button>
           <button class="btn ghost" type="button" id="dav">Use my Discord picture again</button></form>` : ''}
+      <section aria-labelledby="ach-h"><h2 id="ach-h">Achievements</h2>${achievementsHTML(ach)}</section>
       <section aria-labelledby="st-h"><h2 id="st-h">Stats</h2><div class="stats">
         ${stat(gp(s.lifetime_gp), 'Lifetime winnings', s.lifetime_gp < 0)}
         ${stat(s.best_game_gp == null ? '–' : gp(s.best_game_gp), 'Best single game', s.best_game_gp < 0)}
@@ -70,7 +81,7 @@ if (!pid) {
       </div><p class="muted" style="font-size:14px">Test games don't count.</p></section>
       <section aria-labelledby="gh-h"><h2 id="gh-h">Games</h2>
         <div class="tablewrap panel" style="padding:0"><table><thead><tr><th>Game</th><th>Finished</th><th>Place</th><th class="num">Winnings</th><th class="num">Right / wrong</th><th>Final</th></tr></thead>
-        <tbody>${(mine || []).map((g) => { const won = g.games.public_state?.winner_seat === g.seat; return `<tr>
+        <tbody>${(mine || []).slice(0, 50).map((g) => { const won = g.games.public_state?.winner_seat === g.seat; return `<tr>
           <td><a href="game.html?id=${g.game_id}">${esc(g.games.title || 'Game')}</a></td>
           <td>${g.games.finished_at ? new Date(g.games.finished_at).toLocaleDateString() : ''}</td>
           <td class="place" style="color:${won ? 'var(--gold)' : 'var(--ink)'}">${won ? 'Won' : ord(placeOf(g))}</td>

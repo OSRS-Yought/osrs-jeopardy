@@ -1,9 +1,9 @@
 // Host console: create a game, seat players, build the board, then run it.
-import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES } from './app.js?v=1796431555';
-import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues } from './render.js?v=1796431555';
-import { info } from './categories.js?v=1796431555';
-import { loadPool, buildGame, fillable } from './builder.js?v=1796431555';
-import { createAudio, mountPanel } from './audio.js?v=1796431555';
+import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES } from './app.js?v=1796432390';
+import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues } from './render.js?v=1796432390';
+import { info } from './categories.js?v=1796432390';
+import { loadPool, buildGame, fillable, forPlayers } from './builder.js?v=1796432390';
+import { createAudio, mountPanel } from './audio.js?v=1796432390';
 
 await header();
 const user = await me();
@@ -155,7 +155,7 @@ function buildControls() {
 function doBuild() {
   const pick = (r) => [...main.querySelectorAll(`select[data-r="${r}"]`)].map((s) => s.value || null);
   try {
-    draft = buildGame(pool, { round1: pick(1), round2: pick(2) });
+    draft = buildGame(forPlayers(pool, seated().map((p) => p.user_id)), { round1: pick(1), round2: pick(2) });
     draft.clues.forEach((c, k) => answers.set(k, c));
   } catch (err) { toast(err.message, 'bad'); draft = null; }
   render();
@@ -179,6 +179,9 @@ async function toggleSeat(userId, on) {
 
 async function startGame() {
   if (!draft) return;
+  const writers = new Map(seated().map((p) => [p.user_id, p.name]));
+  const own = [...draft.clues.values(), draft.final].find((c) => c?.suggested_by && writers.has(c.suggested_by));
+  if (own) return toast(`${writers.get(own.suggested_by)} wrote a clue on this board. Build it again so they don't get their own clue.`, 'bad');
   const board = { round1: draft.round1, round2: draft.round2, final: draft.final.id };
   const { error: e1 } = await sb.from('game_secrets').upsert({ game_id: id, board, daily_doubles: draft.dd });
   if (e1) return toast(e1.message, 'bad');

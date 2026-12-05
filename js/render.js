@@ -1,5 +1,5 @@
 // Draws the public game state. Shared by the contestant page, the big board and the host console.
-import { esc, gp, avatar, timeLeft } from './app.js?v=1796431555';
+import { esc, gp, avatar, timeLeft, crown } from './app.js?v=1796432390';
 
 export function boardHTML(st, { clickable = false, ddMarks = [] } = {}) {
   if (!st.categories) return '';
@@ -19,7 +19,7 @@ export function boardHTML(st, { clickable = false, ddMarks = [] } = {}) {
   return `<div class="board" role="grid" aria-label="Round ${st.round} board">${cats}${cells}</div>`;
 }
 
-export function podiumsHTML(players, st) {
+export function podiumsHTML(players, st, { crownMap = null, links = false } = {}) {
   const seated = players.filter((p) => p.seat).sort((a, b) => a.seat - b.seat);
   const locked = st.clue?.locked || [];
   return `<div class="podiums">${seated.map((p) => {
@@ -28,7 +28,9 @@ export function podiumsHTML(players, st) {
     if (st.clue?.buzz_seat === p.seat) cls.push('buzzed');
     if (locked.includes(p.seat)) cls.push('locked');
     const tag = st.control_seat === p.seat && st.phase === 'board' ? '<span class="ctl-tag">Picking</span>' : st.clue?.buzz_seat === p.seat ? '<span class="ctl-tag" style="background:var(--ok)">Answering</span>' : '';
-    return `<div class="${cls.join(' ')}">${tag}<div class="pname">${avatar(p.avatar_url, p.name, 24)}${esc(p.name)}</div>
+    const r = crownMap?.get(p.user_id);
+    const nm = `${avatar(p.avatar_url, p.name, 24)}<span>${esc(p.name)}</span>${r ? crown(r, 20) : ''}`;
+    return `<div class="${cls.join(' ')}">${tag}<div class="pname">${links ? `<a class="plink" href="profile.html?id=${esc(p.user_id)}" target="_blank" rel="noopener">${nm}</a>` : nm}</div>
       <div class="score${p.score < 0 ? ' neg' : ''}">${gp(p.score)}</div></div>`;
   }).join('')}</div>`;
 }
@@ -107,7 +109,7 @@ export function introHTML(st) {
   for (let r = 0; r < 5; r++) for (let c = 0; c < 6; c++) cells += `<div class="cell">${gp(vals[r])}</div>`;
   const cap = i < 0
     ? `<div class="intro-cap"><span class="cap-k">${st.round === 2 ? 'Round two' : 'Round one'}</span><span class="cap-n">Here are the categories</span></div>`
-    : `<div class="intro-cap"><span class="cap-k">${i + 1} of 6</span><span class="cap-n">${esc(st.categories[i])}</span>${st.intro.blurbs?.[i] ? `<span class="cap-b">${esc(st.intro.blurbs[i])}</span>` : ''}</div>`;
+    : `<div class="intro-cap"><span class="cap-k">Category ${i + 1} of 6</span><span class="cap-n">${esc(st.categories[i])}</span>${st.intro.blurbs?.[i] ? `<span class="cap-b">${esc(st.intro.blurbs[i])}</span>` : ''}</div>`;
   return `<div class="intro-wrap"><div class="board" aria-label="Categories being revealed">${cats}${cells}</div>${cap}</div>`;
 }
 
