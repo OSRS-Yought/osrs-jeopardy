@@ -103,3 +103,8 @@ button.cell:hover:not(:disabled) { background: var(--board-hi); }
 #toast.show { transform: translateX(-50%); }
 #toast.bad { background: var(--bad); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* big board view (the window the host streams): no site chrome, full width */
+body.bigboard #top { display: none; }
+body.bigboard main.wrap { max-width: none; padding-left: 2vw; padding-right: 2vw; }
+body.bigboard .podium .score { font-size: 36px; }
