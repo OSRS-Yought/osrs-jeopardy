@@ -1,7 +1,7 @@
 // Contestant page, spectator page and big-board view (?view=board) for one game.
-import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP } from './app.js?v=1796430759';
-import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues } from './render.js?v=1796430759';
-import { createAudio, mountPanel } from './audio.js?v=1796430759';
+import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP } from './app.js?v=1796430924';
+import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues } from './render.js?v=1796430924';
+import { createAudio, mountPanel } from './audio.js?v=1796430924';
 
 const id = qs('id');
 const bigBoard = qs('view') === 'board';
@@ -55,7 +55,16 @@ function noteArm() {
 }
 
 // ── rendering ──
+let ddShown = null;
 function render() {
+  // Daily Double: remember where the square was on the board, so the card can fly out of it.
+  let ddFrom = null, ddBoard = '';
+  if (st.phase === 'dd' && st.clue?.id && st.clue.id !== ddShown) {
+    ddShown = st.clue.id;
+    const cell = $('stage').querySelectorAll('.board .cell')[st.clue.row * 6 + st.clue.col];
+    ddFrom = cell ? cell.getBoundingClientRect() : 'none';
+    ddBoard = cell ? $('stage').innerHTML : '';
+  }
   noteArm();
   const status = { lobby: 'Lobby', round1: 'Round one', round2: 'Round two', final: 'Final', done: 'Finished', abandoned: 'Abandoned' };
   $('status').textContent = status[game.status] || '';
@@ -76,6 +85,31 @@ function render() {
   $('podiums').innerHTML = game.status === 'lobby' ? '' : podiumsHTML(players, st);
   renderMe();
   fitClues(stage);
+  if (ddFrom) ddFlip(stage, stage.querySelector('.clue-screen'), ddFrom, ddBoard);
+}
+
+// The show's Daily Double reveal: the square spins out from its place on the board to fill the screen,
+// over the board. A flat coin-flip spin, so the text never shows mirrored.
+function ddFlip(stage, card, from, boardHTMLBefore) {
+  if (!card || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  let backdrop = null;
+  if (boardHTMLBefore) {
+    backdrop = document.createElement('div'); backdrop.className = 'dd-backdrop'; backdrop.innerHTML = boardHTMLBefore;
+    stage.style.position = 'relative'; stage.prepend(backdrop);
+  }
+  const to = card.getBoundingClientRect();
+  const real = from !== 'none';
+  const dx = real ? from.left + from.width / 2 - (to.left + to.width / 2) : 0, dy = real ? from.top + from.height / 2 - (to.top + to.height / 2) : 0;
+  const sx = real ? from.width / to.width : .08, sy = real ? from.height / to.height : .08;
+  const frames = [], N = 40, spins = 2;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, p = 1 - Math.pow(1 - t, 3);   // ease out
+    const flip = Math.abs(Math.cos(p * spins * Math.PI));
+    frames.push({ transform: `translate(${dx * (1 - p)}px, ${dy * (1 - p)}px) scale(${(sx + (1 - sx) * p) * flip}, ${sy + (1 - sy) * p})` });
+  }
+  card.style.position = 'relative'; card.style.zIndex = 20;
+  const anim = card.animate(frames, { duration: 1200, easing: 'linear' });
+  anim.finished.then(() => backdrop?.remove(), () => backdrop?.remove());
 }
 window.addEventListener('resize', () => fitClues($('stage')));
 document.fonts?.ready.then(() => fitClues($('stage')));

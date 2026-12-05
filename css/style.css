@@ -160,3 +160,8 @@ body.bigboard .final-grid { grid-template-columns: repeat(auto-fit, minmax(min(2
 body.bigboard .final-card img { max-height: 22vh; object-fit: contain; }
 body.bigboard main.wrap > .row:first-child { justify-content: flex-start; gap: 1.5vw; padding-right: min(560px, 45vw); }
 body.bigboard #status { color: var(--gold); opacity: .8; }
+
+/* Daily Double reveal: the old board stays behind the card while it spins out */
+.dd-backdrop { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+body.bigboard .dd-backdrop { display: grid; }
+body.bigboard .dd-backdrop .board { height: 100%; }
