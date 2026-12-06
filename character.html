@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796569168">
+<link rel="stylesheet" href="css/style.css?v=1796569932">
 <title>OSRS Jeopardy · Your character</title>
 </head>
 <body>
@@ -17,8 +17,8 @@
 <script type="module">
 // Your character: the worn equipment and bank on either side of your character (the game's slow turn), and the
 // Makeover Mage below for body type and features. Saving checks everything in the database (save_character).
-import { sb, header, me, esc, gp, toast, signIn, myBank } from './js/app.js?v=1796569168';
-import { CharView, loadAssets, DEFAULT_KITS } from './js/character.js?v=1796569168';
+import { sb, header, me, esc, gp, toast, signIn, myBank } from './js/app.js?v=1796569932';
+import { CharView, loadAssets, DEFAULT_KITS } from './js/character.js?v=1796569932';
 await header();
 const main = document.getElementById('main');
 const user = await me();
@@ -78,8 +78,8 @@ async function run() {
         <div class="bankgrid" id="bank"></div>
         <p class="muted tiny" style="margin:0">Click an item to wear it; click a worn item to take it off. Get more in the <a href="store.html">store</a>.</p></section>
     <section class="panel stack" aria-labelledby="mm-h"><h2 id="mm-h" class="ch-h">Makeover Mage</h2>
-      <div class="row" style="gap:8px"><span class="muted">Body type</span>
-        <button class="btn sm ${st.body ? 'ghost' : 'primary'}" data-body="0">A</button><button class="btn sm ${st.body ? 'primary' : 'ghost'}" data-body="1">B</button></div>
+      <div class="row" style="gap:8px"><span class="muted">Gender</span>
+        <button class="btn sm ${st.body ? 'ghost' : 'primary'}" data-body="0">Male</button><button class="btn sm ${st.body ? 'primary' : 'ghost'}" data-body="1">Female</button></div>
       <div class="kitrows" id="kits"></div>
       <p class="muted tiny" style="margin:0" id="feenote"></p></section></div>
     </div>`;
