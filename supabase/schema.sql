@@ -1098,6 +1098,7 @@ create table if not exists public.store_items (
   sell      bigint,
   base      text,
   tradeable boolean,
+  season    text check (season is null or season in ('birthday', 'easter', 'pride', 'halloween', 'christmas')),   -- holiday reward (patch 012)
   active    boolean not null default true,
   updated_at timestamptz not null default now()
 );

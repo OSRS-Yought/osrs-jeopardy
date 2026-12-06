@@ -8,15 +8,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796531247">
+<link rel="stylesheet" href="css/style.css?v=1796531638">
 <title>OSRS Jeopardy · Admin</title>
 </head>
 <body>
 <header id="top"></header>
 <main class="wrap" style="padding-top:20px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
 <script type="module">
-import { sb, header, me, esc, toast, avatar, clipUrl, statusChip, BIN, fmtDate, gp, parseGP } from './js/app.js?v=1796531247';
-import { FINAL_SONG } from './js/audio.js?v=1796531247';
+import { sb, header, me, esc, toast, avatar, clipUrl, statusChip, BIN, fmtDate, gp, parseGP } from './js/app.js?v=1796531638';
+import { FINAL_SONG } from './js/audio.js?v=1796531638';
 await header();
 const user = await me();
 const main = document.getElementById('main');
@@ -74,7 +74,7 @@ if (!user || user.role !== 'admin') {
     if (!Array.isArray(st.items) || !Array.isArray(st.kits)) return toast('That isn\'t a store.json file', 'bad');
     const now = new Date().toISOString();
     const items = st.items.map((r) => ({ id: r.id, name: r.name, slot: r.slot, draw: r.draw, wear: r.wear, hides: r.hides || [], kind: r.kind,
-      price: r.price ?? null, sell: r.sell ?? null, base: r.base ?? null, tradeable: !!r.tradeable, active: true, updated_at: now }));
+      price: r.price ?? null, sell: r.sell ?? null, base: r.base ?? null, tradeable: !!r.tradeable, season: r.season ?? null, active: true, updated_at: now }));
     // bases first, so variants can point at them
     items.sort((a, b) => (a.kind === 'variant') - (b.kind === 'variant'));
     for (let i = 0; i < items.length; i += 500) {
