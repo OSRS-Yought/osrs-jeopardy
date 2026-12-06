@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796574879">
+<link rel="stylesheet" href="css/style.css?v=1796575290">
 <title>OSRS Jeopardy · Profile</title>
 <style>
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
@@ -23,10 +23,10 @@
 <header id="top"></header>
 <main class="wrap" style="padding-top:28px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
 <script type="module">
-import { sb, header, me, esc, gp, qs, avatar, toast, signIn, crowns, crown, fmtDate, TIERS, tierOf, tierBadge, tierProgress, myBank } from './js/app.js?v=1796574879';
-import { computeAchievements, achievementsHTML } from './js/achievements.js?v=1796574879';
-import { CharView, lookFromRow } from './js/character.js?v=1796574879';
-import { collectionLogHTML } from './js/drops.js?v=1796574879';
+import { sb, header, me, esc, gp, qs, avatar, toast, signIn, crowns, crown, fmtDate, TIERS, tierOf, tierBadge, tierProgress, myBank } from './js/app.js?v=1796575290';
+import { computeAchievements, achievementsHTML } from './js/achievements.js?v=1796575290';
+import { CharView, lookFromRow } from './js/character.js?v=1796575290';
+import { collectionLogHTML } from './js/drops.js?v=1796575290';
 await header();
 const user = await me();
 const main = document.getElementById('main');
@@ -116,7 +116,7 @@ if (!pid) {
     main.innerHTML = `
       <div class="row" style="gap:20px">${avatar(prof.avatar_url, prof.username, 96)}
         <div class="stack" style="gap:4px"><h1 style="margin:0;display:flex;align-items:center;gap:10px"><span id="nm">${esc(prof.username)}</span>${myCrown ? crown(myCrown, 34) : ''}</h1>
-          <p class="muted" style="margin:0">${prof.role === 'admin' ? 'Admin · ' : prof.role === 'host' ? 'Host · ' : ''}Joined ${fmtDate(prof.created_at)}${rank ? ` · #${rank} on the hiscores` : ''}</p></div></div>
+          <p class="muted" style="margin:0">${prof.role === 'admin' ? 'Admin · ' : prof.role === 'quizmaster' ? 'Quizmaster · ' : prof.role === 'host' ? 'Host · ' : ''}Joined ${fmtDate(prof.created_at)}${rank ? ` · #${rank} on the hiscores` : ''}</p></div></div>
       ${!own && user?.role === 'admin' ? `<form id="arename" class="panel row" style="margin-top:20px">
           <label for="an">Display name (admin)</label><input id="an" type="text" maxlength="32" required value="${esc(prof.username)}" style="flex:1 1 240px">
           <button class="btn primary">Save name</button></form>` : ''}

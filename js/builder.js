@@ -1,7 +1,7 @@
 // Board builder: picks categories and clues for a game.
 // Rules: every answer appears once per board; a host never gets a clue they've already seen as host;
 // less-served clues are more likely; music only in round two; Daily Doubles 1 (round one) and 2 (round two).
-import { sb, R1_VALUES, R2_VALUES } from './app.js?v=1796574879';
+import { sb, R1_VALUES, R2_VALUES } from './app.js?v=1796575290';
 
 const NO_R1 = new Set();   // every category can go in either round (Name That Track was round two only until Dec 5)
 const NO_FINAL = new Set(['Name That Track', 'Anagrams', 'Abbreviations', 'Abbrev. & Slang', 'Fairy Rings', 'Rhyme Time', 'Before & After']);
@@ -164,4 +164,94 @@ export function fillable(pool, round) {
     if (pickColumn(list, round, new Set(), pool.seen)) out.push(name);
   }
   return out.sort();
+}
+
+/**
+ * Build a game from a Quizmaster's saved board (My boards). data = { round1: [col x6], round2: [col x6], final }
+ *   col = { name, fill, clues: [ {clue, answer, notes, source} | null x5 ] }
+ * A column keeps its place: written rows are used as they are, empty rows come from the bank category in `fill`
+ * (or the column's own name when that's a bank category), and an empty column is a random bank category.
+ * The Final is the written one, or a random bank Final. Written clues get ids "qm:<board>:<round>:<col>:<row>" and
+ * are returned in `custom` (they go into the game's host-only secrets). Values are the standard ladder.
+ */
+export function buildCustom(pool, data, boardId, ownerId = null) {
+  const cats = categoriesOf(pool);
+  const usedAnswers = new Set(), usedCats = new Set();
+  const game = { dd: {}, clues: new Map(), custom: {} };
+  const written = (c) => c && String(c.clue || '').trim() && String(c.answer || '').trim();
+  const tierFor = (round, row) => Math.min(6, row + round);          // rows 1-5 read Easy..Master (round two one harder)
+  // written answers first, so nothing from the bank repeats them
+  for (const round of [1, 2]) for (const col of data['round' + round] || []) for (const c of col?.clues || []) if (written(c)) usedAnswers.add(norm(c.answer));
+  if (written(data.final)) usedAnswers.add(norm(data.final.answer));
+  const mine = (round, i, row, c, category) => {
+    const id = `qm:${boardId}:${round}:${i}:${row}`;
+    const clue = { id, category, clue: String(c.clue).trim(), answer: String(c.answer).trim(), host_notes: String(c.notes || '').trim() || null,
+      source: String(c.source || '').trim() || null, suggested_by: ownerId, tier: tierFor(round, row), media: null };
+    game.custom[id] = clue; game.clues.set(id, clue);
+    return id;
+  };
+  for (const round of [1, 2]) {
+    const key = round === 1 ? 'r1' : 'r2', values = round === 1 ? R1_VALUES : R2_VALUES;
+    const colsIn = data['round' + round] || [];
+    const names = new Array(6).fill(null), cells = new Array(6).fill(null);
+    const famCount = new Map();
+    // named or written columns, in their places
+    colsIn.slice(0, 6).forEach((col, i) => {
+      const name = String(col?.name || '').trim(), rows = col?.clues || [];
+      const anyWritten = rows.some(written);
+      if (!name && !anyWritten) return;
+      if (!name) throw new Error(`Round ${round}, column ${i + 1} has clues but no category name.`);
+      const fillName = col.fill || (cats.has(name) ? name : null);
+      const fillList = fillName ? cats.get(fillName) || [] : [];
+      const out = [];
+      for (let row = 0; row < 5; row++) {
+        if (written(rows[row])) { out.push(mine(round, i, row, rows[row], name)); continue; }
+        if (!fillName) throw new Error(`"${name}" (round ${round}) has empty rows. In My boards, pick a bank category to fill them, or write all five.`);
+        const cands = fillList.filter((c) => c.slots?.[key]?.includes(values[row]) && !pool.seen.has(c.id) && !usedAnswers.has(norm(c.answer)));
+        if (!cands.length) throw new Error(`Not enough unseen clues in "${fillName}" to fill the ${values[row] >= 1e6 ? values[row] / 1e6 + 'M' : values[row] / 1e3 + 'k'} row of "${name}".`);
+        const pick = weightedPick(cands);
+        usedAnswers.add(norm(pick.answer)); game.clues.set(pick.id, pick); out.push(pick.id);
+      }
+      names[i] = name; cells[i] = out; usedCats.add(name); if (fillName) usedCats.add(fillName);
+      famCount.set(family(fillName || name), 1);
+    });
+    // empty columns: random bank categories, as on a normal board
+    const open = names.map((n, i) => (n == null ? i : -1)).filter((i) => i >= 0);
+    if (open.length) {
+      const letters = shuffle([...cats.keys()].filter((n) => n.startsWith('Starts with')));
+      const rest = shuffle([...cats.keys()].filter((n) => !n.startsWith('Starts with')).concat(letters.slice(0, 1)));
+      rest.push(...letters.slice(1));
+      for (const name of rest) {
+        if (!open.length) break;
+        if (usedCats.has(name) || (round === 1 && NO_R1.has(name))) continue;
+        const fam = family(name);
+        if ((fam === 'starts' || fam === 'examine' || fam === 'drops') && famCount.get(fam)) continue;
+        const col = pickColumn(cats.get(name) || [], round, usedAnswers, pool.seen);
+        if (!col) continue;
+        const i = open.shift();
+        col.forEach((c) => { usedAnswers.add(norm(c.answer)); game.clues.set(c.id, c); });
+        names[i] = name; cells[i] = col.map((c) => c.id); usedCats.add(name); famCount.set(fam, 1);
+      }
+      if (open.length) throw new Error(`Couldn't find enough bank categories to fill round ${round}.`);
+    }
+    game['round' + round] = { categories: names, cells };
+    game.dd['round' + round] = pickDailyDoubles(round === 1 ? 1 : 2);
+  }
+  if (written(data.final)) {
+    const id = `qm:${boardId}:final`, f = data.final;
+    const category = String(f.category || '').trim() || 'Final';
+    game.final = { id, category, clue: String(f.clue).trim(), answer: String(f.answer).trim(), host_notes: String(f.notes || '').trim() || null,
+      source: String(f.source || '').trim() || null, suggested_by: ownerId, tier: 6, media: null };
+    game.custom[id] = game.final;
+  } else {
+    const finals = [];
+    for (const [name, list] of cats) {
+      if (usedCats.has(name) || NO_FINAL.has(name) || name.startsWith('Starts with')) continue;
+      for (const c of list) if (c.pct >= 0.8 && !pool.seen.has(c.id) && !usedAnswers.has(norm(c.answer))) finals.push(c);
+    }
+    if (!finals.length) throw new Error('No unseen Final clue left.');
+    game.final = weightedPick(finals);
+  }
+  game.clues.set(game.final.id, game.final);
+  return game;
 }

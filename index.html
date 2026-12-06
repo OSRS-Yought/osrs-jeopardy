@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796574879">
+<link rel="stylesheet" href="css/style.css?v=1796575290">
 <title>OSRS Jeopardy</title>
 <meta name="description" content="Jeopardy-style trivia about Old School RuneScape. Join a game, buzz in, climb the hiscores.">
 <meta property="og:title" content="OSRS Jeopardy">
@@ -66,12 +66,12 @@
   </section>
 </main>
 <script type="module">
-import { sb, header, me, esc, gp, avatar, signIn, toast, crowns, nameLink, statusChip, BIN, tierOf, tierBadge, modeChip } from './js/app.js?v=1796574879';
+import { sb, header, me, esc, gp, avatar, signIn, toast, crowns, nameLink, statusChip, BIN, tierOf, tierBadge, modeChip } from './js/app.js?v=1796575290';
 await header();
 const p = await me();
 const cta = document.getElementById('cta');
 if (!p) cta.innerHTML = `<button class="btn primary" id="si">Sign in with Discord</button>`;
-else if (p.role === 'host' || p.role === 'admin') cta.innerHTML = `<a class="btn primary" href="host.html" style="text-decoration:none">Host a new game</a>`;
+else if (['host', 'quizmaster', 'admin'].includes(p.role)) cta.innerHTML = `<a class="btn primary" href="host.html" style="text-decoration:none">Host a new game</a>`;
 document.getElementById('si')?.addEventListener('click', signIn);
 
 // Games: open lobbies, games in progress, recent results
@@ -92,7 +92,7 @@ const row = (g) => {
 function drawGames() {
   const live = gameList.filter((g) => g.status !== 'done'), done = gameList.filter((g) => g.status === 'done').slice(0, 6);
   document.getElementById('games').innerHTML = live.length ? live.map(row).join('')
-    : `<div class="panel empty"><p>No games running right now.</p><p class="muted">${p && ['host', 'admin'].includes(p.role) ? 'Start one with <a href="host.html">Host a new game</a>.' : 'When a host opens a lobby it shows up here, ready to join.'}</p></div>`;
+    : `<div class="panel empty"><p>No games running right now.</p><p class="muted">${p && ['host', 'quizmaster', 'admin'].includes(p.role) ? 'Start one with <a href="host.html">Host a new game</a>.' : 'When a host opens a lobby it shows up here, ready to join.'}</p></div>`;
   document.getElementById('recent').innerHTML = done.map(row).join('');
   document.getElementById('recent-sec').hidden = !done.length;
 }

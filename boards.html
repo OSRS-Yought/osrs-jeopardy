@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="img/favicon-64.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=1796575290">
+<title>OSRS Jeopardy · My boards</title>
+</head>
+<body>
+<header id="top"></header>
+<main class="wrap" style="padding-top:16px;padding-bottom:24px" id="main"><p class="muted">Loading…</p></main>
+<script type="module">
+// My boards (Quizmasters, patch 019): write your own boards, save them to your account, load them when hosting.
+// Each round has six columns. A column is a bank category, your own category (write clues in any rows; the empty rows
+// come from a bank category you pick), or left empty for a random bank category. Values are the standard ladder.
+// Boards you write are for unranked games. Any written clue can be sent to the clue bank for review.
+import { sb, header, me, esc, gp, toast, R1_VALUES, R2_VALUES, isQuizmaster } from './js/app.js?v=1796575290';
+await header();
+const main = document.getElementById('main');
+const user = await me();
+const $ = (id) => document.getElementById(id);
+
+if (!isQuizmaster(user)) {
+  main.innerHTML = '<h1>My boards</h1><p class="muted">My boards is for Quizmasters. Ask an admin if you\'d like to build your own boards.</p>';
+} else {
+  const probe = await sb.from('qm_boards').select('id', { head: true, count: 'exact' });
+  if (probe.error) main.innerHTML = '<h1>My boards</h1><p class="muted">My boards opens once patch 019 is on the database.</p>';
+  else await run();
+}
+
+async function run() {
+  // bank categories (hosts can read the bank) for the pickers
+  const bank = new Map();
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await sb.from('clues').select('category').eq('active', true).order('id').range(from, from + 999);
+    if (error) { toast(error.message, 'bad'); break; }
+    for (const r of data) bank.set(r.category, (bank.get(r.category) || 0) + 1);
+    if (data.length < 1000) break;
+  }
+  const { data: derived } = await sb.from('derived_categories').select('name,clue_ids');
+  for (const d of derived || []) bank.set(d.name, d.clue_ids.length);
+  const bankNames = [...bank.keys()].sort((a, b) => a.localeCompare(b));
+
+  let boards = [], cur = null, dirty = false, round = 'round1', colI = 0;
+  const blankCol = () => ({ name: '', fill: '', clues: [null, null, null, null, null] });
+  const blankData = () => ({ round1: [0, 1, 2, 3, 4, 5].map(blankCol), round2: [0, 1, 2, 3, 4, 5].map(blankCol), final: { category: '', clue: '', answer: '', notes: '', source: '' } });
+  const written = (c) => c && String(c.clue || '').trim() && String(c.answer || '').trim();
+  const fillOf = (col) => col.fill || (bank.has(col.name.trim()) ? col.name.trim() : '');
+  const valuesOf = (r) => (r === 'round1' ? R1_VALUES : R2_VALUES);
+
+  async function loadList() {
+    const { data, error } = await sb.from('qm_boards').select('id,title,updated_at,data').eq('owner', user.id).order('updated_at', { ascending: false });
+    if (error) return toast(error.message, 'bad');
+    boards = data || [];
+  }
+  // what would stop this board being hosted
+  function problems(d) {
+    const out = [];
+    for (const r of ['round1', 'round2']) {
+      const label = r === 'round1' ? 'Round one' : 'Round two', seen = new Set();
+      d[r].forEach((col, i) => {
+        const name = col.name.trim(), n = col.clues.filter(written).length;
+        const half = col.clues.some((c) => c && (String(c.clue || '').trim() || String(c.answer || '').trim()) && !written(c));
+        if (half) out.push(`${label}, ${name || 'column ' + (i + 1)}: a clue is missing its answer (or an answer its clue).`);
+        if (!name && n) out.push(`${label}, column ${i + 1}: give it a category name.`);
+        if (name && n < 5 && !fillOf(col)) out.push(`${label}, ${name}: pick a bank category for the empty rows, or write all five.`);
+        if (name && seen.has(name.toLowerCase())) out.push(`${label}: "${name}" is on the board twice.`);
+        if (name) seen.add(name.toLowerCase());
+      });
+    }
+    const f = d.final;
+    if ((String(f.clue || '').trim() || String(f.answer || '').trim()) && !written(f)) out.push('Final: it needs both a clue and an answer (or leave both empty for a random one).');
+    return out;
+  }
+
+  function listHTML() {
+    return `<div class="row" style="justify-content:space-between;align-items:flex-end"><h1 style="margin:0">My boards</h1>
+        <button class="btn primary" id="newb">New board</button></div>
+      <p class="muted" style="max-width:760px">Write your own boards and host them from the console (step 2, "From my boards"). Each column can be a bank category,
+        your own category with clues you write (the empty rows come from a bank category you pick), or left empty for a random one.
+        Values are the usual 200k–1M (doubled in round two). Your boards are for unranked games, and only you and admins can see them.</p>
+      ${boards.length ? `<div class="qm-list">${boards.map((b) => {
+        const n = ['round1', 'round2'].reduce((t, r) => t + (b.data?.[r] || []).reduce((s, c) => s + (c?.clues || []).filter(written).length, 0), 0) + (written(b.data?.final) ? 1 : 0);
+        return `<button class="panel qm-item" data-open="${esc(b.id)}"><strong>${esc(b.title)}</strong><span class="muted">${n} written clue${n === 1 ? '' : 's'} · saved ${new Date(b.updated_at).toLocaleDateString()}</span></button>`;
+      }).join('')}</div>` : '<div class="panel empty"><p>No boards yet.</p><p class="muted">Start one with New board.</p></div>'}`;
+  }
+
+  function editorHTML() {
+    const d = cur.data, probs = problems(d);
+    const tabs = [['round1', 'Round one'], ['round2', 'Round two'], ['final', 'Final']].map(([v, t]) => `<button role="tab" data-round="${v}" aria-selected="${round === v}">${t}</button>`).join('');
+    let body;
+    if (round === 'final') {
+      const f = d.final;
+      body = `<div class="panel stack qm-col"><h2 style="margin:0">Final</h2>
+        <p class="muted" style="margin:0">Leave it empty for a random Final from the bank.</p>
+        <label>Category<input type="text" data-f="category" value="${esc(f.category)}" maxlength="60" placeholder="Shown before the wagers"></label>
+        <label>Clue<textarea data-f="clue" rows="3" maxlength="500">${esc(f.clue)}</textarea></label>
+        <div class="row qm-ans"><label>Answer<input type="text" data-f="answer" value="${esc(f.answer)}" maxlength="150"></label>
+          <label>Notes for you (optional)<input type="text" data-f="notes" value="${esc(f.notes || '')}" maxlength="300" placeholder="Also accept…"></label></div>
+        ${written(f) ? sendBtn('final', -1, -1, f) : ''}</div>`;
+    } else {
+      const cols = d[round], vals = valuesOf(round);
+      const head = cols.map((c, i) => `<button class="qm-cat${i === colI ? ' on' : ''}" data-col="${i}">${c.name.trim() ? esc(c.name) : '<span class="muted">Random</span>'}</button>`).join('');
+      const cells = [0, 1, 2, 3, 4].map((row) => cols.map((c, i) => {
+        const w = written(c.clues[row]), kind = w ? 'mine' : c.name.trim() ? (fillOf(c) ? 'bank' : 'gap') : 'rand';
+        const tip = { mine: 'Written by you', bank: `From ${fillOf(c)}`, gap: 'Empty: pick a bank category for it', rand: 'Random category' }[kind];
+        return `<button class="qm-cell ${kind}${i === colI ? ' on' : ''}" data-col="${i}" title="${esc(tip)}">${gp(vals[row])}</button>`;
+      }).join('')).join('');
+      const col = cols[colI];
+      const fillSel = `<select data-fill><option value="">${bank.has(col.name.trim()) ? `Same as the name (${esc(col.name.trim())})` : 'Pick a bank category…'}</option>
+        ${bankNames.map((n) => `<option ${col.fill === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+      body = `<div class="qm-board">${head}${cells}</div>
+        <p class="muted tiny qm-key"><span class="qm-dot mine"></span>Written by you <span class="qm-dot bank"></span>From the bank <span class="qm-dot rand"></span>Random category <span class="qm-dot gap"></span>Needs a bank category</p>
+        <div class="panel stack qm-col"><div class="row qm-colhead">
+            <label style="flex:1 1 260px">Category ${colI + 1}<input type="text" data-name value="${esc(col.name)}" maxlength="60" list="bankcats" placeholder="Leave empty for a random bank category"></label>
+            <label style="flex:1 1 260px">Empty rows come from${fillSel}</label></div>
+          ${[0, 1, 2, 3, 4].map((row) => { const c = col.clues[row] || {};
+            return `<div class="qm-row"><div class="qm-val">${gp(vals[row])}</div><div class="stack" style="gap:6px;flex:1;min-width:0">
+              <textarea data-row="${row}" data-k="clue" rows="2" maxlength="500" placeholder="${col.name.trim() && fillOf(col) ? 'Empty: a clue from ' + esc(fillOf(col)) : 'Clue'}">${esc(c.clue || '')}</textarea>
+              <div class="row qm-ans"><input type="text" data-row="${row}" data-k="answer" value="${esc(c.answer || '')}" maxlength="150" placeholder="Answer" aria-label="Answer for ${gp(vals[row])}">
+                <input type="text" data-row="${row}" data-k="notes" value="${esc(c.notes || '')}" maxlength="300" placeholder="Notes for you (optional)" aria-label="Notes for ${gp(vals[row])}">
+                ${written(c) ? sendBtn(round, colI, row, c) : ''}</div></div></div>`; }).join('')}
+        </div>`;
+    }
+    return `<div class="row" style="justify-content:space-between;align-items:flex-end;gap:12px"><div class="row" style="gap:10px;align-items:flex-end;flex:1">
+        <button class="btn ghost sm" id="back">← My boards</button>
+        <label style="flex:1;max-width:460px">Board name<input type="text" id="title" value="${esc(cur.title)}" maxlength="80"></label></div>
+        <div class="row" style="gap:10px"><span class="muted" id="dirty">${dirty ? 'Unsaved changes' : cur.id ? 'Saved' : ''}</span><button class="btn primary" id="saveb">Save</button></div></div>
+      <div class="tabs qm-tabs" role="tablist" aria-label="Rounds">${tabs}</div>
+      ${probs.length ? `<div class="panel qm-probs"><strong>Before you can host it:</strong><ul>${probs.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div>` : ''}
+      ${body}
+      <datalist id="bankcats">${bankNames.map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
+      ${cur.id ? '<details class="panel more" style="margin-top:16px"><summary>More</summary><button class="btn bad sm" id="delb" style="margin-top:10px">Delete this board</button></details>' : ''}`;
+  }
+  const sendBtn = (r, i, row, c) => c.sent ? '<span class="muted tiny qm-sent">Sent to the clue bank</span>'
+    : `<button class="btn ghost sm" data-send="${r}|${i}|${row}" title="Suggest it for the clue bank (an admin reviews it)">Send to the clue bank</button>`;
+
+  function draw() {
+    main.innerHTML = cur ? editorHTML() : listHTML();
+  }
+  const markDirty = () => { dirty = true; const el = $('dirty'); if (el) el.textContent = 'Unsaved changes'; };
+  window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+  async function save() {
+    const title = $('title').value.trim();
+    if (!title) return toast('Give the board a name.', 'bad');
+    cur.title = title;
+    const row = { title, data: cur.data };
+    const { data, error } = cur.id ? await sb.from('qm_boards').update(row).eq('id', cur.id).select('id').single()
+      : await sb.from('qm_boards').insert(row).select('id').single();
+    if (error) return toast(error.message, 'bad');
+    cur.id = data.id; dirty = false; toast('Saved.'); draw();
+  }
+
+  main.addEventListener('click', async (e) => {
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.id === 'newb') { cur = { id: null, title: 'New board', data: blankData() }; round = 'round1'; colI = 0; dirty = true; return draw(); }
+    if (t.dataset.open) {
+      const b = boards.find((x) => x.id === t.dataset.open);
+      const d = { ...blankData(), ...(b.data || {}) };
+      for (const r of ['round1', 'round2']) d[r] = [0, 1, 2, 3, 4, 5].map((i) => ({ ...blankCol(), ...(d[r]?.[i] || {}) }));
+      cur = { id: b.id, title: b.title, data: d }; round = 'round1'; colI = 0; dirty = false; return draw();
+    }
+    if (t.id === 'back') { if (dirty && !confirm('Leave without saving your changes?')) return; cur = null; dirty = false; await loadList(); return draw(); }
+    if (t.id === 'saveb') return save();
+    if (t.id === 'delb') {
+      if (!confirm(`Delete "${cur.title}"? This can't be undone.`)) return;
+      const { error } = await sb.from('qm_boards').delete().eq('id', cur.id);
+      if (error) return toast(error.message, 'bad');
+      cur = null; dirty = false; await loadList(); toast('Deleted.'); return draw();
+    }
+    if (t.dataset.round) { round = t.dataset.round; return draw(); }
+    if (t.dataset.col != null && (t.classList.contains('qm-cat') || t.classList.contains('qm-cell'))) { colI = +t.dataset.col; return draw(); }
+    if (t.dataset.send) {
+      const [r, i, row] = t.dataset.send.split('|');
+      const c = r === 'final' ? cur.data.final : cur.data[r][+i].clues[+row];
+      const category = r === 'final' ? (cur.data.final.category.trim() || 'Final') : cur.data[r][+i].name.trim();
+      const { error } = await sb.from('suggestions').insert({ category: category.slice(0, 60), clue: c.clue.trim(), answer: c.answer.trim(),
+        note: ['From My boards', c.notes?.trim()].filter(Boolean).join(': ').slice(0, 500) });
+      if (error) return toast(error.message, 'bad');
+      c.sent = true; toast('Sent for review.'); markDirty(); return save();
+    }
+  });
+  main.addEventListener('input', (e) => {
+    const el = e.target; if (!cur) return;
+    if (el.id === 'title') return markDirty();
+    if (el.dataset.f != null) { cur.data.final[el.dataset.f] = el.value; return markDirty(); }
+    if (el.dataset.name != null) { cur.data[round][colI].name = el.value; markDirty(); return redrawBoard(); }
+    if (el.dataset.k) {
+      const col = cur.data[round][colI], row = +el.dataset.row;
+      col.clues[row] = { ...(col.clues[row] || {}), [el.dataset.k]: el.value };
+      if (el.dataset.k !== 'notes') delete col.clues[row].sent;     // an edited clue can be sent again
+      markDirty(); return redrawBoard();
+    }
+  });
+  main.addEventListener('change', (e) => {
+    if (e.target.dataset.fill != null) { cur.data[round][colI].fill = e.target.value; markDirty(); draw(); }
+  });
+  // keep typing focus: only the mini board and the problems list redraw while you type
+  function redrawBoard() {
+    const board = main.querySelector('.qm-board'); if (!board) return;
+    const tmp = document.createElement('div'); tmp.innerHTML = editorHTML();
+    board.replaceWith(tmp.querySelector('.qm-board'));
+    const pOld = main.querySelector('.qm-probs'), pNew = tmp.querySelector('.qm-probs');
+    if (pOld && pNew) pOld.replaceWith(pNew); else if (pOld) pOld.remove(); else if (pNew) main.querySelector('.qm-tabs').after(pNew);
+  }
+
+  await loadList();
+  draw();
+}
+</script>
+</body>
+</html>

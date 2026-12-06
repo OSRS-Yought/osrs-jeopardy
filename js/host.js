@@ -1,9 +1,9 @@
 // Host console: create a game, seat players, build the board, then run it.
-import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy } from './app.js?v=1796574879';
-import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML } from './render.js?v=1796574879';
-import { info } from './categories.js?v=1796574879';
-import { loadPool, buildGame, fillable, forPlayers } from './builder.js?v=1796574879';
-import { createAudio, mountPanel } from './audio.js?v=1796574879';
+import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy } from './app.js?v=1796575290';
+import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML } from './render.js?v=1796575290';
+import { info } from './categories.js?v=1796575290';
+import { loadPool, buildGame, buildCustom, fillable, forPlayers } from './builder.js?v=1796575290';
+import { createAudio, mountPanel } from './audio.js?v=1796575290';
 
 await header();
 const user = await me();
@@ -11,7 +11,7 @@ const audio = createAudio('host');
 const main = document.getElementById('main');
 const $ = (s) => document.getElementById(s);
 
-if (!user || !['host', 'admin'].includes(user.role)) {
+if (!user || !['host', 'quizmaster', 'admin'].includes(user.role)) {
   main.innerHTML = `<h1>Host a game</h1><div class="panel empty"><p>Only hosts can open the host console.</p><p class="muted">${user ? 'Ask the admin to make you a host.' : 'Sign in first.'}</p></div>`;
   await new Promise(() => {}); // stop here; nothing below applies
 }
@@ -79,6 +79,10 @@ if (!id) {
 
 // ───────────────────────── state ─────────────────────────
 let game, st, secrets = null, players = [], pool = null, draft = null, channel = null;
+// Quizmasters can build from their own saved boards (My boards, patch 019)
+const isQM = ['quizmaster', 'admin'].includes(user?.role);
+let source = 'bank', myBoards = null, boardPick = '';
+const isMine = (cid) => String(cid || '').startsWith('qm:');
 let buzzWait = null, buzzTimer = null, finalTimer = null, finalAnswers = [], log = [];
 const answers = new Map(); // clue id -> clue (with answer) for this game
 const writers = new Map(); // user id -> name, for "Clue by" credits on player-written clues
@@ -98,6 +102,7 @@ async function loadAll() {
     const { data: cr } = await sb.from('clue_ratings').select('clue_id,rating').in('clue_id', ids);
     const rated = new Map((cr || []).map((r) => [r.clue_id, r.rating]));
     (cl || []).forEach((c) => { c.tier = clueTier(rated.get(c.id), c.pct).n; answers.set(c.id, c); });
+    for (const [cid, c] of Object.entries(secrets.custom || {})) answers.set(cid, { ...c, id: cid });   // written on My boards
   }
   players = await loadPlayers(id);
   await loadWriters();
@@ -204,6 +209,15 @@ function renderLobby() {
     render();
   });
   $('build')?.addEventListener('click', doBuild);
+  main.querySelectorAll('[data-src]').forEach((b) => b.addEventListener('click', async () => {
+    source = b.dataset.src; render();
+    if (source === 'mine' && !myBoards) {
+      const { data, error } = await sb.from('qm_boards').select('id,title,data').eq('owner', user.id).order('updated_at', { ascending: false });
+      if (error) toast(error.message, 'bad');
+      myBoards = data || []; boardPick ||= myBoards[0]?.id || ''; render();
+    }
+  }));
+  $('myboard')?.addEventListener('change', (e) => { boardPick = e.target.value; });
   $('start')?.addEventListener('click', startGame);
 }
 
@@ -211,7 +225,17 @@ let fill1 = null, fill2 = null;
 function buildControls() {
   fill1 ??= fillable(pool, 1); fill2 ??= fillable(pool, 2);
   const sel = (r, i, list) => `<select data-r="${r}" data-i="${i}" aria-label="Round ${r} category ${i + 1}"><option value="">Random</option>${list.map((n) => `<option>${esc(n)}</option>`).join('')}</select>`;
-  return `<p class="muted" style="margin:0">${pool.clues.length} clues loaded, ${pool.seen.size} already seen by you. Leave a slot on Random or pick a category.</p>
+  const pickSrc = isQM ? `<div class="tabs" role="tablist" aria-label="Board source" style="margin:0"><button role="tab" data-src="bank" aria-selected="${source === 'bank'}">From the bank</button><button role="tab" data-src="mine" aria-selected="${source === 'mine'}">From my boards</button></div>` : '';
+  if (isQM && source === 'mine') {
+    const ranked = game.mode === 'ranked' && !game.is_test;
+    if (ranked) return pickSrc + '<p class="muted" style="margin:0">Boards from My boards are for unranked games. Make an unranked game to use one.</p>';
+    if (!myBoards) return pickSrc + '<p class="muted" style="margin:0">Loading your boards…</p>';
+    if (!myBoards.length) return pickSrc + '<p class="muted" style="margin:0">You haven\'t saved any boards yet. Make one in <a href="boards.html" target="_blank" rel="noopener">My boards</a>.</p>';
+    return `${pickSrc}<label style="display:grid;gap:4px;max-width:420px">Your board<select id="myboard">${myBoards.map((b) => `<option value="${esc(b.id)}" ${b.id === boardPick ? 'selected' : ''}>${esc(b.title)}</option>`).join('')}</select></label>
+      <p class="muted" style="margin:0">Your written clues stay where you put them; empty rows and columns come from the bank (clues you've seen as host are skipped).</p>
+      <button class="btn primary" id="build" style="align-self:flex-start">${draft ? 'Rebuild board' : 'Build board'}</button>`;
+  }
+  return `${pickSrc}<p class="muted" style="margin:0">${pool.clues.length} clues loaded, ${pool.seen.size} already seen by you. Leave a slot on Random or pick a category.</p>
     <div><strong>Round one</strong><div class="row" style="margin-top:6px">${[0, 1, 2, 3, 4, 5].map((i) => sel(1, i, fill1)).join('')}</div></div>
     <div><strong>Round two</strong><div class="row" style="margin-top:6px">${[0, 1, 2, 3, 4, 5].map((i) => sel(2, i, fill2)).join('')}</div></div>
     <button class="btn primary" id="build" style="align-self:flex-start">${draft ? 'Rebuild board' : 'Build board'}</button>`;
@@ -220,7 +244,13 @@ function buildControls() {
 function doBuild() {
   const pick = (r) => [...main.querySelectorAll(`select[data-r="${r}"]`)].map((s) => s.value || null);
   try {
-    draft = buildGame(forPlayers(pool, seated().map((p) => p.user_id)), { round1: pick(1), round2: pick(2) });
+    const forTable = forPlayers(pool, seated().map((p) => p.user_id));
+    if (isQM && source === 'mine') {
+      boardPick = $('myboard')?.value || boardPick;
+      const b = myBoards.find((x) => x.id === boardPick);
+      if (!b) throw new Error('Pick one of your boards.');
+      draft = buildCustom(forTable, b.data || {}, b.id, user.id);
+    } else draft = buildGame(forTable, { round1: pick(1), round2: pick(2) });
     draft.clues.forEach((c, k) => answers.set(k, c));
     if (draft.final) answers.set(draft.final.id, draft.final);
   } catch (err) { toast(err.message, 'bad'); draft = null; }
@@ -250,9 +280,11 @@ async function startGame() {
   const own = [...draft.clues.values(), draft.final].find((c) => c?.suggested_by && writers.has(c.suggested_by));
   if (own) return toast(`${writers.get(own.suggested_by)} wrote a clue on this board. Build it again so they don't get their own clue.`, 'bad');
   const board = { round1: draft.round1, round2: draft.round2, final: draft.final.id };
-  const { error: e1 } = await sb.from('game_secrets').upsert({ game_id: id, board, daily_doubles: draft.dd });
+  const custom = draft.custom && Object.keys(draft.custom).length ? draft.custom : null;    // written on My boards
+  if (custom && game.mode === 'ranked' && !game.is_test) return toast('Boards from My boards are for unranked games.', 'bad');
+  const { error: e1 } = await sb.from('game_secrets').upsert({ game_id: id, board, daily_doubles: draft.dd, ...(custom ? { custom } : {}) });
   if (e1) return toast(e1.message, 'bad');
-  secrets = { board, daily_doubles: draft.dd };
+  secrets = { board, daily_doubles: draft.dd, custom };
   // Starting takes the ranked buy-ins; the database refuses if a seated player can't cover theirs.
   const { error: e2 } = await sb.from('games').update({ status: 'round1', started_at: new Date().toISOString() }).eq('id', id);
   if (e2) return toast(e2.message, 'bad');
@@ -341,7 +373,7 @@ function clueControls(c) {
   const buzzInfo = (buzzer ? `<div class="bar-buzz">${esc(buzzer.name)} buzzed${cl.reaction != null ? ` in ${cl.reaction} ms` : ''}</div>` : '')
     + (cl.said ? `<div class="bar-said">Typed: <strong>${esc(cl.said)}</strong></div>` : '');
   return {
-    bar: `<div class="bar-info">${ans}${buzzInfo}</div><div class="bar-btns">${btns}<button class="btn ghost sm" id="flag" title="Flag this clue as bad">Flag clue</button></div>`,
+    bar: `<div class="bar-info">${ans}${buzzInfo}</div><div class="bar-btns">${btns}${isMine(cl.id) ? '' : '<button class="btn ghost sm" id="flag" title="Flag this clue as bad">Flag clue</button>'}</div>`,
     visual: `<div class="clue-screen"><div class="clue-meta"><span>${esc(cl.category)}</span><span>${tierChip(cl.tier)}${cl.dd ? 'Daily Double' + (cl.wager != null ? ' · ' + gp(cl.wager) : '') : gp(cl.value)}</span></div>
       <div class="clue-text">${esc(c?.clue || '')}</div>
       ${st.phase === 'reveal' && c ? `<div class="clue-answer">${esc(c.answer)}</div>${creditHTML(cl.by)}` : ''}${timerHTML(st)}</div>` };
@@ -393,7 +425,7 @@ async function pickCell(col, row) {
   const dd = secrets.daily_doubles['round' + st.round].some(([x, y]) => x === col && y === row);
   const clue = { id: cid, col, row, value: st.values[row], category: st.categories[col], dd, tier: c.tier, locked: [], buzz_seat: null,
     text: dd ? null : displayText(c), media_url: c.media?.audio ? clipUrl(c.media.audio) : null, answer: null };
-  if (!game.is_test) sb.rpc('record_served', { p_clues: [cid] }).then(() => {});
+  if (!game.is_test && !isMine(cid)) sb.rpc('record_served', { p_clues: [cid] }).then(() => {});
   event('pick', { col, row, dd, round: st.round }, cid);
   note(`${st.categories[col]} for ${gp(st.values[row])}${dd ? ' (Daily Double)' : ''}`);
   audio.fx(dd ? 'dd' : 'pick');
@@ -641,7 +673,7 @@ function judgeList(elig, row) {
 function wireFinal() {
   $('fclue')?.addEventListener('click', async () => {
     const fc = answers.get(secrets.board.final);
-    if (!game.is_test) sb.rpc('record_served', { p_clues: [fc.id] }).then(() => {});
+    if (!game.is_test && !isMine(fc.id)) sb.rpc('record_served', { p_clues: [fc.id] }).then(() => {});
     await save({ phase: 'final_clue', final: { ...st.final, text: fc.clue }, timer: { id: 'f' + Date.now(), kind: 'final', ms: 30000 } });
     setTimeout(async () => { audio.fx('locked'); await save({ final: { ...st.final, locked: true }, timer: null }); await pollFinal(); }, 30500);
   });
@@ -680,7 +712,7 @@ async function tiebreak() {
   const c = cands[Math.floor(Math.random() * cands.length)];
   answers.set(c.id, c);
   await loadWriters();
-  if (!game.is_test) sb.rpc('record_served', { p_clues: [c.id] }).then(() => {});
+  if (!game.is_test && !isMine(c.id)) sb.rpc('record_served', { p_clues: [c.id] }).then(() => {});
   // The answer stays on the host's side; public_state is readable by everyone.
   await save({ phase: 'tiebreak', tiebreak: { id: c.id, text: c.clue, category: c.category } });
 }

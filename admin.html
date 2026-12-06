@@ -8,15 +8,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796574879">
+<link rel="stylesheet" href="css/style.css?v=1796575290">
 <title>OSRS Jeopardy · Admin</title>
 </head>
 <body>
 <header id="top"></header>
 <main class="wrap" style="padding-top:20px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
 <script type="module">
-import { sb, header, me, esc, toast, avatar, clipUrl, statusChip, BIN, fmtDate, gp, parseGP } from './js/app.js?v=1796574879';
-import { FINAL_SONG } from './js/audio.js?v=1796574879';
+import { sb, header, me, esc, toast, avatar, clipUrl, statusChip, BIN, fmtDate, gp, parseGP } from './js/app.js?v=1796575290';
+import { FINAL_SONG } from './js/audio.js?v=1796575290';
 await header();
 const user = await me();
 const main = document.getElementById('main');
@@ -148,7 +148,7 @@ if (!user || user.role !== 'admin') {
     $('people').innerHTML = (data || []).map((p) => `<tr><td><a href="profile.html?id=${p.id}" style="color:var(--ink)">${avatar(p.avatar_url, p.username, 24)} ${esc(p.username)}</a></td>
       <td><form class="row" data-rename="${p.id}" style="gap:6px;flex-wrap:nowrap"><input type="text" maxlength="32" required value="${esc(p.username)}" aria-label="Display name for ${esc(p.username)}" style="width:200px"><button class="btn ghost sm">Save</button></form></td>
       <td><select data-role="${p.id}" aria-label="Role for ${esc(p.username)}" ${p.id === user.id ? 'disabled' : ''}>
-        ${['player', 'host', 'admin'].map((r) => `<option ${r === p.role ? 'selected' : ''}>${r}</option>`).join('')}</select></td></tr>`).join('');
+        ${['player', 'host', 'quizmaster', 'admin'].map((r) => `<option ${r === p.role ? 'selected' : ''}>${r}</option>`).join('')}</select></td></tr>`).join('');
     document.querySelectorAll('[data-rename]').forEach((f) => f.addEventListener('submit', async (e) => {
       e.preventDefault();
       const { error } = await sb.rpc('admin_set_name', { p_user: f.dataset.rename, p_name: f.querySelector('input').value });

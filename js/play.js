@@ -1,10 +1,10 @@
 // Contestant page, spectator page and big-board view (?view=board) for one game.
-import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796574879';
-import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, resultCards, gameLogStats, payoutNowHTML } from './render.js?v=1796574879';
-import { createAudio, mountPanel } from './audio.js?v=1796574879';
-import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796574879';
-import { createStage } from './stage.js?v=1796574879';
-import { portrait } from './character.js?v=1796574879';
+import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796575290';
+import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, resultCards, gameLogStats, payoutNowHTML } from './render.js?v=1796575290';
+import { createAudio, mountPanel } from './audio.js?v=1796575290';
+import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796575290';
+import { createStage } from './stage.js?v=1796575290';
+import { portrait } from './character.js?v=1796575290';
 
 const id = qs('id');
 const bigBoard = qs('view') === 'board';
