@@ -1101,3 +1101,5 @@ body.contestant .podium { flex: 0 1 260px; min-width: 150px; }
 .shoptry .kitlist { max-height: 110px; }
 
 .clue-also { margin-top: 6px; font-family: Inter, system-ui, sans-serif; font-weight: 700; font-size: clamp(14px, 2.4vh, 26px); color: var(--gold); opacity: .85; text-transform: none; }
+
+.shoptry .trystage { flex: 1 0 300px; }

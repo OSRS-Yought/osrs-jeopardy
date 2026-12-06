@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796585088">
+<link rel="stylesheet" href="css/style.css?v=1796585676">
 <title>OSRS Jeopardy · Store</title>
 </head>
 <body>
@@ -16,7 +16,7 @@
 <main class="wrap" style="padding-top:12px;padding-bottom:6px" id="main"><p class="muted">Loading…</p></main>
 <footer class="wrap credit muted">Item pictures from the <a href="https://oldschool.runescape.wiki/">Old School RuneScape Wiki</a>. Created using intellectual property belonging to Jagex Limited under the terms of Jagex's Fan Content Policy. This content is not endorsed by or affiliated with Jagex.</footer>
 <script type="module">
-import { sb, header, me, esc, gp, toast, signIn, myBank } from './js/app.js?v=1796585088';
+import { sb, header, me, esc, gp, toast, signIn, myBank } from './js/app.js?v=1796585676';
 await header();
 const main = document.getElementById('main');
 const user = await me();
@@ -142,7 +142,9 @@ async function run() {
       baseLook = myChar ? await lookFromRow(sb, myChar) : { body: 0, kits: {}, colors: [], equipped: {}, hides: {} };
       const box = $('trystage'), r = box.getBoundingClientRect(), cv = document.createElement('canvas');
       box.appendChild(cv);
-      view = await m.CharView.create(cv, { width: Math.round(r.width), height: Math.round(r.height), turn: true, camY: 100, aimY: 96, camZ: Math.max(560, 760 * 400 / r.height) });
+      // the camera backs off just enough to fit a whole character (and a long weapon) in whatever shape the panel has
+      const frame = (w, h) => { const fov = 24, t = Math.tan(fov / 2 * Math.PI / 180); return { fov, camY: 100, aimY: 98, camZ: Math.max(122 / t, 92 / (t * (w / h))) }; };
+      view = await m.CharView.create(cv, { width: Math.round(r.width), height: Math.round(r.height), turn: true, frame });
       await view.set(baseLook);
       // the panel's text can grow (a kit's list) or the window can change: keep the picture's shape, never stretch it
       new ResizeObserver(() => { const b = box.getBoundingClientRect(); view.resize(Math.round(b.width), Math.round(b.height)); }).observe(box);
