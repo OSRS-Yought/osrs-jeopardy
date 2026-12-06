@@ -1,5 +1,5 @@
 // Draws the public game state. Shared by the contestant page, the big board and the host console.
-import { esc, gp, avatar, timeLeft, crown, TIERS, tierBadge, tierOf, STAKES, stakeOf, rankedPayouts, UNRANKED_WIN, UNRANKED_PLAY } from './app.js?v=1796599558';
+import { esc, gp, handScale, avatar, timeLeft, crown, TIERS, tierBadge, tierOf, STAKES, stakeOf, rankedPayouts, UNRANKED_WIN, UNRANKED_PLAY } from './app.js?v=1796600755';
 
 // pick: the square the player in control locked in ({ col, row }, from games.board_pick); pickable: this is that
 // player's own board, so squares are buttons (data-pcol); pending: their first click, waiting for the second.
@@ -100,17 +100,22 @@ export function finalHTML(st, players) {
       <div class="clue-text">${esc(f.text)}</div>${f.locked ? '<p style="margin-top:16px;font-weight:700">Time\'s up</p>' : ''}${timerHTML(st)}</div>`;
   }
   if (st.phase === 'final_reveal' || st.phase === 'done') {
-    const rev = f.reveal || [];
-    return `<div class="panel"><h2>${esc(f.category)}</h2><p class="clue-text" style="font-size:22px">${esc(f.text || '')}</p>
+    // player by player (host.js finalStep): the latest answer in the spotlight, earlier ones in a strip below
+    const rev = f.reveal || [], spot = st.phase === 'final_reveal' ? rev[rev.length - 1] : null, earlier = spot ? rev.slice(0, -1) : rev;
+    const nameOf = (seat) => players.find((x) => x.seat === seat)?.name || 'Seat ' + seat;
+    const scoreOf = (seat) => players.find((x) => x.seat === seat)?.score;
+    // a typed answer is written out in that player's hand (app.js handFor), so it lands like a drawn one
+    const handOf = (seat) => players.find((x) => x.seat === seat)?.hand;
+    const written = (r, big) => `${r.drawing ? `<img src="${esc(r.drawing)}" alt="${esc(nameOf(r.seat) + "'s written answer")}">` : ''}${r.answer && !r.drawing
+      ? `<p class="fr-hand${big ? ' big' : ''}" style="font-family:'${esc(handOf(r.seat) || 'Caveat')}', cursive;--hs:${handScale(handOf(r.seat))}">${esc(r.answer)}</p>`
+      : r.answer ? `<p class="fr-typed${big ? ' big' : ''}">${esc(r.answer)}</p>` : ''}${!r.drawing && !r.answer ? '<p class="muted fr-typed">No answer</p>' : ''}`;
+    const verdict = (r) => r.correct == null ? '' : `<p class="fr-verdict ${r.correct ? 'ok' : 'bad'}">${r.correct ? 'Correct' : 'Wrong'} · ${r.correct ? '+' : '−'}${gp(r.wager || 0)}${scoreOf(r.seat) != null ? ` · now ${gp(scoreOf(r.seat))}` : ''}</p>`;
+    const upNext = st.phase === 'final_reveal' && !spot ? `<p class="muted" style="font-size:20px;margin-top:18px">Here come the answers, lowest score first…</p>` : '';
+    return `<div class="panel final-rev"><h2>${esc(f.category)}</h2><p class="clue-text" style="font-size:22px">${esc(f.text || '')}</p>
       ${f.answer ? `<p class="clue-answer" style="font-size:26px">${esc(f.answer)}</p>${f.also ? `<p class="clue-also">Also right: ${esc(f.also)}</p>` : ''}${creditHTML(f.by)}` : ''}
-      <div class="final-grid">${rev.map((r) => {
-        const p = players.find((x) => x.seat === r.seat);
-        return `<div class="final-card"><div class="pname" style="font-weight:700">${esc(p?.name || 'Seat ' + r.seat)}</div>
-          ${r.drawing ? `<img src="${esc(r.drawing)}" alt="${esc((p?.name || '') + "'s written answer")}">` : ''}
-          ${r.answer ? `<p style="font-size:20px;margin:8px 0">${esc(r.answer)}</p>` : ''}
-          ${r.correct == null ? '' : `<p style="font-weight:700;color:${r.correct ? 'var(--ok)' : 'var(--bad)'}">${r.correct ? 'Correct' : 'Wrong'} · wagered ${gp(r.wager || 0)}</p>`}
-        </div>`;
-      }).join('')}</div>${st.tiebreak?.answer ? `<div style="margin-top:16px">${tiebreakHTML(st.tiebreak, players, st)}</div>` : ''}</div>`;
+      ${upNext}${spot ? `<div class="fr-spot${spot.correct == null ? '' : spot.correct ? ' ok' : ' bad'}"><div class="fr-name">${esc(nameOf(spot.seat))}</div>${written(spot, true)}${spot.correct == null ? '<p class="fr-verdict wait">…</p>' : verdict(spot)}</div>` : ''}
+      ${earlier.length ? `<div class="final-grid${spot ? ' fr-strip' : ''}">${earlier.map((r) => `<div class="final-card"><div class="pname" style="font-weight:700">${esc(nameOf(r.seat))}</div>${written(r)}${verdict(r)}</div>`).join('')}</div>` : ''}
+      ${st.tiebreak?.answer ? `<div style="margin-top:16px">${tiebreakHTML(st.tiebreak, players, st)}</div>` : ''}</div>`;
   }
   return '';
 }

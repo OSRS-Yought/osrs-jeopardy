@@ -3,15 +3,16 @@
 // (read from score changes, so Daily Doubles and the Final reveal react too); the host nods Yes or shakes No.
 // Each character stands behind the prototype's 3D podium (js/podium.js) in its own canvas; the canvases persist
 // between updates, and only the podium screens and lights change.
-import { esc, gp, avatar, CROWN, tierOf } from './app.js?v=1796599558';
-import { CharView, lookFromRow } from './character.js?v=1796599558';
-import { buildPodium, PODIUM } from './podium.js?v=1796599558';
+import { esc, gp, avatar, CROWN, tierOf, handFor } from './app.js?v=1796600755';
+import { CharView, lookFromRow } from './character.js?v=1796600755';
+import { buildPodium, PODIUM } from './podium.js?v=1796600755';
 
 const EMOTE = { buzz: 864, right: 862, wrong: 860, yes: 855, no: 856, clap: 865, dance: 866, joy: 2109 };
 const PLACE = ['', '1st', '2nd', '3rd', '4th', '5th', '6th'], PLACE_COLOR = ['', '#ffd84a', '#e6ecf5', '#f0a868', '#fff', '#fff', '#fff'];
 const DEFAULT_LOOK = { body: 0, kits: {}, colors: [], equipped: {}, hides: {} };
 
-export function createStage(el, { sb, hostId }) {
+export function createStage(el, { sb, hostId, gameId = '' }) {
+  const hostHand = hostId ? handFor(gameId + hostId) : null;
   let built = '', views = new Map(), hostView = null, prevScores = null, prevBuzz = '', hostName = '';
   const looks = new Map();        // user id -> Promise<look>
   const lookOf = (uid) => {
@@ -21,7 +22,7 @@ export function createStage(el, { sb, hostId }) {
   };
   let hostPodium = null;
   if (hostId) sb.from('profiles').select('username').eq('id', hostId).maybeSingle().then(({ data }) => {
-    hostName = data?.username || ''; hostPodium?.setName(hostName);
+    hostName = data?.username || ''; hostPodium?.setName(hostName, hostHand);
   });
 
   // a character in a slot; falls back to the Discord picture where WebGL isn't available
@@ -63,7 +64,7 @@ export function createStage(el, { sb, hostId }) {
       views.set(p.seat, x);
       mount(slot, p.user_id, `${avatar(p.avatar_url, p.name, 96)}<span class="pod-fb-name">${esc(p.name)}</span><span class="pod-fb-score"></span>`, x.podium).then((v) => { x.view = v; fit(); });
     }
-    hostPodium = buildPodium({ host: true }); hostPodium.setScore('HOST'); hostPodium.setName(hostName);
+    hostPodium = buildPodium({ host: true }); hostPodium.setScore('HOST'); hostPodium.setName(hostName, hostHand);
     if (hostId) mount(el.querySelector('.lectern'), hostId, '', hostPodium).then((v) => { hostView = v; fit(); });
   }
 
@@ -118,7 +119,7 @@ export function createStage(el, { sb, hostId }) {
       // next clue, gold = answering, green / red for a moment after a right / wrong answer; resigned stays dark.
       x.slot.querySelector('.pod-tag').textContent = '';
       const f = flash.get(p.seat), flashing = f && f.until > Date.now() ? f.color : null;
-      x.podium.setName(p.name); x.podium.setScore(gp(p.score));
+      x.podium.setName(p.name, p.hand); x.podium.setScore(gp(p.score));
       x.podium.light(p.resigned_at ? false : flashing || (answering || (done && p.seat === st.winner_seat) ? 'gold'
         : st.control_seat === p.seat && st.phase === 'board' ? 'pick' : false));
       const card = done && ending?.get(p.user_id);

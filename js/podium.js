@@ -3,6 +3,7 @@
 // (score, the name in handwriting, a blank lower screen), a glass counter with a silver edge and a lit base.
 // Buzzing in turns the bars and base gold and brings a warm light up on the front.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js';
+import { handScale, loadHand } from './app.js?v=1796600755';
 
 export const PODIUM = { W: 150, H: 84, D: 54, B: 8, TOP: 8 + 84 + 3.5 };   // game units, like the character
 
@@ -49,9 +50,9 @@ export function buildPodium({ host = false } = {}) {
     fitFont(x, text, '800 {}px "Arial Black", Arial, sans-serif', host ? 64 : 92, w - 40);
     x.fillStyle = '#000'; x.fillText(text, w / 2 + 6, h / 2 + 8);
     x.fillStyle = host ? '#f5bd1f' : /^[-−]/.test(text) ? '#ff8a8a' : '#fff'; x.fillText(text, w / 2, h / 2 + 2); });
-  const name = screenTexture(512, 280, (x, w, h, text) => { blueScreen(x, w, h);
+  const name = screenTexture(512, 280, (x, w, h, text, hand) => { blueScreen(x, w, h);
     x.textAlign = 'center'; x.textBaseline = 'middle';
-    fitFont(x, text, '{}px "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive', 88, w - 40);
+    fitFont(x, text, `{}px ${hand ? `"${hand}", ` : ''}"Segoe Print", "Bradley Hand", "Comic Sans MS", cursive`, Math.round(88 * handScale(hand)), w - 40);
     x.fillStyle = '#fff'; x.fillText(text, w / 2, h / 2 + 4); });
   // the lower screen: the player's hiscores crown and tier badge during a game; their place at the end
   const lower = screenTexture(512, 144, (x, w, h, what = {}) => { blueScreen(x, w, h);
@@ -106,7 +107,9 @@ export function buildPodium({ host = false } = {}) {
       bar.color.set(L ? L[0] : IDLE_BAR); glow.color.set(L ? L[1] : IDLE_GLOW); warm.color.set(L ? L[2] : 0xffc93a); warm.intensity = L ? L[3] : 0;
     },
     setScore: (t) => score.redraw(t),
-    setName: (t) => name.redraw(t),
+    setName: (t, hand) => {   // the font downloads on first use: draw with the fallback, then again once it's in
+      const ok = !hand || !document.fonts?.check || document.fonts.check(`40px "${hand}"`);
+      name.redraw(t, hand, ok); if (!ok) loadHand(hand).then(() => name.redraw(t, hand, true)); },
     setLower: (what) => lower.redraw(what || {}),
   };
 }

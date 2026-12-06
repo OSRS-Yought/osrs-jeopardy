@@ -1,6 +1,6 @@
 // Shared helpers: Supabase client, sign-in, header, formatting.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796599558';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796600755';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
@@ -128,7 +128,7 @@ export async function header() {
   el.querySelector('#signout')?.addEventListener('click', signOut);
   // collection log pop-ups for your own drops (not on the stream view, which shows everyone's for its game)
   // started a moment after the page loads, so its live connection never competes with the page's own first requests
-  if (p && !document.body.classList.contains('bigboard')) setTimeout(() => import('./drops.js?v=1796599558').then((m) => m.watchMyDrops(p.id)).catch(() => {}), 2500);
+  if (p && !document.body.classList.contains('bigboard')) setTimeout(() => import('./drops.js?v=1796600755').then((m) => m.watchMyDrops(p.id)).catch(() => {}), 2500);
   if (p) myBank().then((b) => { const w = el.querySelector('#who-bank'); if (w && b != null) { w.hidden = false; w.title = 'Your bank'; w.innerHTML = `<span class="sr-only">Bank </span>${gp(b)}`; } });
 }
 
@@ -174,12 +174,21 @@ export async function gameChannel(id, handlers = {}) {
   return ch;
 }
 
+// Handwriting for podium names and typed Final answers: each player gets one "hand" per game,
+// picked by hashing the game and player ids so every screen agrees. (Google Fonts; loaded on first use.)
+export const HANDS = ['Caveat', 'Kalam', 'Patrick Hand', 'Shadows Into Light', 'Indie Flower', 'Gochi Hand',
+  'Permanent Marker', 'Covered By Your Grace', 'Nanum Pen Script', 'Gloria Hallelujah'];
+const HAND_SCALE = { 'Caveat': 1.15, 'Nanum Pen Script': 1.3, 'Covered By Your Grace': 1.2, 'Shadows Into Light': 1.05, 'Permanent Marker': 0.85, 'Gloria Hallelujah': 0.85 };
+export const handScale = (f) => HAND_SCALE[f] || 1;
+export function handFor(key) { let h = 2166136261; for (const c of String(key)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return HANDS[(h >>> 0) % HANDS.length]; }
+export const loadHand = (f) => (document.fonts?.load ? document.fonts.load(`40px "${f}"`).catch(() => []) : Promise.resolve([]));
+
 export async function loadPlayers(gameId) {
   const cols = 'user_id, seat, score, correct_count, wrong_count, buzz_count, best_reaction_ms, final_correct, profiles(username, avatar_url)';
   let { data, error } = await sb.from('game_players').select(cols + ', resigned_at').eq('game_id', gameId).order('joined_at');
   if (error) ({ data, error } = await sb.from('game_players').select(cols).eq('game_id', gameId).order('joined_at'));   // before patches 014/016: no resigned_at
   if (error) throw error;
-  return (data || []).map((r) => ({ ...r, name: r.profiles?.username || 'Player', avatar_url: r.profiles?.avatar_url }));
+  return (data || []).map((r) => ({ ...r, name: r.profiles?.username || 'Player', avatar_url: r.profiles?.avatar_url, hand: handFor(gameId + r.user_id) }));
 }
 
 /** Countdown helper: returns ms left for a timer object {started, ms} using local receipt time. */

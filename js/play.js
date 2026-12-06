@@ -1,10 +1,10 @@
 // Contestant page, spectator page and big-board view (?view=board) for one game.
-import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796599558';
-import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, resultCards, gameLogStats, payoutNowHTML } from './render.js?v=1796599558';
-import { createAudio, mountPanel } from './audio.js?v=1796599558';
-import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796599558';
-import { createStage } from './stage.js?v=1796599558';
-import { portrait } from './character.js?v=1796599558';
+import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796600755';
+import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, resultCards, gameLogStats, payoutNowHTML } from './render.js?v=1796600755';
+import { createAudio, mountPanel } from './audio.js?v=1796600755';
+import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796600755';
+import { createStage } from './stage.js?v=1796600755';
+import { portrait } from './character.js?v=1796600755';
 
 const id = qs('id');
 const bigBoard = qs('view') === 'board';
@@ -161,7 +161,7 @@ function render() {
   }
   resultsCycle(st.phase === 'done');
   if (!bigBoard && mySeat() && st.phase === 'board' && ['round1', 'round2'].includes(game.status)) gameTour();
-  if (bigBoard) (stage3d ||= createStage($('podiums'), { sb, hostId: game.host_id })).update(players, st, { crownMap, ratings,
+  if (bigBoard) (stage3d ||= createStage($('podiums'), { sb, hostId: game.host_id, gameId: game.id })).update(players, st, { crownMap, ratings,
     show: game.status !== 'lobby' && players.some((p) => p.seat), ending: st.phase === 'done' && results ? resultCards(st, players, results) : null });
   else { $('podiums').innerHTML = game.status === 'lobby' || st.phase === 'done' ? '' : podiumsHTML(players, st, { crownMap, links: true, ratings, portraits }); loadPortraits(); }
   renderMe();
@@ -175,7 +175,7 @@ function render() {
 let tourStarted = false;
 function gameTour() {
   if (tourStarted) return; tourStarted = true;
-  import('./tour.js?v=1796599558').then(({ runTour }) => runTour('game', [
+  import('./tour.js?v=1796600755').then(({ runTour }) => runTour('game', [
     { el: '#stage', title: 'The board', text: 'Six categories, five clues each, worth more further down. Whoever is in control picks the next square. When it\'s you, click a square, then click it again to lock it in.' },
     { el: '#me', title: 'Buzz in', text: 'When a clue is read, the buzzer appears down here and lights up when it\'s open. Tap it or press Space. Buzzing too early locks you out for a quarter of a second.' },
     { el: '#podiums', title: 'Answer and score', text: 'The first to buzz answers, out loud in voice or in the box that appears if you\'re not in voice. A right answer adds the clue\'s value; a wrong one takes it away.' },
@@ -471,6 +471,7 @@ function sounds(before, now) {
   if (now.phase === 'final_clue' && before.phase !== 'final_clue') audio.startSong();
   if ((now.final?.locked && !before.final?.locked) || (before.phase === 'final_clue' && now.phase !== 'final_clue')) { audio.stopSong(); if (now.final?.locked) audio.fx('locked'); }
   if (now.phase === 'final_reveal' && before.phase !== 'final_reveal') audio.fx('reveal');
+  else if (now.phase === 'final_reveal' && (now.final?.reveal?.length || 0) > (before.final?.reveal?.length || 0)) audio.fx('reveal');
   if (now.phase === 'done' && before.phase !== 'done') audio.fx('gameOver');
 }
 

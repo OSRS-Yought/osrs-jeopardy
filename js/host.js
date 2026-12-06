@@ -1,9 +1,9 @@
 // Host console: create a game, seat players, build the board, then run it.
-import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy } from './app.js?v=1796599558';
-import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML, eventHTML } from './render.js?v=1796599558';
-import { info } from './categories.js?v=1796599558';
-import { loadPool, buildGame, buildCustom, fillable, forPlayers } from './builder.js?v=1796599558';
-import { createAudio, mountPanel } from './audio.js?v=1796599558';
+import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy } from './app.js?v=1796600755';
+import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML, eventHTML, finalHTML } from './render.js?v=1796600755';
+import { info } from './categories.js?v=1796600755';
+import { loadPool, buildGame, buildCustom, fillable, forPlayers } from './builder.js?v=1796600755';
+import { createAudio, mountPanel } from './audio.js?v=1796600755';
 
 await header();
 const user = await me();
@@ -685,10 +685,20 @@ function finalControls() {
     const ready = elig.every((p) => f.judged?.[p.seat] != null);
     return {
       bar: `<div class="bar-info">${ansLine}</div><div class="bar-btns">${f.locked
-        ? `<button class="btn primary" id="freveal" ${ready ? '' : 'disabled'}>Reveal answers and apply wagers</button>`
+        ? `<button class="btn primary" id="freveal" ${ready ? '' : 'disabled'}>${ready ? 'Start the reveal' : 'Judge every answer first'}</button>`
         : '<span class="muted">Answers lock when the timer runs out.</span>'}</div>`,
       visual: `<div class="clue-screen final-host"><div class="clue-meta"><span>${esc(f.category)}</span><span>${tierChip(f.tier)}Final</span></div>
         <div class="clue-text">${esc(fc.clue)}</div>${timerHTML(st)}</div>${f.locked ? judgeList(elig, row) : ''}` };
+  }
+  if (st.phase === 'final_reveal' && revealNext()) {
+    const nx = revealNext(), p = bySeat(nx.seat), a = row(p);
+    const verdict = f.judged?.[nx.seat];
+    const order = (f.order || []).map((seat) => { const e = (f.reveal || []).find((r) => r.seat === seat), q = bySeat(seat);
+      return `<li>${esc(q?.name || 'Seat ' + seat)} <span class="muted">· ${e?.correct != null ? (e.correct ? 'right' : 'wrong') + ' · ' + gp(e.wager) : e ? 'answer up' : 'waiting'}</span></li>`; }).join('');
+    return {
+      bar: `<div class="bar-info"><div><strong>Final reveal</strong> · ${esc(p?.name || '')}${nx.step === 'verdict' ? ` was judged <strong style="color:${verdict ? 'var(--ok)' : 'var(--bad)'}">${verdict ? 'right' : 'wrong'}</strong> · wagered ${gp(a.final_wager || 0)}` : ' is next'}</div>${ansLine}</div>
+        <div class="bar-btns"><button class="btn primary" id="fstep">${nx.step === 'answer' ? `Show ${esc(p?.name || 'their')}'s answer` : `Show the verdict (${verdict ? 'right' : 'wrong'})`}</button></div>`,
+      visual: `${finalHTML(st, players)}<div class="panel stack" style="margin-top:14px"><h2 style="margin:0">Reveal order</h2><p class="muted" style="margin:0">Lowest score first, like the show.</p><ol>${order}</ol></div>` };
   }
   if (st.phase === 'final_reveal' || st.phase === 'done' || st.phase === 'tiebreak') {
     const ranked = active().slice().sort((a, b) => b.score - a.score);
@@ -697,7 +707,7 @@ function finalControls() {
       bar: `<div class="bar-info"><strong>${st.phase === 'done' ? 'Game over.' : 'Final results are up.'}</strong>
           ${st.phase === 'done' ? `<span class="muted">${game.is_test ? 'Test game: nothing was saved to the hiscores.' : 'Scores are on the hiscores.'}</span>` : ''}</div>
         <div class="bar-btns">${st.phase === 'done' ? '' : `${tie ? '<button class="btn ghost" id="tiebreak">Tie: pick a tiebreaker clue</button>' : ''}<button class="btn primary" id="finish">${game.is_test ? 'Finish test game' : 'Finish and save to hiscores'}</button>`}</div>`,
-      visual: `<div class="panel stack"><h2 style="margin:0">${st.phase === 'done' ? 'Final scores' : 'Standings'}</h2>
+      visual: `${st.final?.reveal ? finalHTML({ ...st, tiebreak: null }, players) : ''}<div class="panel stack"${st.final?.reveal ? ' style="margin-top:14px"' : ''}><h2 style="margin:0">${st.phase === 'done' ? 'Final scores' : 'Standings'}</h2>
         <ol>${ranked.map((p) => `<li>${esc(p.name)} · ${gp(p.score)}${st.winner_seat === p.seat ? ' · winner' : ''}</li>`).join('')}</ol>
         ${st.tiebreak ? `<div class="panel" style="background:var(--line)"><div>${esc(st.tiebreak.text)}</div><div class="bar-ans"><span class="muted">Answer</span> <span class="a">${esc(answers.get(st.tiebreak.id)?.answer || '')}</span>${creditNote(answers.get(st.tiebreak.id))}</div>
           <p>First tied player to answer right wins.</p><div class="ctrl">${ranked.filter((p) => p.score === ranked[0].score).map((p) => `<button class="btn good" data-tbwin="${p.seat}">${esc(p.name)} wins it</button>`).join('')}</div></div>` : ''}</div>` };
@@ -724,6 +734,7 @@ function wireFinal() {
   main.querySelectorAll('[data-fj]').forEach((b) => b.addEventListener('click', () =>
     save({ final: { ...st.final, judged: { ...(st.final.judged || {}), [b.dataset.fj]: b.dataset.v === '1' } } })));
   $('freveal')?.addEventListener('click', finalReveal);
+  $('fstep')?.addEventListener('click', (e) => { e.currentTarget.disabled = true; finalStep(); });
   $('finish')?.addEventListener('click', finish);
   $('tiebreak')?.addEventListener('click', tiebreak);
   main.querySelectorAll('[data-tbwin]').forEach((b) => b.addEventListener('click', async () => {
@@ -732,21 +743,44 @@ function wireFinal() {
     await save({ winner_seat: +b.dataset.tbwin, tiebreak: { ...st.tiebreak, answer: c?.answer || '', by: byOf(c) } }); finish(); }));
 }
 
+// The Final reveal goes player by player, lowest score first (like the show):
+// show their written answer, then the verdict (their wager lands then), then the next player; standings come last.
+function revealNext() {
+  const f = st.final || {}, rev = f.reveal || [], last = rev[rev.length - 1];
+  if (last && last.correct == null) return { seat: last.seat, step: 'verdict' };
+  const seat = (f.order || []).find((x) => !rev.some((r) => r.seat === x));
+  return seat ? { seat, step: 'answer' } : null;
+}
+
 async function finalReveal() {
   clearInterval(finalTimer);
-  const fc = answers.get(secrets.board.final);
-  const reveal = [];
-  for (const p of active().filter((x) => st.final.eligible.includes(x.seat))) {
-    const a = finalAnswers.find((x) => x.user_id === p.user_id) || {};
-    const right = st.final.judged[p.seat];
-    const w = a.final_wager || 0;
-    await setScore(p, right ? w : -w, right ? { correct_count: 1 } : { wrong_count: 1 });
-    await sb.from('game_players').update({ final_correct: right }).eq('game_id', id).eq('user_id', p.user_id);
-    event('final_judge', { right, wager: w }, fc.id, p.user_id);
-    reveal.push({ seat: p.seat, answer: a.final_answer, drawing: a.final_drawing, wager: w, correct: right });
-  }
+  await pollFinal(); clearInterval(finalTimer);   // the latest answers, then stop polling
+  const order = active().filter((x) => st.final.eligible.includes(x.seat))
+    .sort((a, b) => a.score - b.score || b.seat - a.seat).map((p) => p.seat);
   audio.fx('reveal');
-  await save({ phase: 'final_reveal', final: { ...st.final, reveal, answer: fc.answer, also: alsoOf(fc), by: byOf(fc) } });
+  await save({ phase: 'final_reveal', final: { ...st.final, order, reveal: [], answer: null } });
+}
+
+async function finalStep() {
+  const nx = revealNext(); if (!nx) return;
+  const fc = answers.get(secrets.board.final), p = bySeat(nx.seat);
+  const a = finalAnswers.find((x) => x.user_id === p.user_id) || {};
+  const rev = [...(st.final.reveal || [])];
+  if (nx.step === 'answer') {
+    rev.push({ seat: p.seat, answer: a.final_answer || null, drawing: a.final_drawing || null });
+    audio.fx('reveal');
+    return save({ final: { ...st.final, reveal: rev } });
+  }
+  const right = !!st.final.judged[p.seat], w = a.final_wager || 0;
+  await setScore(p, right ? w : -w, right ? { correct_count: 1 } : { wrong_count: 1 });
+  await sb.from('game_players').update({ final_correct: right }).eq('game_id', id).eq('user_id', p.user_id);
+  event('final_judge', { right, wager: w }, fc.id, p.user_id);
+  rev[rev.length - 1] = { ...rev[rev.length - 1], wager: w, correct: right };
+  const lastOne = !(st.final.order || []).some((x) => !rev.some((r) => r.seat === x));
+  // the right answer comes out with the first correct response, or after the last player
+  const out = right || lastOne || st.final.answer;
+  await save({ final: { ...st.final, reveal: rev, ...(out ? { answer: fc.answer, also: alsoOf(fc), by: byOf(fc) } : {}) },
+               last: { kind: right ? 'right' : 'wrong', n: (st.last?.n || 0) + 1 } });
 }
 
 async function tiebreak() {
