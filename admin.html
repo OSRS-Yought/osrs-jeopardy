@@ -8,15 +8,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796575290">
+<link rel="stylesheet" href="css/style.css?v=1796575934">
 <title>OSRS Jeopardy · Admin</title>
 </head>
 <body>
 <header id="top"></header>
 <main class="wrap" style="padding-top:20px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
 <script type="module">
-import { sb, header, me, esc, toast, avatar, clipUrl, statusChip, BIN, fmtDate, gp, parseGP } from './js/app.js?v=1796575290';
-import { FINAL_SONG } from './js/audio.js?v=1796575290';
+import { sb, header, me, esc, toast, avatar, clipUrl, statusChip, BIN, fmtDate, gp, parseGP } from './js/app.js?v=1796575934';
+import { FINAL_SONG } from './js/audio.js?v=1796575934';
 await header();
 const user = await me();
 const main = document.getElementById('main');
@@ -25,7 +25,7 @@ if (!user || user.role !== 'admin') {
   main.innerHTML = '<p>Admins only.</p>';
 } else {
   main.innerHTML = `<h1>Admin</h1>
-  <nav class="jump" aria-label="Admin sections"><a href="#a-bank">Clue bank</a><a href="#a-store">Store catalogue</a><a href="#a-clips">Music clips</a><a href="#a-song">Final song</a><a href="#a-games">Games</a><a href="#a-players">Players</a><a href="#a-money">Player money</a><a href="#a-buzz">Buzz check</a><a href="#a-sugg">Suggested clues</a><a href="#a-flags">Flagged clues</a></nav>
+  <nav class="jump" aria-label="Admin sections"><a href="#a-bank">Clue bank</a><a href="#a-store">Store catalogue</a><a href="#a-clips">Music clips</a><a href="#a-song">Final song</a><a href="#a-games">Games</a><a href="#a-log">Changes log</a><a href="#a-players">Players</a><a href="#a-money">Player money</a><a href="#a-buzz">Buzz check</a><a href="#a-sugg">Suggested clues</a><a href="#a-flags">Flagged clues</a></nav>
   <section class="panel stack" id="a-bank"><h2 style="margin:0">Clue bank</h2>
     <p class="muted" style="margin:0">Pick <code>bank.json</code> from your computer. Clues are added or updated by id, so re-importing a newer bank is safe. The file never leaves your browser except into the database.</p>
     <div class="row"><input type="file" id="bank" accept=".json,application/json" aria-label="bank.json file"><button class="btn primary" id="imp">Import</button></div>
@@ -45,7 +45,12 @@ if (!user || user.role !== 'admin') {
   <section class="panel stack" id="a-games"><h2 style="margin:0">Games</h2>
     <p class="muted" style="margin:0">Deleting a game removes its players and scores (so it drops off the hiscores and profiles), buzzes, log and hidden board. Flags raised during it are kept.</p>
     <label class="row" style="gap:8px;font-weight:400"><input type="checkbox" id="forget" checked style="width:20px;height:20px"> Also put the clues it used back in the host's pool</label>
-    <div class="tablewrap"><table><thead><tr><th>Game</th><th>Host</th><th>Status</th><th>Created</th><th></th></tr></thead><tbody id="games"></tbody></table></div></section>
+    <p class="muted" style="margin:0"><strong>Fix</strong> corrects a finished game's scores or winner: ranked payouts are worked out again from the corrected result (unranked moves the 100k win), each player's bank gets one correction line for the difference, and tiers are recalculated. <strong>Void</strong> makes a finished game not count: everyone's money from it goes back to zero (buy-ins included), drops from it are taken back, and it leaves the hiscores. Both need a reason, which players see in their bank history, and both go in the changes log.</p>
+    <div class="tablewrap"><table><thead><tr><th>Game</th><th>Host</th><th>Status</th><th>Created</th><th></th></tr></thead><tbody id="games"></tbody></table></div>
+    <div id="fixer"></div></section>
+  <section class="panel stack" id="a-log" hidden><h2 style="margin:0">Changes log</h2>
+    <p class="muted" style="margin:0">Every result correction, voided game and bank adjustment, newest first.</p>
+    <div class="tablewrap"><table><thead><tr><th>When</th><th>Admin</th><th>Change</th><th>Reason</th><th>Money</th></tr></thead><tbody id="auditlog"></tbody></table></div></section>
   <section class="panel stack" id="a-players"><h2 style="margin:0">Players</h2>
     <p class="muted" style="margin:0">People appear here after they sign in once. Change a display name or who can host.</p>
     <div class="tablewrap"><table><thead><tr><th>Player</th><th>Display name</th><th>Role</th></tr></thead><tbody id="people"></tbody></table></div></section>
@@ -218,18 +223,86 @@ if (!user || user.role !== 'admin') {
     if (!error) songNow();
   });
   async function games() {
-    const { data } = await sb.from('games').select('id,title,status,is_test,created_at,profiles!games_host_id_fkey(username)').order('created_at', { ascending: false }).limit(100);
+    let { data, error } = await sb.from('games').select('id,title,status,is_test,mode,voided_at,created_at,profiles!games_host_id_fkey(username)').order('created_at', { ascending: false }).limit(100);
+    if (error) ({ data } = await sb.from('games').select('id,title,status,is_test,created_at,profiles!games_host_id_fkey(username)').order('created_at', { ascending: false }).limit(100));   // before patch 020
+    gamesById = new Map((data || []).map((g) => [g.id, g]));
+    const canFix = (g) => g.status === 'done' && !g.voided_at && 'voided_at' in g;
     $('games').innerHTML = (data || []).map((g) => `<tr><td><a href="game.html?id=${g.id}">${esc(g.title || 'Untitled')}</a>${g.is_test ? ' <span class="muted">· test</span>' : ''}</td>
-      <td>${esc(g.profiles?.username || '')}</td><td>${statusChip(g.status)}</td><td>${new Date(g.created_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</td>
-      <td><button class="btn ghost danger sm" data-delgame="${g.id}" data-t="${esc(g.title || 'this game')}">${BIN} Delete</button></td></tr>`).join('')
+      <td>${esc(g.profiles?.username || '')}</td><td>${g.voided_at ? '<span class="status-chip">Voided</span>' : statusChip(g.status)}</td><td>${new Date(g.created_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</td>
+      <td class="row" style="gap:6px;flex-wrap:nowrap">${canFix(g) ? `<button class="btn ghost sm" data-fix="${g.id}">Fix</button><button class="btn ghost danger sm" data-void="${g.id}">Void</button>` : ''}
+        <button class="btn ghost danger sm" data-delgame="${g.id}" data-t="${esc(g.title || 'this game')}">${BIN} Delete</button></td></tr>`).join('')
       || '<tr><td colspan="5" class="muted">No games.</td></tr>';
   }
+  // ── fixing and voiding finished games (patch 020) ──
+  let gamesById = new Map(), fixing = null;
+  async function openFix(gid) {
+    const g = gamesById.get(gid);
+    const { data: ps, error } = await sb.from('game_players').select('user_id,seat,score,resigned_at,profiles(username)').eq('game_id', gid).not('seat', 'is', null).order('seat');
+    if (error) return toast(error.message, 'bad');
+    const { data: full } = await sb.from('games').select('public_state').eq('id', gid).single();
+    const win = full?.public_state?.winner_seat;
+    fixing = gid;
+    $('fixer').innerHTML = `<div class="panel stack fixpanel"><h3 style="margin:0">Fix “${esc(g.title || 'Untitled')}”</h3>
+      <p class="muted" style="margin:0">${g.mode === 'ranked' ? 'Ranked: payouts are worked out again from the corrected scores and winner.' : g.mode === 'unranked' ? 'Unranked: whoever was paid stays paid; the 100k goes to the winner you pick.' : 'This game paid nothing, so only the scores, winner and tiers change.'}</p>
+      <div class="tablewrap"><table><thead><tr><th>Seat</th><th>Player</th><th>Score</th><th>Winner</th></tr></thead><tbody>
+      ${(ps || []).map((p) => `<tr><td>${p.seat}</td><td>${esc(p.profiles?.username || '?')}${p.resigned_at ? ' <span class="muted">· resigned</span>' : ''}</td>
+        <td><input type="text" data-score="${p.user_id}" value="${gp(p.score)}" inputmode="text" style="max-width:140px" aria-label="Score for ${esc(p.profiles?.username || '')}"></td>
+        <td><input type="radio" name="fixwin" value="${p.seat}" ${p.seat === win ? 'checked' : ''} ${p.resigned_at ? 'disabled' : ''} aria-label="Winner: ${esc(p.profiles?.username || '')}"></td></tr>`).join('')}</tbody></table></div>
+      <label style="display:grid;gap:4px">Reason (players see it in their bank history)<input type="text" id="fixnote" maxlength="200" placeholder="e.g. Host marked Gim Gary's right answer wrong"></label>
+      <div class="row"><button class="btn primary" id="fixsave">Save correction</button><button class="btn ghost" id="fixcancel">Cancel</button></div></div>`;
+    $('fixer').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  const moneyText = (m, names) => Object.entries(m || {}).map(([u, a]) => `${esc(names.get(u) || 'a player')} ${a >= 0 ? '+' : '−'}${gp(Math.abs(a))}`).join(', ') || 'no money changed';
+  $('fixer').addEventListener('click', async (e) => {
+    if (e.target.id === 'fixcancel') { fixing = null; $('fixer').innerHTML = ''; return; }
+    if (e.target.id !== 'fixsave') return;
+    const scores = {};
+    for (const el of $('fixer').querySelectorAll('[data-score]')) {
+      const v = parseGP(el.value.replace(/^[-−]/, '')); if (v == null || Number.isNaN(v)) return toast(`"${el.value}" isn't a score`, 'bad');
+      scores[el.dataset.score] = /^[-−]/.test(el.value.trim()) ? -v : v;
+    }
+    const win = +($('fixer').querySelector('[name=fixwin]:checked')?.value || 0);
+    const note = $('fixnote').value.trim();
+    if (!win) return toast('Pick the winner.', 'bad');
+    if (!note) return toast('Give a reason.', 'bad');
+    if (!confirm('Save this correction? Payouts and tiers are worked out again, and each player\'s bank gets a correction line with your reason.')) return;
+    e.target.disabled = true;
+    const { data, error } = await sb.rpc('admin_fix_game', { p_game: fixing, p_scores: scores, p_winner_seat: win, p_note: note });
+    e.target.disabled = false;
+    if (error) return toast(error.message, 'bad');
+    const names = new Map([...$('fixer').querySelectorAll('[data-score]')].map((el) => [el.dataset.score, el.closest('tr').children[1].textContent.replace(' · resigned', '')]));
+    toast('Corrected: ' + moneyText(data, names));
+    fixing = null; $('fixer').innerHTML = ''; games(); auditLog();
+  });
   $('games').addEventListener('click', async (e) => {
+    const f = e.target.closest('[data-fix]'); if (f) return openFix(f.dataset.fix);
+    const v = e.target.closest('[data-void]');
+    if (v) {
+      const g = gamesById.get(v.dataset.void);
+      const note = prompt(`Void "${g.title || 'Untitled'}"? Everyone's money from it goes back to zero (buy-ins included), drops from it are taken back, and it leaves the hiscores. This can't be undone.\n\nReason (players see it in their bank history):`);
+      if (note == null) return;
+      if (!note.trim()) return toast('Give a reason.', 'bad');
+      const { error } = await sb.rpc('admin_void_game', { p_game: v.dataset.void, p_note: note.trim() });
+      if (error) return toast(error.message, 'bad');
+      toast('Voided.'); games(); auditLog(); return;
+    }
     const b = e.target.closest('[data-delgame]'); if (!b) return;
     if (!confirm(`Delete "${b.dataset.t}" and everything recorded for it? This can't be undone.`)) return;
     const { error } = await sb.rpc('delete_game', { p_game: b.dataset.delgame, p_forget_clues: $('forget').checked });
     toast(error ? error.message : 'Deleted', error ? 'bad' : ''); if (!error) games();
   });
+  async function auditLog() {
+    const { data, error } = await sb.from('admin_audit').select('created_at,action,note,details,game_id,user_id,admin:profiles!admin_audit_admin_id_fkey(username),player:profiles!admin_audit_user_id_fkey(username),games(title)').order('created_at', { ascending: false }).limit(100);
+    if (error) return;                                                             // before patch 020
+    $('a-log').hidden = false;
+    const { data: ppl } = await sb.from('profiles').select('id,username');
+    const names = new Map((ppl || []).map((p) => [p.id, p.username]));
+    const what = (r) => r.action === 'fix_game' ? `Corrected ${esc(r.games?.title || 'a game')}` : r.action === 'void_game' ? `Voided ${esc(r.games?.title || r.details?.title || 'a game')}`
+      : r.action === 'bank_adjust' ? `Bank: ${esc(r.player?.username || 'a player')} ${r.details?.amount >= 0 ? '+' : '−'}${gp(Math.abs(r.details?.amount || 0))}` : esc(r.action);
+    $('auditlog').innerHTML = (data || []).map((r) => `<tr><td>${fmtDate(r.created_at)}</td><td>${esc(r.admin?.username || '')}</td><td>${what(r)}</td><td>${esc(r.note)}</td>
+      <td class="muted">${r.action === 'bank_adjust' ? '' : moneyText(r.details?.money, names)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No changes yet.</td></tr>';
+  }
+  auditLog();
   let sgTab = 'pending';
   async function sugg() {
     const { data, error } = await sb.from('suggestions').select('id,user_id,category,clue,answer,note,status,review_note,created_at,profiles(username)')

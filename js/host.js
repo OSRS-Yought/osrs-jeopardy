@@ -1,9 +1,9 @@
 // Host console: create a game, seat players, build the board, then run it.
-import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy } from './app.js?v=1796575290';
-import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML } from './render.js?v=1796575290';
-import { info } from './categories.js?v=1796575290';
-import { loadPool, buildGame, buildCustom, fillable, forPlayers } from './builder.js?v=1796575290';
-import { createAudio, mountPanel } from './audio.js?v=1796575290';
+import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy } from './app.js?v=1796575934';
+import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML } from './render.js?v=1796575934';
+import { info } from './categories.js?v=1796575934';
+import { loadPool, buildGame, buildCustom, fillable, forPlayers } from './builder.js?v=1796575934';
+import { createAudio, mountPanel } from './audio.js?v=1796575934';
 
 await header();
 const user = await me();

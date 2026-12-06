@@ -2,7 +2,7 @@
 //  - Private: on the signed-in player's own screen, for items they receive (watchMyDrops, started by the header).
 //  - Stream: on the big board, for anyone at this game ("Iron Danny received: Jester hat"; watchGameDrops).
 // Both wait while a clue is live (setDropHold) and show one at a time. Nothing here says how an item was earned.
-import { sb, esc } from './app.js?v=1796575290';
+import { sb, esc } from './app.js?v=1796575934';
 
 const queue = [];
 let showing = false, hold = () => false;
