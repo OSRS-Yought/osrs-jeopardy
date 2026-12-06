@@ -5,6 +5,7 @@
 -- Players who resigned get no end-of-game drops. Safe to run twice. Needs patches 009 and 013.
 
 alter table public.game_players add column if not exists resigned_at timestamptz;
+grant select (resigned_at) on public.game_players to anon, authenticated;   -- game_players is read column by column
 
 create or replace function public.resign(p_game uuid) returns void language plpgsql security definer set search_path = public as $$
 declare g public.games;

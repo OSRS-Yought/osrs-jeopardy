@@ -1428,6 +1428,7 @@ revoke execute on function public.drop_award(uuid, uuid, text, text, text), publ
 
 -- ───────────────────────────── resigning (patch 014) ─────────────────────────────
 alter table public.game_players add column if not exists resigned_at timestamptz;
+grant select (resigned_at) on public.game_players to anon, authenticated;   -- game_players is read column by column
 
 create or replace function public.resign(p_game uuid) returns void language plpgsql security definer set search_path = public as $$
 declare g public.games;
