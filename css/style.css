@@ -591,3 +591,23 @@ td.up { color: var(--ok); } td.down { color: var(--bad); }
 /* host's play-clip button fills as the clip plays */
 .clipbtn { --p: 0; position: relative; overflow: hidden; font-variant-numeric: tabular-nums; }
 .clipbtn.playing { background: linear-gradient(90deg, rgba(245, 189, 31, .38) calc(var(--p) * 100%), transparent calc(var(--p) * 100%)); border-color: var(--gold); color: var(--gold-hi); }
+
+/* ── collection log pop-ups and the profile's log ── */
+#clog-pops { position: fixed; right: 16px; bottom: 16px; z-index: 60; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.clog-pop { display: flex; gap: 10px; align-items: center; min-width: 260px; max-width: min(420px, calc(100vw - 32px)); padding: 10px 14px;
+  background: #3e3529; border: 2px solid #5a4c38; outline: 1px solid #000; border-radius: 4px; color: #ff981f; box-shadow: 0 6px 20px rgba(0,0,0,.5);
+  animation: clog-in .35s ease-out; transition: opacity .4s, transform .4s; }
+.clog-pop.out { opacity: 0; transform: translateY(8px); }
+.clog-pop p { margin: 0; }
+.clog-h { font-size: 13px; color: #ffb83f; }
+.clog-h strong { color: #fff; }
+.clog-i { font-family: var(--game-font); font-size: 20px; color: #fff; text-shadow: var(--px) var(--px) 0 #000; }
+.clog-pop.stream { min-width: 360px; padding: 14px 18px; }
+.clog-pop.stream .clog-h { font-size: 18px; }
+.clog-pop.stream .clog-i { font-size: 28px; }
+.clog-pop.stream .inv { width: 54px; height: 48px; }
+@keyframes clog-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .clog-pop { animation: none; transition: none; } }
+.clog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.clog-slot { display: flex; gap: 8px; align-items: center; padding: 6px 8px; background: #3e3529; border: 1px solid #5a4c38; border-radius: 4px; color: #ff981f; font-size: 13px; font-weight: 600; }
+body.bigboard #clog-pops { top: 12px; bottom: auto; right: auto; left: 50%; transform: translateX(-50%); align-items: center; }

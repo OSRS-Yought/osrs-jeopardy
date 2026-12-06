@@ -1,7 +1,8 @@
 // Contestant page, spectator page and big-board view (?view=board) for one game.
-import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796531638';
-import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, gameLogStats, payoutNowHTML } from './render.js?v=1796531638';
-import { createAudio, mountPanel } from './audio.js?v=1796531638';
+import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796532210';
+import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, gameLogStats, payoutNowHTML } from './render.js?v=1796532210';
+import { createAudio, mountPanel } from './audio.js?v=1796532210';
+import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796532210';
 
 const id = qs('id');
 const bigBoard = qs('view') === 'board';
@@ -391,8 +392,12 @@ function sounds(before, now) {
 }
 
 // ── live updates ──
+// collection log pop-ups wait while a clue is up; the stream shows everyone's drops at this game
+const CLUE_UP = new Set(['clue', 'dd', 'answer', 'final_category', 'final_clue']);
+setDropHold(() => CLUE_UP.has(st.phase));
+if (bigBoard) watchGameDrops(id, (uid) => players.find((p) => p.user_id === uid)?.name || (uid === game?.host_id ? 'The host' : null));
 watchGame(id, async (kind, row) => {
-  if (kind === 'game') { game = row; st = row.public_state || {}; if (st.phase !== 'final_clue') $('me').dataset.final = ''; sounds(prev, st); prev = JSON.parse(JSON.stringify(st)); }
+  if (kind === 'game') { game = row; st = row.public_state || {}; if (st.phase !== 'final_clue') $('me').dataset.final = ''; sounds(prev, st); prev = JSON.parse(JSON.stringify(st)); flushDrops(); }
   else players = await loadPlayers(id);
   render();
 });

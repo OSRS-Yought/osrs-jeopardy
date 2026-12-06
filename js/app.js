@@ -1,6 +1,6 @@
 // Shared helpers: Supabase client, sign-in, header, formatting.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796531638';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796532210';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
@@ -97,6 +97,8 @@ export async function header() {
   });
   el.querySelector('#signin')?.addEventListener('click', signIn);
   el.querySelector('#signout')?.addEventListener('click', signOut);
+  // collection log pop-ups for your own drops (not on the stream view, which shows everyone's for its game)
+  if (p && !document.body.classList.contains('bigboard')) import('./drops.js?v=1796532210').then((m) => m.watchMyDrops(p.id)).catch(() => {});
   if (p) myBank().then((b) => { const w = el.querySelector('#who-bank'); if (w && b != null) { w.hidden = false; w.title = 'Your bank'; w.innerHTML = `<span class="sr-only">Bank </span>${gp(b)}`; } });
 }
 
