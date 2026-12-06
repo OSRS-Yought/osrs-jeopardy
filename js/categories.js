@@ -2,8 +2,8 @@
 // blurb: read out and shown on screen. host: judging notes, host console only.
 export const CATEGORY_INFO = {
   'Combat Achievements': {
-    blurb: 'We give you a Combat Achievement task. You name the boss or raid it belongs to.',
-    host: 'Boss or raid name is enough; raid modes count as the raid. If the clue is just the task name, read the task from the note at the reveal. Check the note for other answers to accept.' },
+    blurb: 'We give you the name of a Combat Achievement task. You name the boss or raid it belongs to.',
+    host: 'Boss or raid name is enough; raid modes count as the raid. Read the task out from the note at the reveal. Check the note for other answers to accept.' },
   'Examine: Items': {
     blurb: 'We\'ll read you an item\'s examine text. What\'s the item?',
     host: 'Item name is enough. Ignore doses, (p++), (i) and colours unless the clue is about that.' },
