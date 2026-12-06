@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796530836">
+<link rel="stylesheet" href="css/style.css?v=1796530853">
 <title>OSRS Jeopardy · Store</title>
 </head>
 <body>
@@ -16,7 +16,7 @@
 <main class="wrap" style="padding-top:28px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
 <footer class="wrap credit muted">Item pictures from the <a href="https://oldschool.runescape.wiki/">Old School RuneScape Wiki</a>. Created using intellectual property belonging to Jagex Limited under the terms of Jagex's Fan Content Policy. This content is not endorsed by or affiliated with Jagex.</footer>
 <script type="module">
-import { sb, header, me, esc, gp, toast, signIn, myBank } from './js/app.js?v=1796530836';
+import { sb, header, me, esc, gp, toast, signIn, myBank } from './js/app.js?v=1796530853';
 await header();
 const main = document.getElementById('main');
 const user = await me();
@@ -70,7 +70,7 @@ async function run() {
     <div class="shopbar" id="bar">
       <label class="grow"><span class="sr-only">Search</span><input type="search" id="q" placeholder="Search items" autocomplete="off"></label>
       <label><span class="sr-only">Slot</span><select id="slot">${SLOTS.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>
-      <label><span class="sr-only">Sort</span><select id="sort"><option value="price">Cheapest first</option><option value="-price">Dearest first</option><option value="name">A to Z</option></select></label>
+      <label><span class="sr-only">Sort</span><select id="sort"><option value="price">Price: low to high</option><option value="-price">Price: high to low</option><option value="name">Name: A to Z</option></select></label>
     </div>
     <p class="muted" id="count" role="status" style="margin:4px 0 10px"></p>
     <div id="list"></div>
