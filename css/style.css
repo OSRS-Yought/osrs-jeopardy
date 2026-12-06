@@ -916,7 +916,7 @@ body.has-dash footer.credit { margin-top: 14px; }
 .lobby3 > section > .panel { gap: 6px; }
 .lobby3 > section > .panel h2 { font-size: 20px !important; }
 .lobby3 .paynow > * { padding-top: 4px !important; padding-bottom: 4px !important; }
-.host-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin: 6px 0 14px; }
+.host-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin: 0 0 10px; }
 .mine-strip { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: auto; }
 .mine-chip { display: inline-flex; align-items: center; background: var(--card); border: 1px solid #2a3ad8; border-radius: 999px; padding: 2px 4px 2px 14px; }
 .mine-chip a { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; padding: 6px 0; }
@@ -1103,3 +1103,48 @@ body.contestant .podium { flex: 0 1 260px; min-width: 150px; }
 .clue-also { margin-top: 6px; font-family: Inter, system-ui, sans-serif; font-weight: 700; font-size: clamp(14px, 2.4vh, 26px); color: var(--gold); opacity: .85; text-transform: none; }
 
 .shoptry .trystage { flex: 1 0 300px; }
+
+/* podium tags (Picking / Answering) sit above the podium instead of over the name */
+body.contestant #podiums { padding-top: 10px; }
+.podium .ctl-tag { font-size: 11px; line-height: 1.5; padding: 0 8px; top: -11px; }
+
+/* championships and qualifiers */
+.mode-chip.champ { background: linear-gradient(90deg, #6b4a00, #b8820e); color: #fff6d6; display: inline-flex; align-items: center; gap: 6px; }
+.mode-chip.champ img { image-rendering: pixelated; }
+.paynow.champ li { display: flex; align-items: center; gap: 10px; }
+.paynow.champ img { image-rendering: pixelated; }
+.qual { font-size: 11px; font-weight: 700; color: #1b1400; background: var(--gold); border-radius: 999px; padding: 1px 7px; margin-left: 4px; }
+
+/* Admin: seasons and economy */
+.season-list { display: flex; gap: 6px; flex-wrap: wrap; }
+.season-tab { display: flex; gap: 8px; align-items: center; background: var(--night); border: 2px solid #22309e; border-radius: 10px; padding: 6px 12px 6px 8px; color: var(--ink); cursor: pointer; text-align: left; }
+.season-tab > span { display: grid; } .season-tab.on { border-color: var(--gold); }
+.season-tab img { image-rendering: pixelated; }
+.season-set { gap: 14px; } .season-set label { display: flex; gap: 6px; align-items: center; font-size: 14px; }
+.season-cols, .econ-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 16px; }
+.seatlist { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; }
+.seatlist li { display: flex; gap: 10px; align-items: center; background: var(--night); border-radius: 8px; padding: 6px 10px; }
+.seatlist li > span:first-child { flex: 1; font-weight: 600; }
+@media (max-width: 800px) { .season-cols, .econ-grid { grid-template-columns: 1fr; } }
+
+/* hiscores: tier ladder headings and the season caption */
+.tier-head th { text-align: left; background: color-mix(in srgb, var(--tier) 18%, transparent); color: var(--ink); font-size: 14px; padding: 6px 12px; border-left: 4px solid var(--tier); }
+.tier-head th svg { vertical-align: middle; margin-right: 6px; }
+.season-cap { caption-side: top; text-align: left; padding: 10px 14px; color: var(--muted); font-size: 14px; }
+
+.admin-nav { max-height: calc(100vh - 150px); overflow: auto; gap: 6px; padding: 10px 8px; }
+.anav-group a { padding: 5px 10px; }
+.anav-group > span { padding-bottom: 2px; }
+
+.admin-main > section.active { max-height: calc(100vh - 150px); overflow: auto; }
+.season-list { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.season-tab { padding: 6px 8px; gap: 6px; font-size: 13px; min-width: 0; }
+.season-tab strong { font-size: 13px; line-height: 1.15; }
+.season-tab img { width: 26px; height: 26px; flex: none; }
+.seatlist li { padding: 4px 8px; }
+.seatlist .btn { padding: 2px 10px; min-height: 0; font-size: 13px; }
+@media (max-width: 900px) { .season-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.admin-nav, .admin-main > section.active { max-height: calc(100vh - 210px); max-height: calc(100dvh - 210px); }
+.econ-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.econ-stats .stat { background: var(--night); border-radius: 10px; padding: 10px 12px; }
+.econ-stats .v { font-family: var(--game-font); color: var(--gold); font-size: 24px; } .econ-stats .k { color: var(--muted); font-size: 13px; }

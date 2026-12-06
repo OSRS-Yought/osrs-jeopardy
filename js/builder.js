@@ -1,7 +1,7 @@
 // Board builder: picks categories and clues for a game.
 // Rules: every answer appears once per board; a host never gets a clue they've already seen as host;
 // less-served clues are more likely; music only in round two; Daily Doubles 1 (round one) and 2 (round two).
-import { sb, R1_VALUES, R2_VALUES } from './app.js?v=1796585676';
+import { sb, R1_VALUES, R2_VALUES } from './app.js?v=1796586387';
 
 const NO_R1 = new Set();   // every category can go in either round (Name That Track was round two only until Dec 5)
 const NO_FINAL = new Set(['Name That Track', 'Anagrams', 'Abbreviations', 'Abbrev. & Slang', 'Fairy Rings', 'Rhyme Time', 'Before & After']);
@@ -29,7 +29,33 @@ export async function loadPool(hostId, onProgress = () => {}) {
     if (data.length < 1000) break;
   }
   const { data: derived } = await sb.from('derived_categories').select('name,clue_ids');
+  await liveRows(clues);
   return { clues, seen, derived: derived || [] };
+}
+
+// Clue ratings (patch 008) move clues between rows as they're played: a clue starts at 1000 + 600 x its
+// difficulty percentile, so a played clue's rating gives a live percentile. It's blended with the starting one
+// by how often it's been answered (full weight at 12 answers; under 4 answers it stays put), and the rows it can
+// go in are worked out again with the same bands as pipeline/build_bank.py.
+const BANDS = { r1: [[0, .2], [.15, .35], [.3, .5], [.45, .65], [.6, .8]], r2: [[.2, .4], [.35, .55], [.5, .7], [.65, .85], [.8, 1]] };
+async function liveRows(clues) {
+  const rated = new Map();
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await sb.from('clue_ratings').select('clue_id,rating,answers').range(from, from + 999);
+    if (error || !data) return;   // no patch 008, or not allowed: keep the starting rows
+    data.forEach((r) => rated.set(r.clue_id, r));
+    if (data.length < 1000) break;
+  }
+  for (const c of clues) {
+    const r = rated.get(c.id);
+    if (!r || r.answers < 4 || c.pct == null || !c.slots) continue;
+    const live = Math.min(1, Math.max(0, (r.rating - 1000) / 600)), w = Math.min(1, r.answers / 12);
+    c.pct = Math.round((c.pct * (1 - w) + live * w) * 1000) / 1000;
+    const vals = { r1: R1_VALUES, r2: R2_VALUES };
+    const slots = {};
+    for (const k of ['r1', 'r2']) slots[k] = c.slots[k]?.length ? vals[k].filter((v, i) => BANDS[k][i][0] <= c.pct && c.pct <= BANDS[k][i][1]) : [];
+    c.slots = slots;
+  }
 }
 
 /** The pool as a given table sees it: clues suggested by anyone playing are treated as seen, so nobody gets their own clue. */

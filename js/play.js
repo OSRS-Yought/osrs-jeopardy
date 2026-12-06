@@ -1,10 +1,10 @@
 // Contestant page, spectator page and big-board view (?view=board) for one game.
-import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796585676';
-import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, resultCards, gameLogStats, payoutNowHTML } from './render.js?v=1796585676';
-import { createAudio, mountPanel } from './audio.js?v=1796585676';
-import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796585676';
-import { createStage } from './stage.js?v=1796585676';
-import { portrait } from './character.js?v=1796585676';
+import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796586387';
+import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, resultCards, gameLogStats, payoutNowHTML } from './render.js?v=1796586387';
+import { createAudio, mountPanel } from './audio.js?v=1796586387';
+import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796586387';
+import { createStage } from './stage.js?v=1796586387';
+import { portrait } from './character.js?v=1796586387';
 
 const id = qs('id');
 const bigBoard = qs('view') === 'board';
@@ -29,6 +29,7 @@ async function loadGame() {
   const { data, error } = await sb.from('games').select('*').eq('id', id).maybeSingle();
   if (error || !data) { $('stage').innerHTML = '<p>That game doesn\'t exist.</p>'; throw error || new Error('missing'); }
   game = data; st = data.public_state || {};
+  if (game.season_id) game.season = (await sb.from('seasons').select('*').eq('id', game.season_id).maybeSingle()).data;   // championship or qualifier
 }
 await loadGame();
 players = await loadPlayers(id);
@@ -174,7 +175,7 @@ function render() {
 let tourStarted = false;
 function gameTour() {
   if (tourStarted) return; tourStarted = true;
-  import('./tour.js?v=1796585676').then(({ runTour }) => runTour('game', [
+  import('./tour.js?v=1796586387').then(({ runTour }) => runTour('game', [
     { el: '#stage', title: 'The board', text: 'Six categories, five clues each, worth more further down. Whoever is in control picks the next square. When it\'s you, click a square, then click it again to lock it in.' },
     { el: '#me', title: 'Buzz in', text: 'When a clue is read, the buzzer appears down here and lights up when it\'s open. Tap it or press Space. Buzzing too early locks you out for a quarter of a second.' },
     { el: '#podiums', title: 'Answer and score', text: 'The first to buzz answers, out loud in voice or in the box that appears if you\'re not in voice. A right answer adds the clue\'s value; a wrong one takes it away.' },
@@ -231,6 +232,7 @@ function lobbyMoneyHTML() {
   const n = players.filter((p) => p.seat).length, s = game.mode === 'ranked' ? stakeOf(game.stake) : null;
   const lines = [];
   if (game.is_test) lines.push('Test game: nobody pays or banks anything.');
+  else if (game.mode === 'championship' || game.mode === 'qualifier') { /* the panel says it all */ }
   else if (s) {
     lines.push(`The ${gp(s.buy)} buy-in comes out of your bank when the game starts, and is refunded if it's cancelled.`);
     if (bank != null) lines.push(bank >= s.buy ? `Your bank: ${gp(bank)}, ${gp(bank - s.buy)} after the buy-in.` : `Your bank: ${gp(bank)}. That isn't enough for this table, so you can watch but not play.`);
@@ -478,7 +480,7 @@ const CLUE_UP = new Set(['clue', 'dd', 'answer', 'final_category', 'final_clue']
 setDropHold(() => CLUE_UP.has(st.phase));
 if (bigBoard) watchGameDrops(id, (uid) => players.find((p) => p.user_id === uid)?.name || (uid === game?.host_id ? 'The host' : null));
 watchGame(id, async (kind, row) => {
-  if (kind === 'game') { game = row; st = row.public_state || {}; if (st.phase !== 'final_clue') $('me').dataset.final = ''; sounds(prev, st); prev = JSON.parse(JSON.stringify(st)); flushDrops(); }
+  if (kind === 'game') { game = { ...row, season: game.season }; st = row.public_state || {}; if (st.phase !== 'final_clue') $('me').dataset.final = ''; sounds(prev, st); prev = JSON.parse(JSON.stringify(st)); flushDrops(); }
   else players = await loadPlayers(id);
   render();
 });

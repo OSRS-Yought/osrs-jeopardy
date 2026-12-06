@@ -1,5 +1,5 @@
 // Draws the public game state. Shared by the contestant page, the big board and the host console.
-import { esc, gp, avatar, timeLeft, crown, TIERS, tierBadge, tierOf, STAKES, stakeOf, rankedPayouts, UNRANKED_WIN, UNRANKED_PLAY } from './app.js?v=1796585676';
+import { esc, gp, avatar, timeLeft, crown, TIERS, tierBadge, tierOf, STAKES, stakeOf, rankedPayouts, UNRANKED_WIN, UNRANKED_PLAY } from './app.js?v=1796586387';
 
 // pick: the square the player in control locked in ({ col, row }, from games.board_pick); pickable: this is that
 // player's own board, so squares are buttons (data-pcol); pending: their first click, waiting for the second.
@@ -233,8 +233,18 @@ export function payoutTableHTML(stake) {
   return `<table class="paytable"><thead><tr><th scope="col">Players</th>${PLACES.map((p) => `<th scope="col">${p}</th>`).join('')}</tr></thead>
     <tbody>${[2, 3, 4, 5, 6].map(row).join('')}</tbody></table>`;
 }
+/** Championships and qualifiers (patch 021): what's at stake, from the season (League) the game belongs to. */
+export function eventHTML(game, season) {
+  const L = esc(season?.league || 'this season\'s');
+  if (game.mode === 'qualifier') return `<p class="tiny" style="margin:0">${L} qualifier: free to play and counts for tiers. The winner takes a seat at the ${L} championship.</p>`;
+  const prizes = season?.prizes || [];
+  return `<ol class="paynow champ">${['dragon', 'rune', 'adamant'].map((t, k) => `<li><span class="pn-place">${PLACES[k]}</span>
+      ${season ? `<img src="img/items/${esc(season.trophy)}-${t}-trophy.png" alt="${esc(season.league)} ${t} trophy" width="30" height="30">` : ''}<span class="pn-amt${k === 0 ? ' win' : ''}">${gp(prizes[k] || 0)}</span></li>`).join('')}</ol>
+    <p class="tiny" style="margin:0">The ${L} championship: free to play and counts for tiers. Only the season's qualified players can sit; the top three take home the trophies and the House's prize money.</p>`;
+}
 /** "If it starts now": each place's payout for the current number of seated players, with profit or loss for ranked. */
 export function payoutNowHTML(game, n) {
+  if (game.mode === 'championship' || game.mode === 'qualifier') return eventHTML(game, game.season);
   if (!n) return '<p class="muted" style="margin:0">Payouts show here once players are seated.</p>';
   const s = game.mode === 'ranked' ? stakeOf(game.stake) : null;
   const pay = s ? rankedPayouts(s.buy, n) : [UNRANKED_WIN, ...Array(n - 1).fill(UNRANKED_PLAY)];

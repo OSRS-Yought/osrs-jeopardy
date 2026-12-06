@@ -8,15 +8,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796585676">
+<link rel="stylesheet" href="css/style.css?v=1796586387">
 <title>OSRS Jeopardy · Admin</title>
 </head>
 <body>
 <header id="top"></header>
 <main class="wrap" style="padding-top:20px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
 <script type="module">
-import { sb, header, me, esc, toast, avatar, clipUrl, statusChip, BIN, fmtDate, gp, parseGP } from './js/app.js?v=1796585676';
-import { FINAL_SONG } from './js/audio.js?v=1796585676';
+import { sb, header, me, esc, toast, avatar, clipUrl, statusChip, BIN, fmtDate, gp, parseGP } from './js/app.js?v=1796586387';
+import { FINAL_SONG } from './js/audio.js?v=1796586387';
 await header();
 const user = await me();
 const main = document.getElementById('main');
@@ -60,6 +60,15 @@ if (!user || user.role !== 'admin') {
   <section class="panel stack" id="a-buzz" hidden><h2 style="margin:0">Buzz check</h2>
     <p class="muted" style="margin:0">Each player's buzz times are measured in their own browser. "Gap" is how much longer the server saw each buzz take than the player claimed; a few hundred ms of network lag is normal. A player whose gap is far above the typical gap in the same games may be faking fast buzzes.</p>
     <div class="tablewrap"><table><thead><tr><th>Player</th><th class="num">Buzzes</th><th class="num">Claimed (median)</th><th class="num">Gap (median)</th><th class="num">Typical gap, same games</th></tr></thead><tbody id="buzzchk"></tbody></table></div></section>
+  <section class="panel stack" id="a-seasons" hidden><h2 style="margin:0">Seasons</h2>
+    <div class="row" style="justify-content:space-between"><p class="muted" style="margin:0;flex:1 1 380px">A points race per League over ranked games (3 / 2 / 1). Ending a season seats the top of the race; qualifier seats go to qualifier winners. Run both from Host a game.</p>
+      <label class="check"><input type="checkbox" id="seasons-on"> <span>Seasons on (players see the race)</span></label></div>
+    <div class="season-list" id="seasonlist"></div>
+    <div id="seasonbody" class="stack" style="gap:10px"></div></section>
+  <section class="panel stack" id="a-econ" hidden><h2 style="margin:0">Economy</h2>
+    <div class="econ-stats" id="econtop"></div>
+    <div class="econ-grid"><div><h3 style="margin:0 0 6px">The last 8 weeks</h3><div class="tablewrap"><table><thead><tr><th>Week of</th><th class="num">Made</th><th class="num">Spent</th><th>Biggest</th></tr></thead><tbody id="econweeks"></tbody></table></div></div>
+      <div><h3 style="margin:0 0 6px">Most bought</h3><div class="tablewrap"><table><thead><tr><th>Item</th><th class="num">Bought</th></tr></thead><tbody id="econitems"></tbody></table></div></div></div></section>
   <section class="panel stack" id="a-sugg"><h2 style="margin:0">Suggested clues</h2>
     <p class="muted" style="margin:0">From the Suggest a clue page. Download the waiting ones and give the file to Claude to check against the wiki and tidy up;
       you'll get a new <code>bank.json</code> back, and importing it above adds the approved clues and marks every reviewed suggestion. You can also reject one here.</p>
@@ -75,19 +84,19 @@ if (!user || user.role !== 'admin') {
   // one section at a time, picked from the sidebar (and remembered in the address, e.g. admin.html#a-games).
   // Some sections only appear once their patch is on the database: the sidebar follows them.
   const GROUPS = [['Clues', ['a-bank', 'a-sugg', 'a-flags']], ['Store and media', ['a-store', 'a-clips', 'a-song']],
-    ['Games', ['a-games', 'a-log']], ['Players', ['a-players', 'a-money', 'a-buzz']]];
+    ['Games', ['a-games', 'a-seasons', 'a-log']], ['Players', ['a-players', 'a-money', 'a-econ', 'a-buzz']]];
   const secs = [...main.querySelectorAll('.admin-main > section')];
   secs.forEach((x) => x.classList.add('admin-sec'));
   const counts = {};
-  let cur = (location.hash || '#a-games').slice(1);
+  let want = (location.hash || '#a-games').slice(1), cur = want;   // a section asked for in the address shows once it has loaded
   function nav() {
     const on = (id) => { const el = document.getElementById(id); return el && !el.hidden; };
-    if (!on(cur)) cur = 'a-games';
+    cur = on(want) ? want : on(cur) ? cur : 'a-games';
     $('anav').innerHTML = GROUPS.map(([g, ids]) => { const items = ids.filter(on); if (!items.length) return '';
       return `<div class="anav-group"><span>${g}</span>${items.map((id) => `<a href="#${id}" data-sec="${id}" ${id === cur ? 'aria-current="page"' : ''}>${esc(document.querySelector('#' + id + ' h2').textContent)}${counts[id] ? `<b>${counts[id]}</b>` : ''}</a>`).join('')}</div>`; }).join('');
     secs.forEach((x) => x.classList.toggle('active', x.id === cur));
   }
-  $('anav').addEventListener('click', (e) => { const a = e.target.closest('[data-sec]'); if (!a) return; e.preventDefault(); cur = a.dataset.sec; history.replaceState(null, '', '#' + cur); nav(); });
+  $('anav').addEventListener('click', (e) => { const a = e.target.closest('[data-sec]'); if (!a) return; e.preventDefault(); want = cur = a.dataset.sec; history.replaceState(null, '', '#' + cur); nav(); });
   new MutationObserver(nav).observe(main.querySelector('.admin-main'), { attributes: true, attributeFilter: ['hidden'], subtree: true });
   // waiting suggestions and flags show as counts in the sidebar
   const watchCount = (id, body) => new MutationObserver(() => { const n = $(body).querySelectorAll('tr:not(:has(td[colspan]))').length; const was = counts[id]; counts[id] = id === 'a-sugg' && sgTab !== 'pending' ? was : n; if (counts[id] !== was) nav(); })
@@ -212,6 +221,72 @@ if (!user || user.role !== 'admin') {
       toast(error ? error.message : 'Bank updated', error ? 'bad' : ''); if (!error) money();
     }));
   }
+  // Seasons, championships and qualifiers (patch 021)
+  let seasonSel = null;
+  async function seasons() {
+    const [{ data: list, error }, { data: set }] = await Promise.all([sb.from('seasons').select('*').order('id'), sb.from('site_settings').select('value').eq('key', 'seasons_on').maybeSingle()]);
+    if (error) return;
+    $('a-seasons').hidden = false;
+    $('seasons-on').checked = set?.value === true;
+    const STATUS = { upcoming: 'Not started', running: 'Running', ended: 'Ended: championship next', crowned: 'Crowned' };
+    seasonSel ??= (list.find((x) => x.status === 'running') || list.find((x) => x.status === 'ended') || list.find((x) => x.status === 'upcoming') || list[0])?.id;
+    $('seasonlist').innerHTML = list.map((x) => `<button type="button" class="season-tab${x.id === seasonSel ? ' on' : ''}" data-season="${x.id}">
+      <img src="img/items/${esc(x.trophy)}-dragon-trophy.png" alt="" width="30" height="30"><span><strong>${esc(x.league)}</strong><span class="muted tiny">${STATUS[x.status]}</span></span></button>`).join('');
+    const x = list.find((y) => y.id === seasonSel); if (!x) return;
+    const [{ data: st }, { data: seats }, { data: ppl }] = await Promise.all([sb.rpc('season_standings', { p_season: x.id }),
+      sb.from('championship_seats').select('user_id,source').eq('season_id', x.id), sb.from('profiles').select('id,username').order('username')]);
+    const name = new Map((ppl || []).map((p) => [p.id, p.username]));
+    const when = (d) => d ? fmtDate(d) : '–';
+    const controls = x.status === 'upcoming'
+      ? `<form class="row" id="sstart"><label>Length <select id="sweeks">${[4, 6, 8, 10, 12].map((w) => `<option value="${w}" ${w === 6 ? 'selected' : ''}>${w} weeks</option>`).join('')}</select></label>
+          <button class="btn primary sm" ${list.some((y) => y.status === 'running') ? 'disabled title="End the running season first"' : ''}>Start the ${esc(x.league)} season</button></form>`
+      : x.status === 'running' ? `<div class="row"><span class="muted">Started ${when(x.starts_at)}, ends ${when(x.ends_at)}</span><button class="btn sm" id="send">End it now and seat the championship</button></div>`
+      : `<p class="muted" style="margin:0">Ran ${when(x.starts_at)} to ${when(x.ends_at)}.${x.champion ? ` Champion: <strong>${esc(name.get(x.champion) || '')}</strong>` : ''}</p>`;
+    const qs = (seats || []).length;
+    $('seasonbody').innerHTML = `${controls}
+      <form class="row season-set" id="sset"><label>Minimum ranked games <input type="number" id="smin" min="1" max="50" value="${x.min_games}" style="width:70px"></label>
+        <label>Seats kept for qualifiers <select id="sq">${[0, 1, 2].map((n) => `<option ${n === x.qualifier_seats ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        <label>Prizes <input type="text" id="sprize" value="${x.prizes.map(gp).join(' / ')}" style="width:150px" aria-label="Prizes for 1st, 2nd and 3rd"></label>
+        <button class="btn ghost sm">Save</button></form>
+      <div class="season-cols"><div><h3 style="margin:0 0 6px">Championship seats (${qs}/6)</h3>
+        <ul class="seatlist">${(seats || []).map((r) => `<li><span>${esc(name.get(r.user_id) || '?')}</span><span class="muted tiny">${{ points: 'on points', qualifier: 'qualifier', admin: 'added by you' }[r.source]}</span><button class="btn ghost danger sm" data-unseat="${r.user_id}">Remove</button></li>`).join('') || '<li class="muted">Nobody yet: seats fill when the season ends.</li>'}</ul>
+        ${x.status !== 'crowned' && qs < 6 ? `<form class="row" id="seatadd"><select id="seatwho" aria-label="Player to seat">${(ppl || []).filter((p) => !(seats || []).some((r) => r.user_id === p.id)).map((p) => `<option value="${p.id}">${esc(p.username)}</option>`).join('')}</select><button class="btn ghost sm">Give a seat</button></form>` : ''}</div>
+        <div><h3 style="margin:0 0 6px">The race</h3><div class="tablewrap"><table><thead><tr><th>#</th><th>Player</th><th class="num">Points</th><th class="num">Games</th><th class="num">Wins</th></tr></thead>
+          <tbody>${(st || []).map((r, i) => `<tr${r.eligible ? '' : ' class="muted"'}><td>${i + 1}</td><td>${esc(r.username)}${r.seat ? ' <span class="qual">Seated</span>' : ''}${r.eligible ? '' : ' <span class="tiny">(needs ' + x.min_games + ' games)</span>'}</td><td class="num">${r.points}</td><td class="num">${r.games}</td><td class="num">${r.wins}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No ranked games in this season yet.</td></tr>'}</tbody></table></div></div></div>`;
+    const done = (error, msg) => { toast(error ? error.message : msg, error ? 'bad' : ''); if (!error) seasons(); };
+    $('sstart')?.addEventListener('submit', async (e) => { e.preventDefault(); if (!confirm(`Start the ${x.league} season now?`)) return;
+      const { error } = await sb.rpc('admin_season_start', { p_season: x.id, p_weeks: +$('sweeks').value }); done(error, 'Season started'); });
+    $('send')?.addEventListener('click', async () => { if (!confirm(`End the ${x.league} season now? The top of the race takes the championship seats.`)) return;
+      const { error } = await sb.rpc('admin_season_end', { p_season: x.id }); done(error, 'Season ended; seats given'); });
+    $('sset').addEventListener('submit', async (e) => { e.preventDefault();
+      const prizes = $('sprize').value.split(/[\/,]/).map((v) => parseGP(v.trim()) || 0).slice(0, 3);
+      const { error } = await sb.rpc('admin_season_set', { p_season: x.id, p_min_games: +$('smin').value, p_qualifier_seats: +$('sq').value, p_prizes: prizes, p_weeks: null }); done(error, 'Saved'); });
+    $('seatadd')?.addEventListener('submit', async (e) => { e.preventDefault();
+      const { error } = await sb.rpc('admin_champ_seat', { p_season: x.id, p_user: $('seatwho').value, p_add: true }); done(error, 'Seat given'); });
+    $('seasonbody').querySelectorAll('[data-unseat]').forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm(`Take ${name.get(b.dataset.unseat)}'s championship seat away?`)) return;
+      const { error } = await sb.rpc('admin_champ_seat', { p_season: x.id, p_user: b.dataset.unseat, p_add: false }); done(error, 'Seat taken away'); }));
+  }
+  $('seasonlist').addEventListener('click', (e) => { const b = e.target.closest('[data-season]'); if (!b) return; seasonSel = +b.dataset.season; seasons(); });
+  $('seasons-on').addEventListener('change', async (e) => {
+    const { error } = await sb.rpc('admin_seasons_switch', { p_on: e.target.checked });
+    toast(error ? error.message : e.target.checked ? 'Seasons are on: players see the race' : 'Seasons are off', error ? 'bad' : '');
+  });
+  seasons();
+  // Economy (patch 021)
+  sb.rpc('admin_economy').then(({ data, error }) => {
+    if (error || !data) return;
+    $('a-econ').hidden = false;
+    const wk = data.weeks || [], made = wk.reduce((t, w) => t + (w.in || 0), 0), spent = wk.reduce((t, w) => t + (w.out || 0), 0);
+    const st = (v, k) => `<div class="stat"><div class="v">${v}</div><div class="k">${k}</div></div>`;
+    $('econtop').innerHTML = st(gp(data.circulation), 'GP in banks') + st(data.players, 'Players with a bank') + st(gp(made), 'Made, last 8 weeks') + st(gp(spent), 'Spent, last 8 weeks');
+    const KIND = { grant: 'Starter grants', backfill: 'Old games', payout: 'Payouts', buy_in: 'Buy-ins', refund: 'Refunds', purchase: 'Store', sale: 'Sold back', admin: 'Admin', correction: 'Corrections', prize: 'Prizes' };
+    $('econweeks').innerHTML = wk.map((w) => { const big = Object.entries(w.kinds || {}).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0];
+      return `<tr><td>${fmtDate(w.week + "T12:00:00")}</td><td class="num up">${gp(w.in || 0)}</td><td class="num down">${gp(w.out || 0)}</td><td class="muted">${big ? `${KIND[big[0]] || big[0]} ${gp(Math.abs(big[1]))}` : ''}</td></tr>`; }).join('')
+      || '<tr><td colspan="4" class="muted">No money has moved yet.</td></tr>';
+    $('econitems').innerHTML = (data.top_items || []).map((r) => `<tr><td><img class="inv" src="img/items/${esc(r.id)}.png" alt="" width="27" height="24"> ${esc(r.name)}</td><td class="num">${r.n}</td></tr>`).join('')
+      || '<tr><td colspan="2" class="muted">Nothing bought yet.</td></tr>';
+  });
   async function buzzCheck() {
     const { data, error } = await sb.rpc('buzz_check');
     if (error) return;

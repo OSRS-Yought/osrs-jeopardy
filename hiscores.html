@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796585676">
+<link rel="stylesheet" href="css/style.css?v=1796586387">
 <title>OSRS Jeopardy · Hiscores</title>
 <meta name="description" content="Jeopardy-style trivia about Old School RuneScape. Join a game, buzz in, climb the hiscores.">
 <meta property="og:title" content="OSRS Jeopardy">
@@ -20,46 +20,83 @@
 <main class="wrap">
   <section id="hiscores" aria-labelledby="hs-h">
     <h1 id="hs-h" style="margin:24px 0 12px">Hiscores</h1>
-    <div class="tabs" role="tablist">
+    <div class="tabs" role="tablist" id="hstabs">
       <button role="tab" data-sort="lifetime_gp" aria-selected="true">Board winnings</button>
       <button role="tab" data-sort="best_game_gp" aria-selected="false">Best game</button>
       <button role="tab" data-sort="wins" aria-selected="false">Wins</button>
-      <button role="tab" data-sort="rating" aria-selected="false">Tier</button>
+      <button role="tab" data-sort="rating" aria-selected="false">Tier ladder</button>
+      <button role="tab" data-sort="steals" aria-selected="false" hidden>Steals</button>
+      <button role="tab" data-sort="clog" aria-selected="false" hidden>Collection log</button>
+      <button role="tab" data-sort="season" aria-selected="false" hidden>Season</button>
     </div>
-    <div class="tablewrap panel" style="padding:0"><table>
-      <thead><tr><th class="num">#</th><th>Player</th><th>Tier</th><th class="num" title="Total of every game's board score (show money, not the bank)">Board winnings</th><th class="num opt">Best game</th><th class="num opt">Games</th><th class="num">Wins</th><th class="num opt">Right / wrong</th><th class="num opt">Finals right</th><th class="num opt">Fastest buzz</th></tr></thead>
-      <tbody id="hs"><tr><td colspan="10" class="muted">Loading…</td></tr></tbody>
-    </table></div>
+    <div class="tablewrap panel hs-wrap" style="padding:0"><table id="hstable"></table></div>
   </section>
 </main>
 <script type="module">
-// Hiscores: every finished (non-test) game's board score, wins, tier and more
-import { sb, header, gp, crowns, nameLink, tierOf, tierBadge } from './js/app.js?v=1796585676';
+// Hiscores: every finished (non-test) game's board score, wins, tier, steals, collection log, and the season's race
+import { sb, header, gp, esc, crowns, nameLink, tierOf, tierBadge, TIERS, fmtDate } from './js/app.js?v=1796586387';
 await header();
-// Hiscores
 const { data: rows } = await sb.from('hiscores').select('*');
 // Ratings (patch 008): Easy to Grandmaster. Missing until the patch is on the database.
 const { data: rt } = await sb.from('ratings').select('user_id,rating,games');
 const rated = new Map((rt || []).map((r) => [r.user_id, r]));
 (rows || []).forEach((r) => { r.rating = rated.get(r.user_id)?.rating ?? null; });
+// Steals and collection log size (patch 021)
+const { data: ex, error: exErr } = await sb.rpc('hiscore_extras');
+const extra = new Map((ex || []).map((r) => [r.user_id, r]));
+(rows || []).forEach((r) => { r.steals = Number(extra.get(r.user_id)?.steals || 0); r.clog = Number(extra.get(r.user_id)?.clog || 0); });
+if (!exErr) document.querySelectorAll('[data-sort=steals],[data-sort=clog]').forEach((b) => { b.hidden = false; });
+// The season's race (patch 021), once the admin turns seasons on
+let season = null, race = [];
+const { data: on } = await sb.from('site_settings').select('value').eq('key', 'seasons_on').maybeSingle();
+if (on?.value === true) {
+  const { data: ss } = await sb.from('seasons').select('*').in('status', ['running', 'ended', 'crowned']).order('id', { ascending: false });
+  season = (ss || []).find((x) => x.status === 'running') || (ss || [])[0] || null;
+  if (season) {
+    race = (await sb.rpc('season_standings', { p_season: season.id })).data || [];
+    const b = document.querySelector('[data-sort=season]'); b.hidden = false; b.textContent = `${season.league} season`;
+  }
+}
 const tierCell = (r) => { if (r.rating == null) return '<span class="muted">–</span>'; const t = tierOf(r.rating);
   return `<span class="tier-cell" style="--tier:${t.color}">${tierBadge(t, { size: 20, title: `${t.name} · rating ${Math.round(r.rating)}` })}<span class="opt">${t.name}</span></span>`; };
 const crownMap = await crowns();
-let sortKey = 'lifetime_gp';
-function draw() {
-  const list = (rows || []).slice().sort((a, b) => (b[sortKey] ?? 0) - (a[sortKey] ?? 0));
-  document.getElementById('hs').innerHTML = list.length ? list.map((r, i) => `<tr class="${i < 3 ? 'rank-' + (i + 1) : ''}">
+const HEAD = `<thead><tr><th class="num">#</th><th>Player</th><th>Tier</th><th class="num" title="Total of every game's board score (show money, not the bank)">Board winnings</th><th class="num opt">Best game</th><th class="num opt">Games</th><th class="num">Wins</th><th class="num opt">Steals</th><th class="num opt">Log</th><th class="num opt">Right / wrong</th><th class="num opt">Fastest buzz</th></tr></thead>`;
+const row = (r, i) => `<tr class="${i < 3 ? 'rank-' + (i + 1) : ''}">
     <td class="num">${i + 1}</td><td>${nameLink(r.user_id, r.username, crownMap, { av: r.avatar_url || '', size: 24 })}</td><td>${tierCell(r)}</td>
     <td class="num">${gp(r.lifetime_gp)}</td><td class="num opt">${gp(r.best_game_gp)}</td><td class="num opt">${r.games_played}</td>
-    <td class="num">${r.wins}</td><td class="num opt">${r.correct} / ${r.wrong}</td><td class="num opt">${r.finals_correct}</td>
-    <td class="num opt">${r.fastest_buzz_ms != null ? r.fastest_buzz_ms + ' ms' : '–'}</td></tr>`).join('')
-    : `<tr><td colspan="10" class="muted">No finished games yet. Scores land here when the first game ends.</td></tr>`;
+    <td class="num">${r.wins}</td><td class="num opt">${r.steals}</td><td class="num opt">${r.clog}</td><td class="num opt">${r.correct} / ${r.wrong}</td>
+    <td class="num opt">${r.fastest_buzz_ms != null ? r.fastest_buzz_ms + ' ms' : '–'}</td></tr>`;
+let sortKey = 'lifetime_gp';
+function draw() {
+  const t = document.getElementById('hstable');
+  if (sortKey === 'season') {
+    const seats = race.filter((r) => r.seat).length, qs = season.qualifier_seats;
+    t.innerHTML = `<caption class="season-cap">${esc(season.league)} season · ${season.status === 'running' ? `ends ${fmtDate(season.ends_at)}` : season.status === 'crowned' ? 'crowned' : 'ended'} ·
+        1st 3 points, 2nd 2, 3rd 1 · the top ${6 - qs}${qs ? ` (plus ${qs} qualifier winner${qs > 1 ? 's' : ''})` : ''} with ${season.min_games}+ ranked games go to the championship</caption>
+      <thead><tr><th class="num">#</th><th>Player</th><th class="num">Points</th><th class="num">Ranked games</th><th class="num">Wins</th><th></th></tr></thead>
+      <tbody>${race.map((r, i) => `<tr class="${i < 3 ? 'rank-' + (i + 1) : ''}${r.eligible ? '' : ' muted'}"><td class="num">${i + 1}</td>
+        <td>${nameLink(r.user_id, r.username, crownMap, { av: r.avatar_url || '', size: 24 })}</td><td class="num">${r.points}</td><td class="num">${r.games}</td><td class="num">${r.wins}</td>
+        <td>${r.seat ? '<span class="qual">Championship seat</span>' : r.eligible ? '' : `<span class="tiny">needs ${season.min_games - r.games} more</span>`}</td></tr>`).join('')
+        || '<tr><td colspan="6" class="muted">No ranked games in this season yet.</td></tr>'}</tbody>`;
+    return;
+  }
+  const list = (rows || []).slice().sort((a, b) => (b[sortKey] ?? -1e9) - (a[sortKey] ?? -1e9));
+  let body = '';
+  if (sortKey === 'rating') {   // the ladder: grouped by tier, top tier first
+    let last = null, i = 0;
+    for (const r of list) {
+      const tn = r.rating == null ? null : tierOf(r.rating).n;
+      if (tn !== last) { const tt = tn == null ? null : TIERS[tn - 1]; body += `<tr class="tier-head"><th colspan="11" style="--tier:${tt?.color || 'transparent'}">${tt ? `${tierBadge(tt, { size: 18 })} ${tt.name}` : 'No tier yet'}</th></tr>`; last = tn; }
+      body += row(r, i++);
+    }
+  } else body = list.map(row).join('');
+  t.innerHTML = HEAD + `<tbody>${body || '<tr><td colspan="11" class="muted">No finished games yet. Scores land here when the first game ends.</td></tr>'}</tbody>`;
 }
 draw();
-document.querySelector('.tabs').addEventListener('click', (e) => {
+document.getElementById('hstabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-sort]'); if (!b) return;
   sortKey = b.dataset.sort;
-  document.querySelectorAll('.tabs [data-sort]').forEach((x) => x.setAttribute('aria-selected', x === b));
+  document.querySelectorAll('#hstabs [data-sort]').forEach((x) => x.setAttribute('aria-selected', x === b));
   draw();
 });
 </script>

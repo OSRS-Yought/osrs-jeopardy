@@ -1,9 +1,9 @@
 // Host console: create a game, seat players, build the board, then run it.
-import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy } from './app.js?v=1796585676';
-import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML } from './render.js?v=1796585676';
-import { info } from './categories.js?v=1796585676';
-import { loadPool, buildGame, buildCustom, fillable, forPlayers } from './builder.js?v=1796585676';
-import { createAudio, mountPanel } from './audio.js?v=1796585676';
+import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy } from './app.js?v=1796586387';
+import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML, eventHTML } from './render.js?v=1796586387';
+import { info } from './categories.js?v=1796586387';
+import { loadPool, buildGame, buildCustom, fillable, forPlayers } from './builder.js?v=1796586387';
+import { createAudio, mountPanel } from './audio.js?v=1796586387';
 
 await header();
 const user = await me();
@@ -20,6 +20,9 @@ const id = qs('id');
 if (!id) {
   // Unranked or ranked (patch 009). Without the bank on the database, games are created the old way.
   const econ = (await myBank()) != null;
+  // admins only: seasons that are running (qualifiers) or ended and waiting for their championship (patch 021)
+  let seasons = [];
+  if (econ && user.role === 'admin') { const { data } = await sb.from('seasons').select('*').in('status', ['running', 'ended']).order('id'); seasons = data || []; }
   main.innerHTML = `<div class="host-head"><h1 style="margin:0">Host a game</h1><div id="mine" class="mine-strip" aria-label="Your games"></div></div>
     <div class="newgame"><form id="new" class="newgame-form">
       <div class="panel stack">
@@ -28,7 +31,12 @@ if (!id) {
           <label class="modecard"><input type="radio" name="mode" value="unranked" checked><span><strong>Unranked</strong>
             <span class="muted">Free to join. The winner banks 100k and everyone else 25k. Tiers don't move.</span></span></label>
           <label class="modecard"><input type="radio" name="mode" value="ranked"><span><strong>Ranked</strong>
-            <span class="muted">Everyone pays the table's buy-in when you start; the pot pays out by place. Counts for tiers.</span></span></label></fieldset>
+            <span class="muted">Everyone pays the table's buy-in when you start; the pot pays out by place. Counts for tiers.</span></span></label>
+          ${seasons.length ? `<label class="modecard"><input type="radio" name="mode" value="qualifier"><span><strong>Qualifier</strong>
+            <span class="muted">Admins only. Free; the winner takes a championship seat.</span></span></label>
+          <label class="modecard"><input type="radio" name="mode" value="championship"><span><strong>Championship</strong>
+            <span class="muted">Admins only. Qualified players play for trophies and prizes.</span></span></label>` : ''}</fieldset>
+        ${seasons.length ? `<label id="seasonpick" hidden>Season<select id="season">${seasons.map((x) => `<option value="${x.id}">${esc(x.league)} (${x.status === 'running' ? 'running' : 'ended'})</option>`).join('')}</select></label>` : ''}
         <fieldset class="stakepick" id="stakes" hidden><legend>Table and buy-in</legend>
           ${STAKES.map((k, i) => `<label class="stake"><input type="radio" name="stake" value="${k.id}" ${i === 0 ? 'checked' : ''}>
             ${trophy(k.id, 40)}<span><strong>${k.name}</strong><span class="muted">${gp(k.buy)}</span></span></label>`).join('')}</fieldset>` : ''}
@@ -42,6 +50,12 @@ if (!id) {
     if (!econ) return;
     const { mode, stake } = pick(), s = stakeOf(stake);
     $('stakes').hidden = mode !== 'ranked';
+    if ($('seasonpick')) $('seasonpick').hidden = !['qualifier', 'championship'].includes(mode);
+    if (mode === 'qualifier' || mode === 'championship') {
+      const se = seasons.find((x) => x.id === +$('season').value);
+      $('paypreview').innerHTML = `<h2 style="margin:0">${esc(se?.league || '')} ${mode === 'championship' ? 'championship' : 'qualifier'}</h2>${eventHTML({ mode }, se)}`;
+      return;
+    }
     $('paypreview').innerHTML = mode === 'ranked'
       ? `<h2 style="margin:0;display:flex;align-items:center;gap:12px">${trophy(s.id, 48)}${s.name} table · ${gp(s.buy)} buy-in</h2>
         <p class="muted" style="margin:0">What each place takes home. Players see this in the lobby before the game starts.</p>
@@ -49,12 +63,13 @@ if (!id) {
         <p class="muted tiny" style="margin:0">The house adds ${gp(Math.min(Math.floor(s.buy / 10), 25e3))} per player. Buy-ins come out when you start and are refunded if the game is cancelled; players who can't cover it can only watch.</p>`
       : `<h2 style="margin:0">Unranked · free</h2><p class="muted" style="margin:0">Nobody pays. The winner banks 100k and everyone else 25k, whatever the scores (up to 3 paid unranked games per player a day).</p>${payoutTableHTML(null)}`;
   };
-  main.querySelectorAll('[name=mode],[name=stake]').forEach((r) => r.addEventListener('change', preview));
+  main.querySelectorAll('[name=mode],[name=stake],#season').forEach((r) => r.addEventListener('change', preview));
   preview();
   $('new').addEventListener('submit', async (e) => {
     e.preventDefault();
     const row = { host_id: user.id, title: $('t').value.trim(), is_test: $('test').checked, public_state: { phase: 'lobby' } };
-    if (econ) { const { mode, stake } = pick(); row.mode = mode; row.stake = mode === 'ranked' ? stake : null; }
+    if (econ) { const { mode, stake } = pick(); row.mode = mode; row.stake = mode === 'ranked' ? stake : null;
+      if (mode === 'qualifier' || mode === 'championship') row.season_id = +$('season').value; }
     const { data, error } = await sb.from('games').insert(row).select('id').single();
     if (error) return toast(error.message, 'bad');
     location.href = 'host.html?id=' + data.id;
@@ -80,6 +95,7 @@ if (!id) {
 }
 
 // ───────────────────────── state ─────────────────────────
+let champSeats = new Set();   // qualified players for this game's season (championships and qualifiers)
 let game, st, secrets = null, players = [], pool = null, draft = null, channel = null;
 // Quizmasters can build from their own saved boards (My boards, patch 019)
 const isQM = ['quizmaster', 'admin'].includes(user?.role);
@@ -94,6 +110,11 @@ async function loadAll() {
   if (error) { main.innerHTML = '<p>Game not found.</p>'; throw error; }
   if (data.host_id !== user.id && user.role !== 'admin') { main.innerHTML = '<p>This isn\'t your game.</p>'; throw new Error('not mine'); }
   game = data; st = data.public_state || { phase: 'lobby' };
+  if (game.season_id) {   // championship or qualifier (patch 021): its League, and who's qualified
+    const [{ data: se }, { data: cs }] = await Promise.all([sb.from('seasons').select('*').eq('id', game.season_id).single(),
+      sb.from('championship_seats').select('user_id').eq('season_id', game.season_id)]);
+    game.season = se; champSeats = new Set((cs || []).map((r) => r.user_id));
+  }
   const s = await sb.from('game_secrets').select('*').eq('game_id', id).maybeSingle();
   secrets = s.data || null;
   if (secrets) {
@@ -176,7 +197,7 @@ async function checkCover() {
 function payPanelHTML() {
   if (!game.mode || game.mode === 'legacy') return '';
   const n = seated().length;
-  return `<div class="panel stack" style="gap:8px"><h2 style="margin:0;font-size:24px">Payout</h2><div>${modeChip(game)}${game.is_test ? ' <span class="muted tiny">Test game: nobody pays or banks anything</span>' : ''}</div>
+  return `<div class="panel stack" style="gap:8px"><h2 style="margin:0;font-size:24px">${game.mode === 'championship' ? 'Prizes' : game.mode === 'qualifier' ? 'At stake' : 'Payout'}</h2><div>${modeChip(game)}${game.is_test ? ' <span class="muted tiny">Test game: nobody pays or banks anything</span>' : ''}</div>
     <p class="muted" style="margin:0">${n ? `If it starts now with ${n} player${n > 1 ? 's' : ''}:` : 'Pick players to see the payout.'}</p>${payoutNowHTML(game, n)}
     ${game.mode === 'ranked' ? '<p class="muted tiny" style="margin:0">Buy-ins come out when you start and are refunded in full if the game is cancelled.</p>' : ''}</div>`;
 }
@@ -193,8 +214,9 @@ function renderLobby() {
   <div class="lobby3">
     <section class="panel stack" aria-labelledby="st1"><h2 id="st1">1 · Who plays</h2>
       <p class="muted tiny" style="margin:0">Everyone in the lobby. Tick 1 to 6.</p>
-      <ul class="plist">${players.map((p) => `<li>${avatar(p.avatar_url, p.name)}<span style="flex:1;min-width:0">${esc(p.name)}${short.has(p.user_id) ? ' <span class="short" title="Not enough in the bank for this table">Can\'t cover the buy-in</span>' : ''}</span>
-        <label class="check" style="align-items:center"><input type="checkbox" data-seat="${p.user_id}" ${p.seat ? 'checked' : ''} ${!p.seat && count >= 6 ? 'disabled' : ''} aria-label="${esc(p.name)} plays"></label></li>`).join('') || '<li class="muted">Nobody yet. Share the player link.</li>'}</ul>
+      <ul class="plist">${players.map((p) => { const q = champSeats.has(p.user_id), barred = (game.mode === 'championship' && !q) || (game.mode === 'qualifier' && q);
+        return `<li>${avatar(p.avatar_url, p.name)}<span style="flex:1;min-width:0">${esc(p.name)}${short.has(p.user_id) ? ' <span class="short" title="Not enough in the bank for this table">Can\'t cover the buy-in</span>' : ''}${game.season_id && q ? ' <span class="qual">Qualified</span>' : ''}</span>
+        <label class="check" style="align-items:center"><input type="checkbox" data-seat="${p.user_id}" ${p.seat ? 'checked' : ''} ${(!p.seat && count >= 6) || (!p.seat && barred && !game.is_test) ? 'disabled' : ''} aria-label="${esc(p.name)} plays"></label></li>`; }).join('') || '<li class="muted">Nobody yet. Share the player link.</li>'}</ul>
       <div class="row" style="margin-top:auto"><button class="btn ghost sm" id="refresh">Refresh list</button>
         ${game.is_test && !players.some((p) => p.user_id === user.id) ? '<button class="btn ghost sm" id="joinme">Add me (test games)</button>' : ''}</div></section>
     <section class="panel stack" aria-labelledby="st2"><h2 id="st2">2 · The board</h2>

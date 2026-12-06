@@ -1,6 +1,6 @@
 // Shared helpers: Supabase client, sign-in, header, formatting.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796585676';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796586387';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
@@ -128,7 +128,7 @@ export async function header() {
   el.querySelector('#signout')?.addEventListener('click', signOut);
   // collection log pop-ups for your own drops (not on the stream view, which shows everyone's for its game)
   // started a moment after the page loads, so its live connection never competes with the page's own first requests
-  if (p && !document.body.classList.contains('bigboard')) setTimeout(() => import('./drops.js?v=1796585676').then((m) => m.watchMyDrops(p.id)).catch(() => {}), 2500);
+  if (p && !document.body.classList.contains('bigboard')) setTimeout(() => import('./drops.js?v=1796586387').then((m) => m.watchMyDrops(p.id)).catch(() => {}), 2500);
   if (p) myBank().then((b) => { const w = el.querySelector('#who-bank'); if (w && b != null) { w.hidden = false; w.title = 'Your bank'; w.innerHTML = `<span class="sr-only">Bank </span>${gp(b)}`; } });
 }
 
@@ -256,6 +256,10 @@ export function rankedPayouts(buy, n) {
 /** Small label for a game's type: a metal swatch and "Rune table · 2.5M", or "Unranked". */
 export function modeChip(game) {
   if (!game || game.mode === 'legacy' || !game.mode) return '';
+  if (game.mode === 'championship' || game.mode === 'qualifier') {
+    const L = game.season?.league ? esc(game.season.league) + ' ' : '';
+    return `<span class="mode-chip champ">${game.season && game.mode === 'championship' ? `<img src="img/items/${esc(game.season.trophy)}-dragon-trophy.png" alt="" width="18" height="18">` : ''}${L}${game.mode === 'championship' ? 'Championship' : 'Qualifier'}</span>`;
+  }
   const s = stakeOf(game.stake);
   return game.mode === 'ranked' && s
     ? `<span class="mode-chip ranked" title="Ranked: ${gp(s.buy)} buy-in">${s.legacy ? '' : trophy(s.id, 18)}${s.name} table · ${gp(s.buy)}</span>`
