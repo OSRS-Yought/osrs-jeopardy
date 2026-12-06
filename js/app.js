@@ -1,6 +1,6 @@
 // Shared helpers: Supabase client, sign-in, header, formatting.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796530853';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796531046';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
@@ -212,8 +212,8 @@ export const STAKES = [
 export const trophy = (id, h = 20) => `<img class="trophy" src="img/trophies/${esc(id)}.png" alt="" height="${h}" style="height:${h}px">`;
 export const stakeOf = (id) => STAKES.find((s) => s.id === id) || (id === 'black' ? { id: 'black', name: 'Black', buy: 250e3, legacy: true } : null);
 export const UNRANKED_WIN = 100e3, UNRANKED_PLAY = 25e3;
-const BACK = [0.9, 0.6, 0.4, 0.25, 0.15];
-/** Payout by place (1st, 2nd, …) for a ranked game: pot = buy-ins + 10% per player (≤25k each); 2nd gets back 90% of the buy-in, 3rd 60%, … 1st the rest. */
+const BACK = [0.5, 0.05, 0, 0, 0];
+/** Payout by place (1st, 2nd, …) for a ranked game: pot = buy-ins + 10% per player (≤25k each); 2nd gets back half the buy-in, 3rd 5%, 4th and below nothing; 1st the rest. */
 export function rankedPayouts(buy, n) {
   if (n < 1) return [];
   const pot = n * (buy + Math.min(Math.floor(buy / 10), 25e3));
