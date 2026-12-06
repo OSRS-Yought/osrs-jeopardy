@@ -7,7 +7,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js';
 
 const BASE = new URL('../models/', import.meta.url).href;
-const MV = 2;   // bump when the models are re-exported, so browsers fetch the new files
+const MV = 3;   // bump when the models are re-exported, so browsers fetch the new files
 const KIT_SLOT = { 0: 8, 1: 11, 2: 4, 3: 6, 4: 9, 5: 7, 6: 10 };          // body part -> equipment slot
 export const DEFAULT_KITS = [[0, 10, 18, 26, 33, 36, 42], [46, 296, 56, 61, 67, 70, 79]];   // male, female (296: clean-shaven; heads need a jaw kit to close the chin)
 // Player colours, from the game client: each body colour slot (hair, torso, legs, feet, skin) replaces a placeholder
@@ -199,6 +199,12 @@ export class CharView {
     Object.assign(this, { c, P: new Float32Array(c.base.length), VN: new Float32Array(c.base.length), fn: new Float32Array(c.nf * 3),
       depth: new Float32Array(c.nf), order: new Int32Array(c.nf), buckets: [...Array(12)].map(() => []) });
     if (this.seq == null) this.play(808, null, true);
+  }
+  resize(width, height) {
+    if (width < 2 || height < 2 || (width === this.opts.width && height === this.opts.height)) return;
+    Object.assign(this.opts, { width, height });
+    this.renderer.setSize(width, height, false);
+    this.camera.aspect = width / height; this.camera.updateProjectionMatrix();
   }
   play(seq, done, loop = false) { this.seq = seq; this.loop = loop; this.done = done; this.frame = 0; this.t = performance.now(); }
   destroy() { this.alive = false; this.renderer.dispose(); }

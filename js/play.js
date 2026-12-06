@@ -1,8 +1,9 @@
 // Contestant page, spectator page and big-board view (?view=board) for one game.
-import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796571625';
-import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, gameLogStats, payoutNowHTML } from './render.js?v=1796571625';
-import { createAudio, mountPanel } from './audio.js?v=1796571625';
-import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796571625';
+import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796572556';
+import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, gameLogStats, payoutNowHTML } from './render.js?v=1796572556';
+import { createAudio, mountPanel } from './audio.js?v=1796572556';
+import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796572556';
+import { createStage } from './stage.js?v=1796572556';
 
 const id = qs('id');
 const bigBoard = qs('view') === 'board';
@@ -16,7 +17,7 @@ if (bigBoard) {
 await header();
 const user = await me();
 
-let game = null, players = [], st = {};
+let game = null, players = [], st = {}, stage3d = null;   // stage3d: the stream view's characters (js/stage.js)
 const armSeen = new Map();          // seq -> performance.now() when this browser first learned buzzers were armed
 let lockoutUntil = 0, myBuzzSeq = 0, lastPlayNonce = null;
 
@@ -135,7 +136,8 @@ function render() {
   else if (st.phase === 'intro') stage.innerHTML = introHTML(st);
   else if (st.categories) stage.innerHTML = boardHTML(st) + `<p class="muted statusline" style="margin:10px 0 0">${esc(statusLine(st, players))}</p>`;
   resultsCycle(st.phase === 'done');
-  $('podiums').innerHTML = game.status === 'lobby' || st.phase === 'done' ? '' : podiumsHTML(players, st, { crownMap, links: !bigBoard, ratings });
+  if (bigBoard) (stage3d ||= createStage($('podiums'), { sb, hostId: game.host_id })).update(players, st, { crownMap, ratings, show: game.status !== 'lobby' && st.phase !== 'done' });
+  else $('podiums').innerHTML = game.status === 'lobby' || st.phase === 'done' ? '' : podiumsHTML(players, st, { crownMap, links: true, ratings });
   renderMe();
   fitClues(stage);
   if (ddFrom) ddFlip(stage, stage.querySelector('.clue-screen'), ddFrom, ddBoard);
