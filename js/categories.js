@@ -1,6 +1,9 @@
 // What each category is, for the category introduction.
 // blurb: read out and shown on screen. host: judging notes, host console only.
 export const CATEGORY_INFO = {
+  'Combat Achievements': {
+    blurb: 'A Combat Achievement task, with the boss blanked out. Which boss or raid is it for?',
+    host: 'Boss or raid name is enough. Raid modes count as the raid (Expert Mode is still Tombs of Amascut). Check the clue\'s note for other answers to accept.' },
   'Examine: Items': {
     blurb: 'We\'ll read you an item\'s examine text. What\'s the item?',
     host: 'Item name is enough. Ignore doses, (p++), (i) and colours unless the clue is about that.' },
