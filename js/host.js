@@ -1,9 +1,9 @@
 // Host console: create a game, seat players, build the board, then run it.
-import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy } from './app.js?v=1796575934';
-import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML } from './render.js?v=1796575934';
-import { info } from './categories.js?v=1796575934';
-import { loadPool, buildGame, buildCustom, fillable, forPlayers } from './builder.js?v=1796575934';
-import { createAudio, mountPanel } from './audio.js?v=1796575934';
+import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy } from './app.js?v=1796583014';
+import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML } from './render.js?v=1796583014';
+import { info } from './categories.js?v=1796583014';
+import { loadPool, buildGame, buildCustom, fillable, forPlayers } from './builder.js?v=1796583014';
+import { createAudio, mountPanel } from './audio.js?v=1796583014';
 
 await header();
 const user = await me();
@@ -20,7 +20,7 @@ const id = qs('id');
 if (!id) {
   // Unranked or ranked (patch 009). Without the bank on the database, games are created the old way.
   const econ = (await myBank()) != null;
-  main.innerHTML = `<h1>Host a game</h1>
+  main.innerHTML = `<div class="host-head"><h1 style="margin:0">Host a game</h1><div id="mine" class="mine-strip" aria-label="Your games"></div></div>
     <div class="newgame"><form id="new" class="newgame-form">
       <div class="panel stack">
         <label for="t">Game name</label><input id="t" type="text" required maxlength="60" placeholder="Friday night trivia">
@@ -35,8 +35,7 @@ if (!id) {
         <label class="check"><input type="checkbox" id="test"> <span>Test game: nothing counts, nobody pays, clues aren't used up</span></label>
         <button class="btn primary" style="align-self:flex-start">Open the lobby</button>
       </div></form>
-      <div class="stack newgame-side">${econ ? '<aside class="panel stack" id="paypreview"></aside>' : ''}
-        <section class="panel stack mine-panel" aria-labelledby="mine-h"><h2 id="mine-h" style="margin:0;font-size:24px">Your games</h2><div id="mine" class="stack"></div></section></div>
+      <div class="stack newgame-side">${econ ? '<aside class="panel stack" id="paypreview"></aside>' : ''}</div>
     </div>`;
   const pick = () => ({ mode: main.querySelector('[name=mode]:checked')?.value || 'unranked', stake: main.querySelector('[name=stake]:checked')?.value || null });
   const preview = () => {
@@ -61,11 +60,14 @@ if (!id) {
     location.href = 'host.html?id=' + data.id;
   });
   const { data: mine } = await sb.from('games').select('*').eq('host_id', user.id).order('created_at', { ascending: false }).limit(20);
-  const drawMine = (list) => { $('mine').innerHTML = list.map((g) => `<div class="panel gamerow${g.status === 'done' ? ' over' : ''}">
-      <a class="g-main" href="host.html?id=${g.id}"><span class="g-title">${esc(g.title || 'Untitled')}</span>
-        <span class="g-sub">Created ${new Date(g.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${modeChip(g)}</span></a>
-      <span class="g-side">${statusChip(g.status, g.is_test)}<a class="btn ${g.status === 'done' ? 'ghost' : 'primary'} sm" href="host.html?id=${g.id}" style="text-decoration:none">${g.status === 'done' ? 'Open' : 'Continue'}</a>
-      ${g.status !== 'done' || user.role === 'admin' ? `<button class="btn ghost danger sm icon" data-del="${g.id}" data-t="${esc(g.title || 'this game')}" aria-label="Delete ${esc(g.title || 'game')}" title="Delete">${BIN}</button>` : ''}</span></div>`).join('') || '<div class="panel empty"><p class="muted">No games yet. Name one above to open a lobby.</p></div>'; };
+  // your games, as a strip beside the title: running ones to continue; finished ones in a small list
+  const drawMine = (list) => {
+    const run = list.filter((g) => g.status !== 'done'), done = list.filter((g) => g.status === 'done');
+    const chip = (g) => `<span class="mine-chip"><a href="host.html?id=${g.id}"><strong>${esc(g.title || 'Untitled')}</strong>${statusChip(g.status, g.is_test)}</a>
+      <button class="icon-x" data-del="${g.id}" data-t="${esc(g.title || 'this game')}" aria-label="Delete ${esc(g.title || 'game')}" title="Delete">${BIN}</button></span>`;
+    $('mine').innerHTML = (run.length ? `<span class="muted tiny">Continue</span>${run.slice(0, 4).map(chip).join('')}` : '')
+      + (done.length ? `<details class="mine-done"><summary>Finished (${done.length})</summary><div class="mine-pop">${done.map((g) => `<a href="host.html?id=${g.id}">${esc(g.title || 'Untitled')}<span class="muted tiny">${new Date(g.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span></a>`).join('')}</div></details>` : '');
+  };
   let mineList = mine || []; drawMine(mineList);
   $('mine').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-del]'); if (!b) return;
@@ -177,24 +179,30 @@ function payPanelHTML() {
     ${game.mode === 'ranked' ? '<p class="muted tiny" style="margin:0">Buy-ins come out when you start and are refunded in full if the game is cancelled.</p>' : ''}</div>`;
 }
 
+// The lobby, on one screen: who plays | the board | start. The board builds itself once the clue bank is
+// loaded; each category is a dropdown to pin a different one, and Shuffle re-rolls everything not pinned.
+const pins = { 1: [null, null, null, null, null, null], 2: [null, null, null, null, null, null] };
 function renderLobby() {
   const count = seated().length;
   checkCover();
-  main.innerHTML = `<h1>${esc(game.title || 'Game')}${game.is_test ? ' <span class="testtag">TEST</span>' : ''}</h1>
-  <div class="console"><div class="stack steps">
-    <div class="panel stack"><h2 style="margin:0">1 · Pick who plays</h2>
-      <p class="muted" style="margin:0">Everyone who joins the lobby shows up here. Pick 1 to 6 contestants.</p>
-      <ul class="plist">${players.map((p) => `<li>${avatar(p.avatar_url, p.name)}<span style="flex:1">${esc(p.name)}${short.has(p.user_id) ? ' <span class="short" title="Not enough in the bank for this table">Can\'t cover the buy-in</span>' : ''}</span>
-        <label class="check" style="align-items:center"><input type="checkbox" data-seat="${p.user_id}" ${p.seat ? 'checked' : ''} ${!p.seat && count >= 6 ? 'disabled' : ''}> Playing</label></li>`).join('') || '<li class="muted">Nobody yet. Share the player link.</li>'}</ul>
-      <div class="row"><button class="btn ghost sm" id="refresh">Refresh list</button>
-        ${game.is_test && !players.some((p) => p.user_id === user.id) ? '<button class="btn ghost sm" id="joinme">Add me as a player (test games only)</button>' : ''}</div></div>
-    <div class="panel stack"><h2 style="margin:0">2 · Build the board</h2>
-      ${pool ? buildControls() : `<p class="muted" style="margin:0">Loads the clue bank (hosts only), then picks categories. Clues you've already seen as host are skipped.</p><button class="btn primary" id="loadpool" style="align-self:flex-start">Load clue bank</button>`}
-      <div id="preview">${draft ? previewHTML() : ''}</div></div>
-    <div class="panel row step-start"><h2 style="margin:0">3 · Start</h2>
-      <button class="btn primary" id="start" ${draft && count ? '' : 'disabled'}>Start the game</button>
-      <p class="muted" style="margin:0">${!draft ? 'Build a board first.' : !count ? 'Pick at least one contestant.' : 'Ready when you are.'}</p></div>
-  </div><div class="stack">${payPanelHTML()}${linksHTML()}<div id="side-snd"></div>${dangerHTML()}</div></div>`;
+  main.innerHTML = `<div class="lobby-head"><h1>${esc(game.title || 'Game')}${game.is_test ? ' <span class="testtag">TEST</span>' : ''}</h1>${modeChip(game)}
+      <span class="lobby-links"><button class="btn primary sm" id="streamview" type="button" title="Share that window in Discord with sound on. Never share this console.">Open stream view</button>
+        <button class="btn ghost sm" id="copyjoin" type="button">Copy player link</button><button class="btn ghost sm" id="openplayer" type="button">Player view</button></span></div>
+  <div class="lobby3">
+    <section class="panel stack" aria-labelledby="st1"><h2 id="st1">1 · Who plays</h2>
+      <p class="muted tiny" style="margin:0">Everyone in the lobby. Tick 1 to 6.</p>
+      <ul class="plist">${players.map((p) => `<li>${avatar(p.avatar_url, p.name)}<span style="flex:1;min-width:0">${esc(p.name)}${short.has(p.user_id) ? ' <span class="short" title="Not enough in the bank for this table">Can\'t cover the buy-in</span>' : ''}</span>
+        <label class="check" style="align-items:center"><input type="checkbox" data-seat="${p.user_id}" ${p.seat ? 'checked' : ''} ${!p.seat && count >= 6 ? 'disabled' : ''} aria-label="${esc(p.name)} plays"></label></li>`).join('') || '<li class="muted">Nobody yet. Share the player link.</li>'}</ul>
+      <div class="row" style="margin-top:auto"><button class="btn ghost sm" id="refresh">Refresh list</button>
+        ${game.is_test && !players.some((p) => p.user_id === user.id) ? '<button class="btn ghost sm" id="joinme">Add me (test games)</button>' : ''}</div></section>
+    <section class="panel stack" aria-labelledby="st2"><h2 id="st2">2 · The board</h2>
+      ${pool ? buildControls() : `<p class="muted" style="margin:0">Loads the clue bank (hosts only) and builds a board. Clues you've already seen as host are skipped.</p><button class="btn primary" id="loadpool" style="align-self:flex-start">Load clue bank</button>`}</section>
+    <section class="panel stack" aria-labelledby="st3"><h2 id="st3">3 · Start</h2>
+      ${payPanelHTML()}
+      <ul class="ready"><li class="${count ? 'ok' : ''}">${count ? `${count} player${count > 1 ? 's' : ''} ticked` : 'Tick at least one player'}</li><li class="${draft ? 'ok' : ''}">${draft ? 'Board built' : 'Build a board'}</li></ul>
+      <button class="btn primary start-btn" id="start" ${draft && count ? '' : 'disabled'}>Start the game</button>
+      <details class="lobby-more"><summary>Sound, delete</summary><div id="side-snd"></div>${dangerHTML()}</details></section>
+  </div>`;
   $('side-snd').appendChild(sndEl);
   main.querySelectorAll('[data-seat]').forEach((cb) => cb.addEventListener('change', () => toggleSeat(cb.dataset.seat, cb.checked)));
   $('refresh').addEventListener('click', async () => { players = await loadPlayers(id); render(); });
@@ -206,16 +214,19 @@ function renderLobby() {
   $('loadpool')?.addEventListener('click', async (e) => {
     e.target.disabled = true; e.target.textContent = 'Loading…';
     try { pool = await loadPool(user.id, (n) => (e.target.textContent = `Loading… ${n} clues`)); } catch (err) { toast(err.message, 'bad'); }
-    render();
+    if (pool && source === 'bank') doBuild(); else render();
   });
   $('build')?.addEventListener('click', doBuild);
+  $('shuffle')?.addEventListener('click', () => { pins[1].fill(null); pins[2].fill(null); doBuild(); });
+  main.querySelectorAll('select[data-r]').forEach((sel) => sel.addEventListener('change', () => { pins[sel.dataset.r][+sel.dataset.i] = sel.value || null; doBuild(); }));
   main.querySelectorAll('[data-src]').forEach((b) => b.addEventListener('click', async () => {
-    source = b.dataset.src; render();
+    source = b.dataset.src; draft = null; render();
     if (source === 'mine' && !myBoards) {
       const { data, error } = await sb.from('qm_boards').select('id,title,data').eq('owner', user.id).order('updated_at', { ascending: false });
       if (error) toast(error.message, 'bad');
       myBoards = data || []; boardPick ||= myBoards[0]?.id || ''; render();
     }
+    if (source === 'bank' && pool) doBuild();
   }));
   $('myboard')?.addEventListener('change', (e) => { boardPick = e.target.value; });
   $('start')?.addEventListener('click', startGame);
@@ -224,7 +235,6 @@ function renderLobby() {
 let fill1 = null, fill2 = null;
 function buildControls() {
   fill1 ??= fillable(pool, 1); fill2 ??= fillable(pool, 2);
-  const sel = (r, i, list) => `<select data-r="${r}" data-i="${i}" aria-label="Round ${r} category ${i + 1}"><option value="">Random</option>${list.map((n) => `<option>${esc(n)}</option>`).join('')}</select>`;
   const pickSrc = isQM ? `<div class="tabs" role="tablist" aria-label="Board source" style="margin:0"><button role="tab" data-src="bank" aria-selected="${source === 'bank'}">From the bank</button><button role="tab" data-src="mine" aria-selected="${source === 'mine'}">From my boards</button></div>` : '';
   if (isQM && source === 'mine') {
     const ranked = game.mode === 'ranked' && !game.is_test;
@@ -232,17 +242,25 @@ function buildControls() {
     if (!myBoards) return pickSrc + '<p class="muted" style="margin:0">Loading your boards…</p>';
     if (!myBoards.length) return pickSrc + '<p class="muted" style="margin:0">You haven\'t saved any boards yet. Make one in <a href="boards.html" target="_blank" rel="noopener">My boards</a>.</p>';
     return `${pickSrc}<label style="display:grid;gap:4px;max-width:420px">Your board<select id="myboard">${myBoards.map((b) => `<option value="${esc(b.id)}" ${b.id === boardPick ? 'selected' : ''}>${esc(b.title)}</option>`).join('')}</select></label>
-      <p class="muted" style="margin:0">Your written clues stay where you put them; empty rows and columns come from the bank (clues you've seen as host are skipped).</p>
-      <button class="btn primary" id="build" style="align-self:flex-start">${draft ? 'Rebuild board' : 'Build board'}</button>`;
+      <p class="muted tiny" style="margin:0">Your written clues stay where you put them; empty rows and columns come from the bank (clues you've seen as host are skipped).</p>
+      <button class="btn primary" id="build" style="align-self:flex-start">${draft ? 'Rebuild board' : 'Build board'}</button>
+      ${draft ? previewHTML() : ''}`;
   }
-  return `${pickSrc}<p class="muted" style="margin:0">${pool.clues.length} clues loaded, ${pool.seen.size} already seen by you. Leave a slot on Random or pick a category.</p>
-    <div><strong>Round one</strong><div class="row" style="margin-top:6px">${[0, 1, 2, 3, 4, 5].map((i) => sel(1, i, fill1)).join('')}</div></div>
-    <div><strong>Round two</strong><div class="row" style="margin-top:6px">${[0, 1, 2, 3, 4, 5].map((i) => sel(2, i, fill2)).join('')}</div></div>
-    <button class="btn primary" id="build" style="align-self:flex-start">${draft ? 'Rebuild board' : 'Build board'}</button>`;
+  // a category tile: the drafted category shows; open it to pin a different one (or go back to random)
+  const tile = (r, i, list) => {
+    const now = draft?.['round' + r]?.categories?.[i], pin = pins[r][i];
+    return `<select class="cat-tile${pin ? ' pinned' : ''}" data-r="${r}" data-i="${i}" aria-label="Round ${r === 1 ? 'one' : 'two'}, category ${i + 1}${now ? ': ' + esc(now) : ''}">
+      <option value="">${pin ? 'Random' : esc(now || 'Random')}</option>${list.map((n) => `<option ${pin === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+  };
+  return `${pickSrc}
+    <div class="lobby-round"><span>Round one</span><div class="cat-row">${[0, 1, 2, 3, 4, 5].map((i) => tile(1, i, fill1)).join('')}</div></div>
+    <div class="lobby-round"><span>Round two</span><div class="cat-row">${[0, 1, 2, 3, 4, 5].map((i) => tile(2, i, fill2)).join('')}</div></div>
+    ${draft ? `<div class="lobby-final"><span>Final</span><strong>${esc(draft.final.category)}</strong></div>` : ''}
+    <p class="muted tiny" style="margin:0">Open a category to pick a different one; gold ones are pinned. ${pool.clues.length} clues loaded, ${pool.seen.size} already seen by you.</p>
+    <button class="btn ghost sm" id="shuffle" style="align-self:flex-start;margin-top:auto">Shuffle the rest</button>`;
 }
 
 function doBuild() {
-  const pick = (r) => [...main.querySelectorAll(`select[data-r="${r}"]`)].map((s) => s.value || null);
   try {
     const forTable = forPlayers(pool, seated().map((p) => p.user_id));
     if (isQM && source === 'mine') {
@@ -250,7 +268,7 @@ function doBuild() {
       const b = myBoards.find((x) => x.id === boardPick);
       if (!b) throw new Error('Pick one of your boards.');
       draft = buildCustom(forTable, b.data || {}, b.id, user.id);
-    } else draft = buildGame(forTable, { round1: pick(1), round2: pick(2) });
+    } else draft = buildGame(forTable, { round1: pins[1].slice(), round2: pins[2].slice() });
     draft.clues.forEach((c, k) => answers.set(k, c));
     if (draft.final) answers.set(draft.final.id, draft.final);
   } catch (err) { toast(err.message, 'bad'); draft = null; }

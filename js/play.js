@@ -1,10 +1,10 @@
 // Contestant page, spectator page and big-board view (?view=board) for one game.
-import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796575934';
-import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, resultCards, gameLogStats, payoutNowHTML } from './render.js?v=1796575934';
-import { createAudio, mountPanel } from './audio.js?v=1796575934';
-import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796575934';
-import { createStage } from './stage.js?v=1796575934';
-import { portrait } from './character.js?v=1796575934';
+import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796583014';
+import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, resultCards, gameLogStats, payoutNowHTML } from './render.js?v=1796583014';
+import { createAudio, mountPanel } from './audio.js?v=1796583014';
+import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796583014';
+import { createStage } from './stage.js?v=1796583014';
+import { portrait } from './character.js?v=1796583014';
 
 const id = qs('id');
 const bigBoard = qs('view') === 'board';
@@ -49,6 +49,11 @@ audio.onBlocked = () => { gate.hidden = false; };
 audio.onUnlock = () => setTimeout(showGate, 50);
 setTimeout(showGate, 400);
 mountPanel($('sound-panel'), audio, where);
+if (bigBoard) {   // the stream: show the sound settings (and the pointer) only while the mouse moves
+  let idle = null;
+  const wake = () => { document.body.classList.add('pointer-active'); clearTimeout(idle); idle = setTimeout(() => document.body.classList.remove('pointer-active'), 2500); };
+  window.addEventListener('pointermove', wake, { passive: true }); window.addEventListener('pointerdown', wake, { passive: true });
+}
 // Opened or reloaded during the Final: join the song where it should be (the timer id carries the host's start time).
 if (st.phase === 'final_clue' && !st.final?.locked && /^f\d+$/.test(st.timer?.id || '')) audio.startSong(Math.max(0, Date.now() - +st.timer.id.slice(1)));
 if (!bigBoard && user && (game.host_id === user.id || user.role === 'admin')) {
@@ -147,12 +152,24 @@ function render() {
     stage.innerHTML = boardHTML(st, { pick, pickable, pending }) + `<p class="muted statusline${pickable ? ' yourpick' : ''}" style="margin:10px 0 0">${esc(line)}</p>`;
   }
   resultsCycle(st.phase === 'done');
+  if (!bigBoard && mySeat() && st.phase === 'board' && ['round1', 'round2'].includes(game.status)) gameTour();
   if (bigBoard) (stage3d ||= createStage($('podiums'), { sb, hostId: game.host_id })).update(players, st, { crownMap, ratings,
     show: game.status !== 'lobby' && players.some((p) => p.seat), ending: st.phase === 'done' && results ? resultCards(st, players, results) : null });
   else { $('podiums').innerHTML = game.status === 'lobby' || st.phase === 'done' ? '' : podiumsHTML(players, st, { crownMap, links: true, ratings, portraits }); loadPortraits(); }
   renderMe();
   fitClues(stage);
   if (ddFrom) ddFlip(stage, stage.querySelector('.clue-screen'), ddFrom, ddBoard);
+}
+
+// The game tour: the first time you're seated at a board (js/tour.js remembers it)
+let tourStarted = false;
+function gameTour() {
+  if (tourStarted) return; tourStarted = true;
+  import('./tour.js?v=1796583014').then(({ runTour }) => runTour('game', [
+    { el: '#stage', title: 'The board', text: 'Six categories, five clues each, worth more further down. Whoever is in control picks the next square. When it\'s you, click a square, then click it again to lock it in.' },
+    { el: '#me', title: 'Buzz in', text: 'When a clue is read, the buzzer appears down here and lights up when it\'s open. Tap it or press Space. Buzzing too early locks you out for a quarter of a second.' },
+    { el: '#podiums', title: 'Answer and score', text: 'The first to buzz answers, out loud in voice or in the box that appears if you\'re not in voice. A right answer adds the clue\'s value; a wrong one takes it away.' },
+  ]));
 }
 
 // Stills of seated players' characters for the podiums (made once each; null = no character, keep the Discord picture)

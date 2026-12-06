@@ -1,6 +1,6 @@
 // Shared helpers: Supabase client, sign-in, header, formatting.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796575934';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796583014';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
@@ -82,24 +82,40 @@ export async function header() {
   const el = document.getElementById('top');
   if (!el) return;
   const p = await me();
-  const links = [`<a href="./">Home</a>`, `<a href="./#hiscores">Hiscores</a>`, `<a href="store.html">Store</a>`, `<a href="suggest.html">Suggest a clue</a>`];
-  if (p) links.splice(3, 0, `<a href="character.html">Character</a>`);
-  if (canHost(p)) links.push(`<a href="host.html">Host</a>`);
-  if (isQuizmaster(p)) links.push(`<a href="boards.html">My boards</a>`);
-  if (p && p.role === 'admin') links.push(`<a href="admin.html">Admin</a>`);
+  const links = [`<a href="./">Play</a>`, `<a href="hiscores.html">Hiscores</a>`, `<a href="store.html">Store</a>`];
+  if (p) links.push(`<a href="character.html">Character</a>`);
+  // staff tools live under one Host menu, so the bar stays short
+  const staff = [];
+  if (canHost(p)) staff.push(['host.html', 'Host a game', 'Your games and new ones']);
+  if (isQuizmaster(p)) staff.push(['boards.html', 'My boards', 'Write your own boards']);
+  if (p?.role === 'admin') staff.push(['admin.html', 'Admin', 'Clues, store, players, records']);
+  const here = location.pathname.split('/').pop() || 'index.html';
+  const menu = (id, label, inner, cls = '') => `<div class="menu ${cls}"><button type="button" class="menu-btn" aria-expanded="false" aria-controls="${id}">${label}</button><div class="menu-pop" id="${id}" hidden>${inner}</div></div>`;
+  const hostMenu = staff.length ? menu('m-host', `Host <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2"/></svg>`,
+    staff.map(([h, t, sub]) => `<a href="${h}"${h === here ? ' aria-current="page"' : ''}><strong>${t}</strong><span>${sub}</span></a>`).join(''),
+    `host-menu${staff.some(([h]) => h === here) ? ' here' : ''}`) : '';
   el.innerHTML = `
     <div class="top-in">
       <a class="brand" href="./"><img src="img/emblem.svg" alt="" width="40" height="40"><span>OSRS Jeopardy</span></a>
-      <nav aria-label="Main">${links.join('')}</nav>
+      <nav aria-label="Main">${links.join('')}${hostMenu}</nav>
       <div class="who">${p
-        ? `<a href="profile.html" class="row" style="gap:8px;color:var(--ink);text-decoration:none" title="Your profile">${avatar(p.avatar_url, p.username)}<span class="who-name">${esc(p.username)}</span></a><span class="who-bank" id="who-bank" hidden></span><button class="btn ghost sm" id="signout">Sign out</button>`
+        ? menu('m-me', `${avatar(p.avatar_url, p.username)}<span class="who-name">${esc(p.username)}</span><span class="who-bank" id="who-bank" hidden></span><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2"/></svg>`,
+            `<a href="profile.html"><strong>Your profile</strong><span>Stats, bank history, collection log</span></a><a href="suggest.html"><strong>Suggest a clue</strong><span>For the clue bank</span></a><button type="button" id="signout"><strong>Sign out</strong></button>`,
+            'me-menu')
         : `<button class="btn primary sm" id="signin">Sign in with Discord</button>`}</div>
     </div>`;
   // mark the page you're on
-  const here = location.pathname.split('/').pop() || 'index.html', hash = location.hash;
-  el.querySelectorAll('nav a').forEach((a) => {
-    const [file, frag] = a.getAttribute('href').replace('./', 'index.html').split('#');
-    if (file === here && (!frag || '#' + frag === hash) && !(file === 'index.html' && !frag && hash === '#hiscores')) a.setAttribute('aria-current', 'page');
+  el.querySelectorAll('nav > a').forEach((a) => {
+    const file = a.getAttribute('href').replace('./', 'index.html');
+    if (file === here) a.setAttribute('aria-current', 'page');
+  });
+  // the menus: click to open, click elsewhere or Escape to close
+  el.querySelectorAll('.menu').forEach((m) => {
+    const btn = m.querySelector('.menu-btn'), pop = m.querySelector('.menu-pop');
+    const set = (open) => { btn.setAttribute('aria-expanded', String(open)); pop.hidden = !open; };
+    btn.addEventListener('click', (e) => { e.stopPropagation(); const open = pop.hidden; el.querySelectorAll('.menu-pop').forEach((x) => { x.hidden = true; x.previousElementSibling.setAttribute('aria-expanded', 'false'); }); set(open); });
+    document.addEventListener('click', (e) => { if (!m.contains(e.target)) set(false); });
+    m.addEventListener('keydown', (e) => { if (e.key === 'Escape') { set(false); btn.focus(); } });
   });
   // Jagex's fan content terms: the credit line on every page (the stream view stays clean; the store adds the wiki credit)
   if (!document.querySelector('footer.credit') && !document.body.classList.contains('bigboard')) {
@@ -112,7 +128,7 @@ export async function header() {
   el.querySelector('#signout')?.addEventListener('click', signOut);
   // collection log pop-ups for your own drops (not on the stream view, which shows everyone's for its game)
   // started a moment after the page loads, so its live connection never competes with the page's own first requests
-  if (p && !document.body.classList.contains('bigboard')) setTimeout(() => import('./drops.js?v=1796575934').then((m) => m.watchMyDrops(p.id)).catch(() => {}), 2500);
+  if (p && !document.body.classList.contains('bigboard')) setTimeout(() => import('./drops.js?v=1796583014').then((m) => m.watchMyDrops(p.id)).catch(() => {}), 2500);
   if (p) myBank().then((b) => { const w = el.querySelector('#who-bank'); if (w && b != null) { w.hidden = false; w.title = 'Your bank'; w.innerHTML = `<span class="sr-only">Bank </span>${gp(b)}`; } });
 }
 

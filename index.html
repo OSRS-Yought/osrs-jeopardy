@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796575934">
+<link rel="stylesheet" href="css/style.css?v=1796583014">
 <title>OSRS Jeopardy</title>
 <meta name="description" content="Jeopardy-style trivia about Old School RuneScape. Join a game, buzz in, climb the hiscores.">
 <meta property="og:title" content="OSRS Jeopardy">
@@ -17,16 +17,17 @@
 </head>
 <body>
 <header id="top"></header>
-<main class="wrap">
-  <section class="row" style="gap:28px;margin-top:36px">
-    <img src="img/emblem.svg" alt="" width="150" height="150">
-    <div class="stack" style="gap:6px;flex:1 1 320px">
-      <h1>OSRS Jeopardy</h1>
-      <p class="muted" style="margin:0;font-size:18px">Trivia from every corner of Gielinor. Sign in with Discord to join a game, buzz in, and climb the hiscores.</p>
-      <div class="row" id="cta" style="margin-top:10px"></div>
-    </div>
-  </section>
-
+<main class="wrap" id="home">
+  <!-- signed out: what this is, and what's on -->
+  <div id="guest" hidden>
+    <section class="row" style="gap:28px;margin-top:28px">
+      <img src="img/emblem.svg" alt="" width="132" height="132">
+      <div class="stack" style="gap:6px;flex:1 1 320px">
+        <h1>OSRS Jeopardy</h1>
+        <p class="muted" style="margin:0;font-size:18px">Trivia from every corner of Gielinor. Sign in with Discord to join a game, buzz in, and climb the hiscores.</p>
+        <div class="row" style="margin-top:10px"><button class="btn primary" id="si">Sign in with Discord</button><a class="btn ghost" href="hiscores.html" style="text-decoration:none">See the hiscores</a></div>
+      </div>
+    </section>
   <ol class="how" aria-label="How it works">
     <li><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#1530BE" stroke="#F5BD1F" stroke-width="3"/>
       <circle cx="19" cy="21" r="7" fill="none" stroke="#FFE27A" stroke-width="4"/><path d="M24 25 L35 36 M30 31 l3 -3 M33 34 l3 -3" stroke="#FFE27A" stroke-width="4" stroke-linecap="round"/></svg>
@@ -41,96 +42,129 @@
       <path d="M11 18 l5 -6 l4 4 l7 -8" fill="none" stroke="#5be38f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <div><strong>Climb the hiscores</strong><span>Every game's winnings add up. Top three wear a crown.</span></div></li>
   </ol>
+    <section aria-labelledby="live-h"><h2 id="live-h">Playing now</h2><div id="guest-games" class="stack"></div></section>
+  </div>
 
-  <section aria-labelledby="live-h">
-    <h2 id="live-h">Playing now</h2>
-    <div id="games" class="stack"><p class="muted">Loading…</p></div>
-  </section>
-  <section aria-labelledby="recent-h" id="recent-sec" hidden>
-    <h2 id="recent-h">Recent games</h2>
-    <div id="recent" class="stack"></div>
-  </section>
-
-  <section id="hiscores" aria-labelledby="hs-h">
-    <h2 id="hs-h">Hiscores</h2>
-    <div class="tabs" role="tablist">
-      <button role="tab" data-sort="lifetime_gp" aria-selected="true">Board winnings</button>
-      <button role="tab" data-sort="best_game_gp" aria-selected="false">Best game</button>
-      <button role="tab" data-sort="wins" aria-selected="false">Wins</button>
-      <button role="tab" data-sort="rating" aria-selected="false">Tier</button>
-    </div>
-    <div class="tablewrap panel" style="padding:0"><table>
-      <thead><tr><th class="num">#</th><th>Player</th><th>Tier</th><th class="num" title="Total of every game's board score (show money, not the bank)">Board winnings</th><th class="num opt">Best game</th><th class="num opt">Games</th><th class="num">Wins</th><th class="num opt">Right / wrong</th><th class="num opt">Finals right</th><th class="num opt">Fastest buzz</th></tr></thead>
-      <tbody id="hs"><tr><td colspan="10" class="muted">Loading…</td></tr></tbody>
-    </table></div>
-  </section>
+  <!-- signed in: one screen. Your character, games to join, your last games, the top of the hiscores -->
+  <div id="dash" class="dash" hidden>
+    <section class="dash-char panel" aria-label="Your character">
+      <div class="dash-stage" id="dash-stage"></div>
+      <div class="dash-me">
+        <div class="dash-name"><span id="dash-name"></span><span id="dash-crown"></span><span id="dash-tier" class="dash-tier"></span></div>
+        <div class="dash-stats" id="dash-stats"></div>
+        <a class="btn ghost" href="character.html" id="dash-look" style="text-decoration:none;justify-content:center">Change your look</a>
+      </div>
+    </section>
+    <section class="dash-games" aria-labelledby="games-h">
+      <div class="row" style="justify-content:space-between"><h1 id="games-h" style="margin:0">Games</h1><span id="dash-host"></span></div>
+      <div id="games" class="stack" style="gap:12px"><p class="muted">Loading…</p></div>
+      <h2 class="dash-sub" id="last-h">Your last games</h2>
+      <div id="last" class="panel dash-last"></div>
+    </section>
+    <section class="dash-hs panel" aria-labelledby="hs-h">
+      <div class="row" style="justify-content:space-between"><h2 id="hs-h" style="margin:0">Hiscores</h2><a href="hiscores.html">See all</a></div>
+      <div class="tabs dash-tabs" role="tablist" aria-label="Hiscores by"><button role="tab" data-sort="lifetime_gp" aria-selected="true">Winnings</button><button role="tab" data-sort="wins" aria-selected="false">Wins</button><button role="tab" data-sort="rating" aria-selected="false">Tier</button></div>
+      <ol class="dash-top" id="hs"></ol>
+      <p class="dash-tip"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#F5BD1F" stroke-width="2"/><path d="M12 11v6M12 7.5v.5" stroke="#F5BD1F" stroke-width="2.4" stroke-linecap="round"/></svg>
+        <span>New here? <a href="character.html?tour=1">Take the 30-second tour</a> any time. The game tour shows itself in your first game.</span></p>
+    </section>
+  </div>
 </main>
 <script type="module">
-import { sb, header, me, esc, gp, avatar, signIn, toast, crowns, nameLink, statusChip, BIN, tierOf, tierBadge, modeChip } from './js/app.js?v=1796575934';
+import { sb, header, me, esc, gp, signIn, crowns, tierOf, tierBadge, modeChip, statusChip, CROWN, canHost } from './js/app.js?v=1796583014';
 await header();
 const p = await me();
-const cta = document.getElementById('cta');
-if (!p) cta.innerHTML = `<button class="btn primary" id="si">Sign in with Discord</button>`;
-else if (['host', 'quizmaster', 'admin'].includes(p.role)) cta.innerHTML = `<a class="btn primary" href="host.html" style="text-decoration:none">Host a new game</a>`;
-document.getElementById('si')?.addEventListener('click', signIn);
-
-// Games: open lobbies, games in progress, recent results
-const { data: games } = await sb.from('games').select('*,profiles!games_host_id_fkey(username)')
-  .neq('status', 'abandoned').order('created_at', { ascending: false }).limit(12);
-const canDel = (g) => p && (p.role === 'admin' || (p.id === g.host_id && g.status !== 'done'));
-let gameList = games || [];
 const when = (d) => d ? new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
-const row = (g) => {
-  const over = g.status === 'done', action = g.status === 'lobby' ? 'Join' : over ? 'Results' : 'Watch';
-  return `<div class="panel gamerow${over ? ' over' : ''}">
-    <a class="g-main" href="game.html?id=${g.id}"><span class="g-title">${esc(g.title || 'Untitled game')}</span>
-      <span class="g-sub">Hosted by ${esc(g.profiles?.username || '?')}${over ? ' · ' + when(g.finished_at || g.created_at) : ''} ${modeChip(g)}</span></a>
-    <span class="g-side">${statusChip(g.status, g.is_test)}
-      <a class="btn ${over ? 'ghost' : 'primary'} sm" href="game.html?id=${g.id}" style="text-decoration:none">${action}</a>
-      ${canDel(g) ? `<button class="btn ghost danger sm icon" data-del="${g.id}" data-t="${esc(g.title || 'this game')}" aria-label="Delete ${esc(g.title || 'game')}" title="Delete">${BIN}</button>` : ''}</span></div>`;
-};
-function drawGames() {
-  const live = gameList.filter((g) => g.status !== 'done'), done = gameList.filter((g) => g.status === 'done').slice(0, 6);
-  document.getElementById('games').innerHTML = live.length ? live.map(row).join('')
-    : `<div class="panel empty"><p>No games running right now.</p><p class="muted">${p && ['host', 'quizmaster', 'admin'].includes(p.role) ? 'Start one with <a href="host.html">Host a new game</a>.' : 'When a host opens a lobby it shows up here, ready to join.'}</p></div>`;
-  document.getElementById('recent').innerHTML = done.map(row).join('');
-  document.getElementById('recent-sec').hidden = !done.length;
-}
-drawGames();
-document.querySelector('main').addEventListener('click', async (e) => {
-  const b = e.target.closest('[data-del]'); if (!b) return;
-  if (!confirm(`Delete "${b.dataset.t}" and everything recorded for it? This can't be undone.`)) return;
-  const { error } = await sb.rpc('delete_game', { p_game: b.dataset.del, p_forget_clues: true });
-  if (error) return toast(/function|schema cache/i.test(error.message) ? 'Run patch 004 in the Supabase SQL Editor first.' : error.message, 'bad');
-  gameList = gameList.filter((g) => g.id !== b.dataset.del); drawGames(); toast('Deleted');
-});
 
-// Hiscores
-const { data: rows } = await sb.from('hiscores').select('*');
-// Ratings (patch 008): Easy to Grandmaster. Missing until the patch is on the database.
-const { data: rt } = await sb.from('ratings').select('user_id,rating,games');
-const rated = new Map((rt || []).map((r) => [r.user_id, r]));
-(rows || []).forEach((r) => { r.rating = rated.get(r.user_id)?.rating ?? null; });
-const tierCell = (r) => { if (r.rating == null) return '<span class="muted">–</span>'; const t = tierOf(r.rating);
-  return `<span class="tier-cell" style="--tier:${t.color}">${tierBadge(t, { size: 20, title: `${t.name} · rating ${Math.round(r.rating)}` })}<span class="opt">${t.name}</span></span>`; };
-const crownMap = await crowns();
-let sortKey = 'lifetime_gp';
-function draw() {
-  const list = (rows || []).slice().sort((a, b) => (b[sortKey] ?? 0) - (a[sortKey] ?? 0));
-  document.getElementById('hs').innerHTML = list.length ? list.map((r, i) => `<tr class="${i < 3 ? 'rank-' + (i + 1) : ''}">
-    <td class="num">${i + 1}</td><td>${nameLink(r.user_id, r.username, crownMap, { av: r.avatar_url || '', size: 24 })}</td><td>${tierCell(r)}</td>
-    <td class="num">${gp(r.lifetime_gp)}</td><td class="num opt">${gp(r.best_game_gp)}</td><td class="num opt">${r.games_played}</td>
-    <td class="num">${r.wins}</td><td class="num opt">${r.correct} / ${r.wrong}</td><td class="num opt">${r.finals_correct}</td>
-    <td class="num opt">${r.fastest_buzz_ms != null ? r.fastest_buzz_ms + ' ms' : '–'}</td></tr>`).join('')
-    : `<tr><td colspan="10" class="muted">No finished games yet. Scores land here when the first game ends.</td></tr>`;
+const { data: games } = await sb.from('games').select('*,profiles!games_host_id_fkey(username)')
+  .in('status', ['lobby', 'round1', 'round2', 'final']).order('created_at', { ascending: false }).limit(8);
+const live = games || [];
+const { data: seatRows } = live.length ? await sb.from('game_players').select('game_id,seat').in('game_id', live.map((g) => g.id)) : { data: [] };
+const seats = new Map(); for (const r of seatRows || []) if (r.seat) seats.set(r.game_id, (seats.get(r.game_id) || 0) + 1);
+const card = (g, i) => {
+  const lobby = g.status === 'lobby', hot = lobby && i === live.findIndex((x) => x.status === 'lobby');
+  return `<div class="gcard${hot ? ' hot' : ''}"><div class="gcard-main"><div class="gcard-tags">${statusChip(g.status, g.is_test)}${modeChip(g)}${lobby && seats.get(g.id) ? `<span class="muted tiny">${seats.get(g.id)} of 6 seats</span>` : ''}</div>
+      <a class="gcard-title" href="game.html?id=${g.id}">${esc(g.title || 'Untitled game')}</a><span class="muted tiny">Hosted by ${esc(g.profiles?.username || '?')}</span></div>
+    <a class="btn ${lobby ? 'primary' : 'ghost'}" href="game.html?id=${g.id}" style="text-decoration:none">${lobby ? 'Join' : 'Watch'}</a></div>`;
+};
+const noGames = `<div class="panel empty"><p>No games running right now.</p><p class="muted">${p && canHost(p) ? 'Start one from <a href="host.html">Host a game</a>.' : 'When a host opens a lobby it shows up here, ready to join.'}</p></div>`;
+
+if (!p) {
+  document.getElementById('guest').hidden = false;
+  document.getElementById('si').addEventListener('click', signIn);
+  document.getElementById('guest-games').innerHTML = live.length ? live.map(card).join('') : noGames;
+} else {
+  document.getElementById('dash').hidden = false;
+  document.body.classList.add('has-dash');
+  if (canHost(p)) document.getElementById('dash-host').innerHTML = '<a class="btn ghost sm" href="host.html" style="text-decoration:none">Host a game</a>';
+  document.getElementById('games').innerHTML = live.length ? live.map(card).join('') : noGames;
+
+  // your character, idling and turning; or the way to make one
+  const crownMap = await crowns();
+  document.getElementById('dash-name').textContent = p.username;
+  const rk = crownMap.get(p.id);
+  if (rk) document.getElementById('dash-crown').innerHTML = `<svg width="24" height="20" viewBox="0 0 16 14" role="img" aria-label="Hiscores crown, ${['', '1st', '2nd', '3rd'][rk]}"><path d="M1 5 L4.5 8.5 L8 2.5 L11.5 8.5 L15 5 L13.5 13 H2.5 Z" fill="${CROWN[rk][0]}" stroke="${CROWN[rk][2]}"/></svg>`;
+  const [{ data: ch }, { data: mine }, { data: rt }, { count: logN }] = await Promise.all([
+    sb.from('characters').select('*').eq('user_id', p.id).maybeSingle(),
+    sb.from('hiscores').select('games_played,wins').eq('user_id', p.id).maybeSingle(),
+    sb.from('ratings').select('user_id,rating'),
+    sb.from('collection_log').select('item_id', { count: 'exact', head: true }).eq('user_id', p.id)]);
+  const rated = new Map((rt || []).map((r) => [r.user_id, r.rating]));
+  if (rated.has(p.id)) { const t = tierOf(rated.get(p.id)); document.getElementById('dash-tier').innerHTML = `${tierBadge(t, { size: 20 })}<span style="color:${t.color}">${t.name}</span>`; }
+  const stat = (n, l) => `<div><strong>${n}</strong><span>${l}</span></div>`;
+  document.getElementById('dash-stats').innerHTML = stat(mine?.games_played || 0, 'Games') + stat(mine?.wins || 0, 'Wins') + stat(logN || 0, 'Collection log');
+  const stage = document.getElementById('dash-stage');
+  if (!ch) {
+    // first time here: make your character first (with the tour); only once, so the home page stays reachable
+    const { tourDone } = await import('./js/tour.js?v=1796575934');
+    if (!tourDone('character')) { location.replace('character.html?tour=1'); await new Promise(() => {}); }   // leaving the page
+    stage.innerHTML = '<div class="dash-nochar"><p>You haven\'t made your character yet.</p><a class="btn primary" href="character.html?tour=1" style="text-decoration:none">Make your character</a></div>';
+    document.getElementById('dash-look').hidden = true;
+  } else {
+    import('./js/character.js?v=1796575934').then(async ({ CharView, lookFromRow }) => {
+      const cv = document.createElement('canvas'); stage.appendChild(cv);
+      const r = stage.getBoundingClientRect();
+      const v = await CharView.create(cv, { width: Math.round(r.width), height: Math.round(r.height), turn: true, camY: 100, aimY: 96, camZ: Math.max(560, 760 * 400 / r.height) });
+      v.set(await lookFromRow(sb, ch));
+    }).catch(() => {});
+  }
+
+  // your last three games: place and what you banked
+  const { data: myGames } = await sb.from('game_players').select('game_id,score,seat,games!inner(id,title,status,finished_at,created_at,voided_at)')
+    .eq('user_id', p.id).not('seat', 'is', null).eq('games.status', 'done').limit(500);
+  const recent = (myGames || []).filter((r) => r.games).sort((a, b) => new Date(b.games.finished_at || b.games.created_at) - new Date(a.games.finished_at || a.games.created_at)).slice(0, 3);
+  let rows = '';
+  if (recent.length) {
+    const ids = recent.map((r) => r.game_id);
+    const [{ data: all }, { data: led }] = await Promise.all([
+      sb.from('game_players').select('game_id,score,seat').in('game_id', ids).not('seat', 'is', null),
+      sb.from('bank_ledger').select('game_id,amount,kind').eq('user_id', p.id).in('game_id', ids)]);
+    for (const r of recent) {
+      const place = 1 + (all || []).filter((x) => x.game_id === r.game_id && x.score > r.score).length;
+      const net = (led || []).filter((x) => x.game_id === r.game_id).reduce((t, x) => t + Number(x.amount), 0);
+      const pl = ['', '1st', '2nd', '3rd'][place] || place + 'th';
+      rows += `<a href="game.html?id=${r.game_id}" class="dash-row"><span class="dash-place p${place}">${pl}</span><span class="dash-title">${esc(r.games.title || 'Untitled game')}</span>
+        <span class="muted tiny">${when(r.games.finished_at || r.games.created_at)}</span><span class="dash-net ${net < 0 ? 'neg' : 'pos'}">${net ? (net > 0 ? '+' : '−') + gp(Math.abs(net)) : ''}</span></a>`;
+    }
+  }
+  document.getElementById('last').innerHTML = rows || '<p class="muted" style="margin:0;padding:14px 18px">Your finished games show up here.</p>';
+
+  // the top five
+  const { data: hsRows } = await sb.from('hiscores').select('user_id,username,lifetime_gp,wins');
+  const list = (hsRows || []).map((r) => ({ ...r, rating: rated.get(r.user_id) ?? null }));
+  let sortKey = 'lifetime_gp';
+  const drawHs = () => {
+    const top = list.slice().sort((a, b) => (b[sortKey] ?? -1) - (a[sortKey] ?? -1)).slice(0, 5);
+    const val = (r) => sortKey === 'rating' ? (r.rating != null ? `<span style="color:${tierOf(r.rating).color}">${tierOf(r.rating).name}</span>` : '–') : sortKey === 'wins' ? r.wins : gp(r.lifetime_gp);
+    document.getElementById('hs').innerHTML = top.map((r, i) => `<li class="${r.user_id === p.id ? 'me' : ''}"><span class="muted">${i + 1}</span><a href="profile.html?id=${r.user_id}">${esc(r.username)}${r.user_id === p.id ? ' <span class="you">(you)</span>' : ''}</a><span class="dash-val">${val(r)}</span></li>`).join('')
+      || '<li class="muted">No finished games yet.</li>';
+  };
+  drawHs();
+  document.querySelector('.dash-tabs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sort]'); if (!b) return;
+    sortKey = b.dataset.sort; document.querySelectorAll('.dash-tabs [data-sort]').forEach((x) => x.setAttribute('aria-selected', String(x === b))); drawHs();
+  });
 }
-draw();
-document.querySelector('.tabs').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-sort]'); if (!b) return;
-  sortKey = b.dataset.sort;
-  document.querySelectorAll('.tabs [data-sort]').forEach((x) => x.setAttribute('aria-selected', x === b));
-  draw();
-});
 </script>
 </body>
 </html>

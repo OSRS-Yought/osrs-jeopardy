@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796575934">
+<link rel="stylesheet" href="css/style.css?v=1796583014">
 <title>OSRS Jeopardy · My boards</title>
 </head>
 <body>
@@ -19,7 +19,7 @@
 // Each round has six columns. A column is a bank category, your own category (write clues in any rows; the empty rows
 // come from a bank category you pick), or left empty for a random bank category. Values are the standard ladder.
 // Boards you write are for unranked games. Any written clue can be sent to the clue bank for review.
-import { sb, header, me, esc, gp, toast, R1_VALUES, R2_VALUES, isQuizmaster } from './js/app.js?v=1796575934';
+import { sb, header, me, esc, gp, toast, R1_VALUES, R2_VALUES, isQuizmaster } from './js/app.js?v=1796583014';
 await header();
 const main = document.getElementById('main');
 const user = await me();
@@ -96,13 +96,13 @@ async function run() {
     let body;
     if (round === 'final') {
       const f = d.final;
-      body = `<div class="panel stack qm-col"><h2 style="margin:0">Final</h2>
-        <p class="muted" style="margin:0">Leave it empty for a random Final from the bank.</p>
+      body = `<div class="qm-split"><div class="qm-left"><div class="panel qm-finalnote"><h2 style="margin:0 0 6px">Final</h2><p class="muted" style="margin:0">One clue, wagered on. Leave it empty for a random Final from the bank.</p></div>${probsHTML(probs)}</div>
+        <div class="panel stack qm-col">
         <label>Category<input type="text" data-f="category" value="${esc(f.category)}" maxlength="60" placeholder="Shown before the wagers"></label>
         <label>Clue<textarea data-f="clue" rows="3" maxlength="500">${esc(f.clue)}</textarea></label>
         <div class="row qm-ans"><label>Answer<input type="text" data-f="answer" value="${esc(f.answer)}" maxlength="150"></label>
           <label>Notes for you (optional)<input type="text" data-f="notes" value="${esc(f.notes || '')}" maxlength="300" placeholder="Also accept…"></label></div>
-        ${written(f) ? sendBtn('final', -1, -1, f) : ''}</div>`;
+        ${written(f) ? sendBtn('final', -1, -1, f) : ''}</div></div>`;
     } else {
       const cols = d[round], vals = valuesOf(round);
       const head = cols.map((c, i) => `<button class="qm-cat${i === colI ? ' on' : ''}" data-col="${i}">${c.name.trim() ? esc(c.name) : '<span class="muted">Random</span>'}</button>`).join('');
@@ -114,29 +114,27 @@ async function run() {
       const col = cols[colI];
       const fillSel = `<select data-fill><option value="">${bank.has(col.name.trim()) ? `Same as the name (${esc(col.name.trim())})` : 'Pick a bank category…'}</option>
         ${bankNames.map((n) => `<option ${col.fill === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
-      body = `<div class="qm-board">${head}${cells}</div>
+      body = `<div class="qm-split"><div class="qm-left"><div class="qm-board">${head}${cells}</div>
         <p class="muted tiny qm-key"><span class="qm-dot mine"></span>Written by you <span class="qm-dot bank"></span>From the bank <span class="qm-dot rand"></span>Random category <span class="qm-dot gap"></span>Needs a bank category</p>
-        <div class="panel stack qm-col"><div class="row qm-colhead">
-            <label style="flex:1 1 260px">Category ${colI + 1}<input type="text" data-name value="${esc(col.name)}" maxlength="60" list="bankcats" placeholder="Leave empty for a random bank category"></label>
-            <label style="flex:1 1 260px">Empty rows come from${fillSel}</label></div>
+        ${probsHTML(probs)}</div>
+        <div class="panel stack qm-col"><div class="qm-colhead">
+            <label>Category ${colI + 1}<input type="text" data-name value="${esc(col.name)}" maxlength="60" list="bankcats" placeholder="Empty: a random bank category"></label>
+            <label>Empty rows come from${fillSel}</label></div>
           ${[0, 1, 2, 3, 4].map((row) => { const c = col.clues[row] || {};
-            return `<div class="qm-row"><div class="qm-val">${gp(vals[row])}</div><div class="stack" style="gap:6px;flex:1;min-width:0">
-              <textarea data-row="${row}" data-k="clue" rows="2" maxlength="500" placeholder="${col.name.trim() && fillOf(col) ? 'Empty: a clue from ' + esc(fillOf(col)) : 'Clue'}">${esc(c.clue || '')}</textarea>
-              <div class="row qm-ans"><input type="text" data-row="${row}" data-k="answer" value="${esc(c.answer || '')}" maxlength="150" placeholder="Answer" aria-label="Answer for ${gp(vals[row])}">
-                <input type="text" data-row="${row}" data-k="notes" value="${esc(c.notes || '')}" maxlength="300" placeholder="Notes for you (optional)" aria-label="Notes for ${gp(vals[row])}">
-                ${written(c) ? sendBtn(round, colI, row, c) : ''}</div></div></div>`; }).join('')}
-        </div>`;
+            return `<div class="qm-row${written(c) ? ' mine' : ''}"><div class="qm-val">${gp(vals[row])}</div>
+              <input type="text" data-row="${row}" data-k="clue" value="${esc(c.clue || '')}" maxlength="500" placeholder="${col.name.trim() && fillOf(col) ? 'Empty: a clue from ' + esc(fillOf(col)) : 'Clue'}" aria-label="Clue for ${gp(vals[row])}" title="${esc(c.clue || '')}">
+              <input type="text" data-row="${row}" data-k="answer" value="${esc(c.answer || '')}" maxlength="150" placeholder="Answer" aria-label="Answer for ${gp(vals[row])}">
+              ${written(c) ? `<div class="qm-extra"><input type="text" data-row="${row}" data-k="notes" value="${esc(c.notes || '')}" maxlength="300" placeholder="Notes for you (optional): also accept…" aria-label="Notes for ${gp(vals[row])}">${sendBtn(round, colI, row, c)}</div>` : ''}</div>`; }).join('')}
+        </div></div>`;
     }
-    return `<div class="row" style="justify-content:space-between;align-items:flex-end;gap:12px"><div class="row" style="gap:10px;align-items:flex-end;flex:1">
-        <button class="btn ghost sm" id="back">← My boards</button>
-        <label style="flex:1;max-width:460px">Board name<input type="text" id="title" value="${esc(cur.title)}" maxlength="80"></label></div>
-        <div class="row" style="gap:10px"><span class="muted" id="dirty">${dirty ? 'Unsaved changes' : cur.id ? 'Saved' : ''}</span><button class="btn primary" id="saveb">Save</button></div></div>
-      <div class="tabs qm-tabs" role="tablist" aria-label="Rounds">${tabs}</div>
-      ${probs.length ? `<div class="panel qm-probs"><strong>Before you can host it:</strong><ul>${probs.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div>` : ''}
+    return `<div class="qm-top"><button class="btn ghost sm" id="back">← My boards</button>
+        <label class="qm-title">Board name<input type="text" id="title" value="${esc(cur.title)}" maxlength="80"></label>
+        <div class="tabs qm-tabs" role="tablist" aria-label="Rounds">${tabs}</div>
+        <span class="muted" id="dirty">${dirty ? 'Unsaved changes' : cur.id ? 'Saved' : ''}</span>${cur.id ? '<button class="btn ghost danger sm" id="delb" title="Delete this board">Delete</button>' : ''}<button class="btn primary" id="saveb">Save</button></div>
       ${body}
-      <datalist id="bankcats">${bankNames.map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
-      ${cur.id ? '<details class="panel more" style="margin-top:16px"><summary>More</summary><button class="btn bad sm" id="delb" style="margin-top:10px">Delete this board</button></details>' : ''}`;
+      <datalist id="bankcats">${bankNames.map((n) => `<option value="${esc(n)}">`).join('')}</datalist>`;
   }
+  const probsHTML = (probs) => probs.length ? `<div class="panel qm-probs"><strong>Before you can host it:</strong><ul>${probs.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div>` : '';
   const sendBtn = (r, i, row, c) => c.sent ? '<span class="muted tiny qm-sent">Sent to the clue bank</span>'
     : `<button class="btn ghost sm" data-send="${r}|${i}|${row}" title="Suggest it for the clue bank (an admin reviews it)">Send to the clue bank</button>`;
 
@@ -207,7 +205,7 @@ async function run() {
     const tmp = document.createElement('div'); tmp.innerHTML = editorHTML();
     board.replaceWith(tmp.querySelector('.qm-board'));
     const pOld = main.querySelector('.qm-probs'), pNew = tmp.querySelector('.qm-probs');
-    if (pOld && pNew) pOld.replaceWith(pNew); else if (pOld) pOld.remove(); else if (pNew) main.querySelector('.qm-tabs').after(pNew);
+    if (pOld && pNew) pOld.replaceWith(pNew); else if (pOld) pOld.remove(); else if (pNew) main.querySelector('.qm-left').appendChild(pNew);
   }
 
   await loadList();
