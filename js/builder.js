@@ -1,10 +1,10 @@
 // Board builder: picks categories and clues for a game.
 // Rules: every answer appears once per board; a host never gets a clue they've already seen as host;
 // less-served clues are more likely; music only in round two; Daily Doubles 1 (round one) and 2 (round two).
-import { sb, R1_VALUES, R2_VALUES } from './app.js?v=1796531046';
+import { sb, R1_VALUES, R2_VALUES } from './app.js?v=1796531247';
 
 const NO_R1 = new Set();   // every category can go in either round (Name That Track was round two only until Dec 5)
-const NO_FINAL = new Set(['Name That Track', 'Anagrams', 'Abbrev. & Slang', 'Fairy Rings', 'Rhyme Time', 'Before & After']);
+const NO_FINAL = new Set(['Name That Track', 'Anagrams', 'Abbreviations', 'Abbrev. & Slang', 'Fairy Rings', 'Rhyme Time', 'Before & After']);
 
 /** Fetch every active clue (with answers: hosts only) plus derived categories and this host's seen list. */
 export async function loadPool(hostId, onProgress = () => {}) {

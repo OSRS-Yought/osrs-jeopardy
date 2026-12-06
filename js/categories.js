@@ -16,7 +16,10 @@ export const CATEGORY_INFO = {
   'Name That Track': {
     blurb: 'We\'ll play a few seconds of music. Which track is it? The hint tells you where it unlocks.',
     host: 'Hit Play the clip on the big board before you open the buzzers. Close enough on the name is fine.' },
-  'Abbrev. & Slang': {
+  'Abbreviations': {
+    blurb: 'Letters players type every day. What do they stand for?',
+    host: 'They need the thing it stands for. Any common name for it counts; it doesn\'t have to be the wiki name.' },
+  'Abbrev. & Slang': {   // retired Dec 5 2026; kept so old games still show their intro
     blurb: 'Stuff players say. What does it actually mean?',
     host: 'They just need the thing it refers to. Doesn\'t have to be the wiki name.' },
   'Anagrams': {
