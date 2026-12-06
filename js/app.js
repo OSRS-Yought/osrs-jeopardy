@@ -1,6 +1,6 @@
 // Shared helpers: Supabase client, sign-in, header, formatting.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796532880';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796533618';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
@@ -95,10 +95,17 @@ export async function header() {
     const [file, frag] = a.getAttribute('href').replace('./', 'index.html').split('#');
     if (file === here && (!frag || '#' + frag === hash) && !(file === 'index.html' && !frag && hash === '#hiscores')) a.setAttribute('aria-current', 'page');
   });
+  // Jagex's fan content terms: the credit line on every page (the stream view stays clean; the store adds the wiki credit)
+  if (!document.querySelector('footer.credit') && !document.body.classList.contains('bigboard')) {
+    const f = document.createElement('footer');
+    f.className = 'wrap credit muted';
+    f.textContent = 'Created using intellectual property belonging to Jagex Limited under the terms of Jagex\'s Fan Content Policy. This content is not endorsed by or affiliated with Jagex.';
+    document.body.appendChild(f);
+  }
   el.querySelector('#signin')?.addEventListener('click', signIn);
   el.querySelector('#signout')?.addEventListener('click', signOut);
   // collection log pop-ups for your own drops (not on the stream view, which shows everyone's for its game)
-  if (p && !document.body.classList.contains('bigboard')) import('./drops.js?v=1796532880').then((m) => m.watchMyDrops(p.id)).catch(() => {});
+  if (p && !document.body.classList.contains('bigboard')) import('./drops.js?v=1796533618').then((m) => m.watchMyDrops(p.id)).catch(() => {});
   if (p) myBank().then((b) => { const w = el.querySelector('#who-bank'); if (w && b != null) { w.hidden = false; w.title = 'Your bank'; w.innerHTML = `<span class="sr-only">Bank </span>${gp(b)}`; } });
 }
 
