@@ -1,9 +1,9 @@
 // Host console: create a game, seat players, build the board, then run it.
-import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy } from './app.js?v=1796583014';
-import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML } from './render.js?v=1796583014';
-import { info } from './categories.js?v=1796583014';
-import { loadPool, buildGame, buildCustom, fillable, forPlayers } from './builder.js?v=1796583014';
-import { createAudio, mountPanel } from './audio.js?v=1796583014';
+import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy } from './app.js?v=1796584028';
+import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML } from './render.js?v=1796584028';
+import { info } from './categories.js?v=1796584028';
+import { loadPool, buildGame, buildCustom, fillable, forPlayers } from './builder.js?v=1796584028';
+import { createAudio, mountPanel } from './audio.js?v=1796584028';
 
 await header();
 const user = await me();
@@ -201,7 +201,7 @@ function renderLobby() {
       ${payPanelHTML()}
       <ul class="ready"><li class="${count ? 'ok' : ''}">${count ? `${count} player${count > 1 ? 's' : ''} ticked` : 'Tick at least one player'}</li><li class="${draft ? 'ok' : ''}">${draft ? 'Board built' : 'Build a board'}</li></ul>
       <button class="btn primary start-btn" id="start" ${draft && count ? '' : 'disabled'}>Start the game</button>
-      <details class="lobby-more"><summary>Sound, delete</summary><div id="side-snd"></div>${dangerHTML()}</details></section>
+      <div class="lobby-foot"><div id="side-snd"></div>${game.status === 'done' && user.role !== 'admin' ? '' : '<button class="btn ghost sm del-link" id="delgame" type="button">Delete game</button>'}</div></section>
   </div>`;
   $('side-snd').appendChild(sndEl);
   main.querySelectorAll('[data-seat]').forEach((cb) => cb.addEventListener('change', () => toggleSeat(cb.dataset.seat, cb.checked)));
@@ -249,8 +249,10 @@ function buildControls() {
   // a category tile: the drafted category shows; open it to pin a different one (or go back to random)
   const tile = (r, i, list) => {
     const now = draft?.['round' + r]?.categories?.[i], pin = pins[r][i];
-    return `<select class="cat-tile${pin ? ' pinned' : ''}" data-r="${r}" data-i="${i}" aria-label="Round ${r === 1 ? 'one' : 'two'}, category ${i + 1}${now ? ': ' + esc(now) : ''}">
-      <option value="">${pin ? 'Random' : esc(now || 'Random')}</option>${list.map((n) => `<option ${pin === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+    // shrink the name to fit its tile: the longest word sets the size (container units in the CSS)
+    const label = pin || now || 'Random', w = Math.max(6, ...label.split(/\s+/).map((x) => x.length));
+    return `<div class="cat-cell" style="--w:${w}"><select class="cat-tile${pin ? ' pinned' : ''}" data-r="${r}" data-i="${i}" aria-label="Round ${r === 1 ? 'one' : 'two'}, category ${i + 1}${now ? ': ' + esc(now) : ''}">
+      <option value="">${pin ? 'Random' : esc(now || 'Random')}</option>${list.map((n) => `<option ${pin === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>`;
   };
   return `${pickSrc}
     <div class="lobby-round"><span>Round one</span><div class="cat-row">${[0, 1, 2, 3, 4, 5].map((i) => tile(1, i, fill1)).join('')}</div></div>

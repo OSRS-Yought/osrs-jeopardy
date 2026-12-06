@@ -1,10 +1,10 @@
 // Contestant page, spectator page and big-board view (?view=board) for one game.
-import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796583014';
-import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, resultCards, gameLogStats, payoutNowHTML } from './render.js?v=1796583014';
-import { createAudio, mountPanel } from './audio.js?v=1796583014';
-import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796583014';
-import { createStage } from './stage.js?v=1796583014';
-import { portrait } from './character.js?v=1796583014';
+import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796584028';
+import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, resultCards, gameLogStats, payoutNowHTML } from './render.js?v=1796584028';
+import { createAudio, mountPanel } from './audio.js?v=1796584028';
+import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796584028';
+import { createStage } from './stage.js?v=1796584028';
+import { portrait } from './character.js?v=1796584028';
 
 const id = qs('id');
 const bigBoard = qs('view') === 'board';
@@ -49,6 +49,13 @@ audio.onBlocked = () => { gate.hidden = false; };
 audio.onUnlock = () => setTimeout(showGate, 50);
 setTimeout(showGate, 400);
 mountPanel($('sound-panel'), audio, where);
+if (!bigBoard) {   // everyone else: the sound settings open from the Sound button at the top instead of sitting under the game
+  $('sound-panel').querySelector('details').open = true;
+  const sndOpen = (on) => { document.body.classList.toggle('snd-open', on); $('sndbtn').setAttribute('aria-expanded', on); };
+  $('sndbtn').addEventListener('click', (e) => { e.stopPropagation(); sndOpen(!document.body.classList.contains('snd-open')); });
+  document.addEventListener('click', (e) => { if (!e.target.closest('#sound-panel')) sndOpen(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') sndOpen(false); });
+}
 if (bigBoard) {   // the stream: show the sound settings (and the pointer) only while the mouse moves
   let idle = null;
   const wake = () => { document.body.classList.add('pointer-active'); clearTimeout(idle); idle = setTimeout(() => document.body.classList.remove('pointer-active'), 2500); };
@@ -58,11 +65,11 @@ if (bigBoard) {   // the stream: show the sound settings (and the pointer) only 
 if (st.phase === 'final_clue' && !st.final?.locked && /^f\d+$/.test(st.timer?.id || '')) audio.startSong(Math.max(0, Date.now() - +st.timer.id.slice(1)));
 if (!bigBoard && user && (game.host_id === user.id || user.role === 'admin')) {
   const b = document.createElement('a');
-  b.className = 'btn primary sm'; b.style.textDecoration = 'none'; b.textContent = 'Open stream view';
+  b.className = 'btn primary sm host-link'; b.style.textDecoration = 'none'; b.textContent = 'Open stream view';
   b.href = 'game.html?id=' + id + '&view=board'; b.target = 'osrsj-stream-' + id;
-  $('status').after(b);
+  $('acts').prepend(b);
   const h = document.createElement('a');
-  h.className = 'btn ghost sm'; h.style.textDecoration = 'none'; h.textContent = 'Host console'; h.href = 'host.html?id=' + id;
+  h.className = 'btn ghost sm host-link'; h.style.textDecoration = 'none'; h.textContent = 'Host console'; h.href = 'host.html?id=' + id;
   b.after(h);
 }
 lastPlayNonce = st.play_nonce || 0;
@@ -157,6 +164,8 @@ function render() {
     show: game.status !== 'lobby' && players.some((p) => p.seat), ending: st.phase === 'done' && results ? resultCards(st, players, results) : null });
   else { $('podiums').innerHTML = game.status === 'lobby' || st.phase === 'done' ? '' : podiumsHTML(players, st, { crownMap, links: true, ratings, portraits }); loadPortraits(); }
   renderMe();
+  const leave = !bigBoard && !!mySeat() && ['round1', 'round2', 'final'].includes(game.status) && st.phase !== 'done';
+  $('me-resign').hidden = !leave; if (leave) resignButton();
   fitClues(stage);
   if (ddFrom) ddFlip(stage, stage.querySelector('.clue-screen'), ddFrom, ddBoard);
 }
@@ -165,7 +174,7 @@ function render() {
 let tourStarted = false;
 function gameTour() {
   if (tourStarted) return; tourStarted = true;
-  import('./tour.js?v=1796583014').then(({ runTour }) => runTour('game', [
+  import('./tour.js?v=1796584028').then(({ runTour }) => runTour('game', [
     { el: '#stage', title: 'The board', text: 'Six categories, five clues each, worth more further down. Whoever is in control picks the next square. When it\'s you, click a square, then click it again to lock it in.' },
     { el: '#me', title: 'Buzz in', text: 'When a clue is read, the buzzer appears down here and lights up when it\'s open. Tap it or press Space. Buzzing too early locks you out for a quarter of a second.' },
     { el: '#podiums', title: 'Answer and score', text: 'The first to buzz answers, out loud in voice or in the box that appears if you\'re not in voice. A right answer adds the clue\'s value; a wrong one takes it away.' },
@@ -275,8 +284,7 @@ function renderMe() {
       lock: async (v) => { const { error } = await sb.rpc('submit_dd_wager', { p_game: id, p_wager: v }); if (error) { toast(error.message, 'bad'); return false; } return true; } });
   }
   // Buzzer, plus a text box once it's your turn to answer (for players not in voice chat)
-  if (el.dataset.mode !== 'play') { el.innerHTML = '<div id="me-buzz"></div><div id="me-type"></div><div id="me-resign"></div>'; el.dataset.mode = 'play'; }
-  resignButton();
+  if (el.dataset.mode !== 'play') { el.innerHTML = '<section class="buzzbar" aria-label="Your buzzer"><div id="me-buzz"></div><div id="me-type"></div></section>'; el.dataset.mode = 'play'; }
   const lockedOut = c?.locked?.includes(seat);
   const won = c?.buzz_seat === seat;
   const armed = !!st.armed_seq && !lockedOut && st.phase === 'clue';
@@ -284,18 +292,22 @@ function renderMe() {
   if (won) { cls += ' won'; label = 'YOU'; }
   else if (lockedOut) { cls += ' locked'; label = 'OUT'; }
   else if (armed && performance.now() >= lockoutUntil) cls += ' armed';
-  $('me-buzz').innerHTML = c && !c.dd && ['clue', 'answer'].includes(st.phase)
-    ? `<button class="${cls}" id="buzz" aria-label="Buzz in (or press Space)">${label}</button>
-       <p class="muted buzz-help">Tap it or press Space. Buzzing early locks you out for a quarter second.</p>` : '';
+  // the buzzer stays in place all game (dim between clues), so nothing jumps around when a clue opens
+  const live = c && !c.dd && ['clue', 'answer'].includes(st.phase);
+  $('me-buzz').innerHTML = `<button class="${cls}${live ? '' : ' idle'}" id="buzz" ${live ? '' : 'disabled'} aria-label="Buzz in (or press Space)" title="Tap it or press Space. Buzzing early locks you out for a quarter second.">${label}</button>`;
   $('buzz')?.addEventListener('pointerdown', (e) => { e.preventDefault(); press(); });
   const canType = c && ((st.phase === 'answer' && won) || (st.phase === 'clue' && c.dd && c.wager != null && st.control_seat === seat));
   const slot = $('me-type');
-  const key = canType ? c.id + ':' + (st.phase === 'answer' ? st.armed_seq_last || 0 : 'dd') : '';
+  const key = canType ? c.id + ':' + (st.phase === 'answer' ? st.armed_seq_last || 0 : 'dd') : 'off';
   if (slot.dataset.key === key) return;
   slot.dataset.key = key;
-  if (!canType) { slot.innerHTML = ''; return; }
-  slot.innerHTML = `<form class="panel typed" id="typed" autocomplete="off">
-      <label for="ta1"><strong>Not in voice?</strong> Type your answer</label>
+  if (!canType) {
+    slot.innerHTML = `<div class="typed off"><label for="ta1">Not in voice? Type your answer after you buzz</label>
+      <div class="row"><input id="ta1" type="text" placeholder="Your answer" disabled style="flex:1"><button class="btn primary" disabled>Send</button></div></div>`;
+    return;
+  }
+  slot.innerHTML = `<form class="typed" id="typed" autocomplete="off">
+      <label for="ta1"><strong>Your turn.</strong> Not in voice? Type your answer</label>
       <div class="row"><input id="ta1" type="text" maxlength="200" placeholder="Your answer" style="flex:1">
         <button class="btn primary">Send</button></div><p class="muted" id="tsent" aria-live="polite" style="margin:0"></p></form>`;
   $('ta1').focus({ preventScroll: true });
@@ -312,7 +324,7 @@ function resignButton() {
   const slot = $('me-resign');
   if (!slot || slot.dataset.ready) return;
   slot.dataset.ready = '1';
-  slot.innerHTML = '<button class="btn ghost danger xs" id="resign">Resign from this game</button>';
+  slot.innerHTML = '<button class="btn ghost danger sm" id="resign" type="button">Leave game</button>';
   $('resign').addEventListener('click', async () => {
     const ranked = game.mode === 'ranked';
     const msg = ranked

@@ -8,15 +8,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796583014">
+<link rel="stylesheet" href="css/style.css?v=1796584028">
 <title>OSRS Jeopardy · Admin</title>
 </head>
 <body>
 <header id="top"></header>
 <main class="wrap" style="padding-top:20px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
 <script type="module">
-import { sb, header, me, esc, toast, avatar, clipUrl, statusChip, BIN, fmtDate, gp, parseGP } from './js/app.js?v=1796583014';
-import { FINAL_SONG } from './js/audio.js?v=1796583014';
+import { sb, header, me, esc, toast, avatar, clipUrl, statusChip, BIN, fmtDate, gp, parseGP } from './js/app.js?v=1796584028';
+import { FINAL_SONG } from './js/audio.js?v=1796584028';
 await header();
 const user = await me();
 const main = document.getElementById('main');
@@ -24,8 +24,8 @@ const $ = (s) => document.getElementById(s);
 if (!user || user.role !== 'admin') {
   main.innerHTML = '<p>Admins only.</p>';
 } else {
-  main.innerHTML = `<h1>Admin</h1>
-  <nav class="jump" aria-label="Admin sections"><a href="#a-bank">Clue bank</a><a href="#a-store">Store catalogue</a><a href="#a-clips">Music clips</a><a href="#a-song">Final song</a><a href="#a-games">Games</a><a href="#a-log">Changes log</a><a href="#a-players">Players</a><a href="#a-money">Player money</a><a href="#a-buzz">Buzz check</a><a href="#a-sugg">Suggested clues</a><a href="#a-flags">Flagged clues</a></nav>
+  main.innerHTML = `<h1 style="margin:6px 0 12px">Admin</h1>
+  <div class="admin"><nav class="admin-nav" id="anav" aria-label="Admin sections"></nav><div class="admin-main">
   <section class="panel stack" id="a-bank"><h2 style="margin:0">Clue bank</h2>
     <p class="muted" style="margin:0">Pick <code>bank.json</code> from your computer. Clues are added or updated by id, so re-importing a newer bank is safe. The file never leaves your browser except into the database.</p>
     <div class="row"><input type="file" id="bank" accept=".json,application/json" aria-label="bank.json file"><button class="btn primary" id="imp">Import</button></div>
@@ -45,7 +45,7 @@ if (!user || user.role !== 'admin') {
   <section class="panel stack" id="a-games"><h2 style="margin:0">Games</h2>
     <p class="muted" style="margin:0">Deleting a game removes its players and scores (so it drops off the hiscores and profiles), buzzes, log and hidden board. Flags raised during it are kept.</p>
     <label class="row" style="gap:8px;font-weight:400"><input type="checkbox" id="forget" checked style="width:20px;height:20px"> Also put the clues it used back in the host's pool</label>
-    <p class="muted" style="margin:0"><strong>Fix</strong> corrects a finished game's scores or winner: ranked payouts are worked out again from the corrected result (unranked moves the 100k win), each player's bank gets one correction line for the difference, and tiers are recalculated. <strong>Void</strong> makes a finished game not count: everyone's money from it goes back to zero (buy-ins included), drops from it are taken back, and it leaves the hiscores. Both need a reason, which players see in their bank history, and both go in the changes log.</p>
+    <details class="muted howto"><summary>How Fix and Void work</summary><p style="margin:6px 0 0"><strong>Fix</strong> corrects a finished game's scores or winner: ranked payouts are worked out again from the corrected result (unranked moves the 100k win), each player's bank gets one correction line for the difference, and tiers are recalculated. <strong>Void</strong> makes a finished game not count: everyone's money from it goes back to zero (buy-ins included), drops from it are taken back, and it leaves the hiscores. Both need a reason, which players see in their bank history, and both go in the changes log.</p></details>
     <div class="tablewrap"><table><thead><tr><th>Game</th><th>Host</th><th>Status</th><th>Created</th><th></th></tr></thead><tbody id="games"></tbody></table></div>
     <div id="fixer"></div></section>
   <section class="panel stack" id="a-log" hidden><h2 style="margin:0">Changes log</h2>
@@ -69,7 +69,31 @@ if (!user || user.role !== 'admin') {
       <button class="btn primary sm" id="sgdl" type="button">Download waiting suggestions</button></div>
     <div class="tablewrap"><table><thead><tr><th>From</th><th>Category</th><th>Clue</th><th>Answer</th><th>Note</th><th></th></tr></thead><tbody id="sugg"></tbody></table></div></section>
   <section class="panel stack" id="a-flags"><h2 style="margin:0">Flagged clues</h2>
-    <div class="tablewrap"><table><thead><tr><th>Clue</th><th>Answer</th><th>Note</th><th></th></tr></thead><tbody id="flags"></tbody></table></div></section>`;
+    <div class="tablewrap"><table><thead><tr><th>Clue</th><th>Answer</th><th>Note</th><th></th></tr></thead><tbody id="flags"></tbody></table></div></section>
+  </div></div>`;
+
+  // one section at a time, picked from the sidebar (and remembered in the address, e.g. admin.html#a-games).
+  // Some sections only appear once their patch is on the database: the sidebar follows them.
+  const GROUPS = [['Clues', ['a-bank', 'a-sugg', 'a-flags']], ['Store and media', ['a-store', 'a-clips', 'a-song']],
+    ['Games', ['a-games', 'a-log']], ['Players', ['a-players', 'a-money', 'a-buzz']]];
+  const secs = [...main.querySelectorAll('.admin-main > section')];
+  secs.forEach((x) => x.classList.add('admin-sec'));
+  const counts = {};
+  let cur = (location.hash || '#a-games').slice(1);
+  function nav() {
+    const on = (id) => { const el = document.getElementById(id); return el && !el.hidden; };
+    if (!on(cur)) cur = 'a-games';
+    $('anav').innerHTML = GROUPS.map(([g, ids]) => { const items = ids.filter(on); if (!items.length) return '';
+      return `<div class="anav-group"><span>${g}</span>${items.map((id) => `<a href="#${id}" data-sec="${id}" ${id === cur ? 'aria-current="page"' : ''}>${esc(document.querySelector('#' + id + ' h2').textContent)}${counts[id] ? `<b>${counts[id]}</b>` : ''}</a>`).join('')}</div>`; }).join('');
+    secs.forEach((x) => x.classList.toggle('active', x.id === cur));
+  }
+  $('anav').addEventListener('click', (e) => { const a = e.target.closest('[data-sec]'); if (!a) return; e.preventDefault(); cur = a.dataset.sec; history.replaceState(null, '', '#' + cur); nav(); });
+  new MutationObserver(nav).observe(main.querySelector('.admin-main'), { attributes: true, attributeFilter: ['hidden'], subtree: true });
+  // waiting suggestions and flags show as counts in the sidebar
+  const watchCount = (id, body) => new MutationObserver(() => { const n = $(body).querySelectorAll('tr:not(:has(td[colspan]))').length; const was = counts[id]; counts[id] = id === 'a-sugg' && sgTab !== 'pending' ? was : n; if (counts[id] !== was) nav(); })
+    .observe($(body), { childList: true });
+  watchCount('a-sugg', 'sugg'); watchCount('a-flags', 'flags');
+  nav();
 
   $('storeimp').addEventListener('click', async () => {
     const f = $('storefile').files[0]; if (!f) return toast('Pick store.json first', 'bad');
@@ -242,7 +266,7 @@ if (!user || user.role !== 'admin') {
     const { data: full } = await sb.from('games').select('public_state').eq('id', gid).single();
     const win = full?.public_state?.winner_seat;
     fixing = gid;
-    $('fixer').innerHTML = `<div class="panel stack fixpanel"><h3 style="margin:0">Fix “${esc(g.title || 'Untitled')}”</h3>
+    $('fixer').innerHTML = `<div class="panel stack fixpanel" role="dialog" aria-modal="true" aria-label="Fix this game"><h3 style="margin:0">Fix “${esc(g.title || 'Untitled')}”</h3>
       <p class="muted" style="margin:0">${g.mode === 'ranked' ? 'Ranked: payouts are worked out again from the corrected scores and winner.' : g.mode === 'unranked' ? 'Unranked: whoever was paid stays paid; the 100k goes to the winner you pick.' : 'This game paid nothing, so only the scores, winner and tiers change.'}</p>
       <div class="tablewrap"><table><thead><tr><th>Seat</th><th>Player</th><th>Score</th><th>Winner</th></tr></thead><tbody>
       ${(ps || []).map((p) => `<tr><td>${p.seat}</td><td>${esc(p.profiles?.username || '?')}${p.resigned_at ? ' <span class="muted">· resigned</span>' : ''}</td>
@@ -250,11 +274,12 @@ if (!user || user.role !== 'admin') {
         <td><input type="radio" name="fixwin" value="${p.seat}" ${p.seat === win ? 'checked' : ''} ${p.resigned_at ? 'disabled' : ''} aria-label="Winner: ${esc(p.profiles?.username || '')}"></td></tr>`).join('')}</tbody></table></div>
       <label style="display:grid;gap:4px">Reason (players see it in their bank history)<input type="text" id="fixnote" maxlength="200" placeholder="e.g. Host marked Gim Gary's right answer wrong"></label>
       <div class="row"><button class="btn primary" id="fixsave">Save correction</button><button class="btn ghost" id="fixcancel">Cancel</button></div></div>`;
-    $('fixer').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    $('fixnote').focus();
   }
   const moneyText = (m, names) => Object.entries(m || {}).map(([u, a]) => `${esc(names.get(u) || 'a player')} ${a >= 0 ? '+' : '−'}${gp(Math.abs(a))}`).join(', ') || 'no money changed';
+  $('fixer').addEventListener('keydown', (e) => { if (e.key === 'Escape') { fixing = null; $('fixer').innerHTML = ''; } });
   $('fixer').addEventListener('click', async (e) => {
-    if (e.target.id === 'fixcancel') { fixing = null; $('fixer').innerHTML = ''; return; }
+    if (e.target.id === 'fixer' || e.target.id === 'fixcancel') { fixing = null; $('fixer').innerHTML = ''; return; }
     if (e.target.id !== 'fixsave') return;
     const scores = {};
     for (const el of $('fixer').querySelectorAll('[data-score]')) {

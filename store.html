@@ -8,15 +8,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796583014">
+<link rel="stylesheet" href="css/style.css?v=1796584028">
 <title>OSRS Jeopardy · Store</title>
 </head>
 <body>
 <header id="top"></header>
-<main class="wrap" style="padding-top:28px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
+<main class="wrap" style="padding-top:12px;padding-bottom:6px" id="main"><p class="muted">Loading…</p></main>
 <footer class="wrap credit muted">Item pictures from the <a href="https://oldschool.runescape.wiki/">Old School RuneScape Wiki</a>. Created using intellectual property belonging to Jagex Limited under the terms of Jagex's Fan Content Policy. This content is not endorsed by or affiliated with Jagex.</footer>
 <script type="module">
-import { sb, header, me, esc, gp, toast, signIn, myBank } from './js/app.js?v=1796583014';
+import { sb, header, me, esc, gp, toast, signIn, myBank } from './js/app.js?v=1796584028';
 await header();
 const main = document.getElementById('main');
 const user = await me();
@@ -40,9 +40,9 @@ async function all(table, cols) {
 }
 
 async function run() {
-  const [items, kits] = await Promise.all([all('store_items', 'id,name,slot,kind,price,sell,base'), all('store_kits', 'id,name,price,sell,pairs')]);
+  const [items, kits] = await Promise.all([all('store_items', 'id,name,slot,kind,price,sell,base,draw,wear,hides'), all('store_kits', 'id,name,price,sell,pairs')]);
   const byId = new Map(items.map((r) => [r.id, r]));
-  let owned = new Map(), ownedKits = new Map(), bank = null;
+  let owned = new Map(), ownedKits = new Map(), bank = null, myChar = null;
   async function refresh() {
     if (!user) return;
     const [{ data: oi }, { data: ok }, b] = await Promise.all([
@@ -54,123 +54,153 @@ async function run() {
     const w = document.getElementById('who-bank'); if (w && b != null) { w.hidden = false; w.innerHTML = `<span class="sr-only">Bank </span>${gp(b)}`; }
   }
   await refresh();
+  if (user) myChar = (await sb.from('characters').select('*').eq('user_id', user.id).maybeSingle()).data;
 
-  const SLOTS = [['all', 'Everything'], ['head', 'Head'], ['cape', 'Cape'], ['neck', 'Neck'], ['weapon', 'Weapon'], ['2h', 'Two-handed'],
-    ['body', 'Body'], ['shield', 'Shield'], ['legs', 'Legs'], ['hands', 'Hands'], ['feet', 'Feet']];
-  const st = { tab: 'items', slot: 'all', q: '', sort: 'price', shown: 120 };
+  // the rail: one entry per equipment slot (with the game's slot icon), then kits and what you own
+  const SLOTS = [['all', 'Everything', null], ['head', 'Head', 0], ['cape', 'Cape', 1], ['neck', 'Neck', 2], ['weapon', 'Weapon', 3], ['2h', 'Two-handed', 3],
+    ['body', 'Body', 4], ['shield', 'Shield', 5], ['legs', 'Legs', 7], ['hands', 'Hands', 9], ['feet', 'Feet', 10]];
+  const slotName = (s) => SLOTS.find((x) => x[0] === s)?.[1] || s;
+  const st = { view: 'all', q: '', sort: 'price', sel: null, shown: 0 };
   const icon = (id, alt = '') => `<img class="inv" src="img/items/${esc(id)}.png" alt="${esc(alt)}" width="36" height="32" loading="lazy" onerror="this.style.visibility='hidden'">`;
 
-  main.innerHTML = `
-    <div class="row" style="justify-content:space-between;align-items:flex-end"><h1 style="margin:0">Store</h1>
-      <p class="bank-total" id="bankline">${user ? '' : '<button class="btn primary sm" id="si">Sign in to shop</button>'}</p></div>
-    <div class="tabs" role="tablist" aria-label="Store sections">
-      <button role="tab" data-tab="items" aria-selected="true">Equipment</button>
-      <button role="tab" data-tab="kits" aria-selected="false">Cosmetic kits</button>
-      ${user ? '<button role="tab" data-tab="mine" aria-selected="false">What you own</button>' : ''}</div>
-    <div class="shopbar" id="bar">
-      <label class="grow"><span class="sr-only">Search</span><input type="search" id="q" placeholder="Search items" autocomplete="off"></label>
-      <label><span class="sr-only">Slot</span><select id="slot">${SLOTS.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>
-      <label><span class="sr-only">Sort</span><select id="sort"><option value="price">Price: low to high</option><option value="-price">Price: high to low</option><option value="name">Name: A to Z</option></select></label>
-    </div>
-    <p class="muted" id="count" role="status" style="margin:4px 0 10px"></p>
-    <div id="list"></div>
-    <div id="more" style="margin-top:14px"></div>
-    <dialog id="dlg" class="panel shopdlg"></dialog>`;
+  main.innerHTML = `<div class="rswin shopwin">
+    <div class="rswin-title"><h1>Store</h1>
+      <span class="rsnote" id="bankline">${user ? '' : '<button class="rsbtn" id="si">Sign in to shop</button>'}</span></div>
+    <div class="shoplayout">
+      <nav class="rsinset shoprail" id="rail" aria-label="Store sections"></nav>
+      <section class="rsinset shopshelf" aria-label="Items">
+        <div class="shopbar">
+          <label class="grow"><span class="sr-only">Search</span><input class="rsinput" type="search" id="q" placeholder="Search" autocomplete="off"></label>
+          <label><span class="sr-only">Sort</span><select class="rsinput" id="sort"><option value="price">Cheapest first</option><option value="-price">Dearest first</option><option value="name">A to Z</option></select></label>
+        </div>
+        <p class="rsnote" id="count" role="status" style="margin:0"></p>
+        <div class="shelf" id="list"></div>
+      </section>
+      <aside class="rsinset shoptry" id="try" aria-live="polite">
+        <div class="trystage" id="trystage"></div>
+        <div class="trybody" id="trybody"></div>
+      </aside>
+    </div></div>`;
   const $ = (id) => document.getElementById(id);
   $('si')?.addEventListener('click', signIn);
-  const bankLine = () => { if (user) $('bankline').innerHTML = bank == null ? '' : `<span class="muted">Your bank</span> ${gp(bank)}`; };
+  const bankLine = () => { if (user) $('bankline').innerHTML = bank == null ? '' : `Your bank <strong class="coins">${gp(bank)}</strong>`; };
   bankLine();
 
-  main.querySelectorAll('[role=tab]').forEach((b) => b.addEventListener('click', () => {
-    st.tab = b.dataset.tab; st.shown = 120;
-    main.querySelectorAll('[role=tab]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
-    $('slot').disabled = st.tab === 'kits';
-    draw();
-  }));
-  $('q').addEventListener('input', () => { st.q = $('q').value.trim().toLowerCase(); st.shown = 120; draw(); });
-  $('slot').addEventListener('change', () => { st.slot = $('slot').value; st.shown = 120; draw(); });
-  $('sort').addEventListener('change', () => { st.sort = $('sort').value; draw(); });
-
+  // ── what the shelf shows ──
+  const match = (r) => !st.q || r.name.toLowerCase().includes(st.q);
   const sorter = (a, b) => st.sort === 'name' ? a.name.localeCompare(b.name)
     : st.sort === '-price' ? (b.price ?? 0) - (a.price ?? 0) || a.name.localeCompare(b.name)
     : (a.price ?? 0) - (b.price ?? 0) || a.name.localeCompare(b.name);
-  const match = (r) => (!st.q || r.name.toLowerCase().includes(st.q)) && (st.slot === 'all' || r.slot === st.slot);
-
-  function tile(r, kit = false) {
-    const have = kit ? ownedKits.has(r.id) : owned.has(r.id);
-    const sub = have ? '<span class="own">Owned</span>' : r.price != null ? gp(r.price) : 'Earned';
-    return `<button class="shoptile${have ? ' have' : ''}" data-${kit ? 'kit' : 'item'}="${esc(r.id)}">${icon(r.id)}<span class="nm">${esc(r.name)}</span><span class="pr">${sub}</span></button>`;
+  const forSale = items.filter((r) => r.kind === 'buy');
+  function rows() {
+    if (st.view === 'kits') return kits.filter((k) => !st.q || k.name.toLowerCase().includes(st.q) || k.pairs.some(([b]) => byId.get(b)?.name.toLowerCase().includes(st.q))).sort(sorter).map((k) => ({ ...k, isKit: true }));
+    if (st.view === 'mine') return [...[...owned.keys()].map((id) => byId.get(id)).filter((r) => r && match(r)).sort(sorter),
+      ...[...ownedKits.keys()].map((id) => kits.find((k) => k.id === id)).filter((k) => k && match(k)).map((k) => ({ ...k, isKit: true }))];
+    return forSale.filter((r) => (st.view === 'all' || r.slot === st.view) && match(r)).sort(sorter);
   }
-
+  function drawRail() {
+    const n = (v) => forSale.filter((r) => (v === 'all' || r.slot === v) && match(r)).length;
+    const btn = (v, label, img, count) => `<button type="button" data-view="${v}" ${st.view === v ? 'aria-current="true"' : ''}>${img != null ? `<img class="sloticon" src="img/slots/${img}.png" alt="" width="30" height="30">` : '<span class="sloticon"></span>'}<span>${label}</span><b>${count.toLocaleString()}</b></button>`;
+    $('rail').innerHTML = `<span class="railhead">Equipment</span>${SLOTS.map(([v, t, i]) => btn(v, t, i, n(v))).join('')}
+      <span class="railhead">More</span>${btn('kits', 'Cosmetic kits', null, kits.length)}${user ? btn('mine', 'What you own', null, owned.size + ownedKits.size) : ''}`;
+  }
+  let list = [];
+  function tile(r) {
+    const have = r.isKit ? ownedKits.has(r.id) : owned.has(r.id);
+    const sub = have ? 'Owned' : r.price != null ? gp(r.price) : 'Earned';
+    return `<button type="button" class="stile${have ? ' have' : ''}${st.sel?.id === r.id ? ' sel' : ''}" data-${r.isKit ? 'kit' : 'item'}="${esc(r.id)}" title="${esc(r.name)}" aria-label="${esc(r.name)}, ${esc(sub)}">${icon(r.id)}<span class="pr">${sub}</span></button>`;
+  }
   function draw() {
-    let rows, kit = false;
-    if (st.tab === 'items') rows = items.filter((r) => r.kind === 'buy' && match(r));
-    else if (st.tab === 'kits') { rows = kits.filter((k) => !st.q || k.name.toLowerCase().includes(st.q) || k.pairs.some(([b]) => byId.get(b)?.name.toLowerCase().includes(st.q))); kit = true; }
-    else rows = null;
-    if (rows) {
-      rows.sort(sorter);
-      $('count').textContent = `${rows.length.toLocaleString()} ${kit ? 'kits' : 'items'}`;
-      $('list').className = 'shopgrid';
-      $('list').innerHTML = rows.slice(0, st.shown).map((r) => tile(r, kit)).join('') || '<p class="muted">Nothing matches.</p>';
-      $('more').innerHTML = rows.length > st.shown ? `<button class="btn" id="morebtn">Show more (${(rows.length - st.shown).toLocaleString()} left)</button>` : '';
-      $('morebtn')?.addEventListener('click', () => { st.shown += 240; draw(); });
-    } else {
-      const mine = [...owned.keys()].map((id) => byId.get(id)).filter((r) => r && match(r)).sort(sorter);
-      const mk = [...ownedKits.keys()].map((id) => kits.find((k) => k.id === id)).filter(Boolean);
-      $('count').textContent = `${mine.length} items and ${mk.length} kits`;
-      $('list').className = 'stack';
-      $('list').innerHTML = `<div class="shopgrid">${mine.map((r) => tile(r)).join('') || '<p class="muted">Nothing yet.</p>'}</div>
-        ${mk.length ? `<h2 style="margin:18px 0 8px;font-size:24px">Kits</h2><div class="shopgrid">${mk.map((k) => tile(k, true)).join('')}</div>` : ''}`;
-      $('more').innerHTML = '';
-    }
+    drawRail();
+    list = rows();
+    $('count').textContent = list.length ? `${list.length.toLocaleString()} ${st.view === 'kits' ? 'kits' : 'for sale'}${st.q ? ' matching' : ''}` : '';
+    st.shown = 0; $('list').innerHTML = list.length ? '' : `<p class="rsnote">${st.view === 'mine' ? 'Nothing yet. Win some games and spend it here.' : 'Nothing matches.'}</p>`;
+    $('list').scrollTop = 0; more();
   }
+  function more() {   // render the shelf in batches as you scroll it
+    if (st.shown >= list.length) return;
+    $('list').insertAdjacentHTML('beforeend', list.slice(st.shown, st.shown + 240).map(tile).join(''));
+    st.shown += 240;
+  }
+  $('list').addEventListener('scroll', () => { const l = $('list'); if (l.scrollTop + l.clientHeight > l.scrollHeight - 400) more(); }, { passive: true });
+  $('rail').addEventListener('click', (e) => { const b = e.target.closest('[data-view]'); if (!b) return; st.view = b.dataset.view; draw(); });
+  $('q').addEventListener('input', () => { st.q = $('q').value.trim().toLowerCase(); draw(); });
+  $('sort').addEventListener('change', () => { st.sort = $('sort').value; draw(); });
+  $('list').addEventListener('click', (e) => {
+    const t = e.target.closest('.stile'); if (!t) return;
+    $('list').querySelectorAll('.stile.sel').forEach((x) => x.classList.remove('sel')); t.classList.add('sel');
+    select(t.dataset.item ? byId.get(t.dataset.item) : { ...kits.find((k) => k.id === t.dataset.kit), isKit: true });
+  });
   draw();
 
-  // ── the buy / sell box ──
-  const dlg = $('dlg');
-  main.addEventListener('click', (e) => {
-    const t = e.target.closest('.shoptile'); if (!t) return;
-    if (t.dataset.item) openItem(byId.get(t.dataset.item)); else openKit(kits.find((k) => k.id === t.dataset.kit));
-  });
-  function act(label, cls, fn) { return { label, cls, fn }; }
-  function show(head, body, actions) {
-    dlg.innerHTML = `<form method="dialog" class="stack" style="gap:10px">
-      <div class="row" style="gap:12px;flex-wrap:nowrap">${head}</div>${body}
-      <div class="row" style="justify-content:flex-end">${actions.map((a, i) => `<button type="button" class="btn ${a.cls}" data-a="${i}">${a.label}</button>`).join('')}
-        <button class="btn ghost" value="close">Close</button></div></form>`;
-    actions.forEach((a, i) => dlg.querySelector(`[data-a="${i}"]`).addEventListener('click', async (ev) => {
-      ev.target.disabled = true;
-      const err = await a.fn();
-      if (err) { toast(err, 'bad'); ev.target.disabled = false; return; }
-      await refresh(); bankLine(); draw(); dlg.close();
-    }));
-    dlg.showModal();
+  // ── the try-on panel: your character wearing the picked item, with buy and sell ──
+  let view = null, baseLook = null, lookFromRow = null;
+  (async () => {
+    try {
+      const m = await import('./js/character.js?v=1796583014');
+      lookFromRow = m.lookFromRow;
+      baseLook = myChar ? await lookFromRow(sb, myChar) : { body: 0, kits: {}, colors: [], equipped: {}, hides: {} };
+      const box = $('trystage'), r = box.getBoundingClientRect(), cv = document.createElement('canvas');
+      box.appendChild(cv);
+      view = await m.CharView.create(cv, { width: Math.round(r.width), height: Math.round(r.height), turn: true, camY: 100, aimY: 96, camZ: Math.max(560, 760 * 400 / r.height) });
+      await view.set(baseLook);
+      if (st.sel) tryOn(st.sel);
+    } catch { $('trystage').innerHTML = ''; }
+  })();
+  function tryOn(r) {
+    if (!view || !baseLook) return;
+    let it = r;
+    if (r.isKit) {   // a kit: show its look on the first piece (one you own if any)
+      const [b, v] = r.pairs.find(([b]) => owned.has(b)) || r.pairs[0] || [];
+      it = byId.get(v) && { ...byId.get(v), wear: byId.get(b)?.wear ?? byId.get(v).wear };
+    }
+    if (!it || it.wear == null || it.draw == null) { view.set(baseLook); return; }
+    const look = { ...baseLook, equipped: { ...baseLook.equipped }, hides: { ...baseLook.hides } };
+    look.equipped[it.wear] = it.draw; look.hides[it.wear] = it.hides || [];
+    // a two-handed weapon takes the shield off; a shield takes a two-handed weapon off
+    if (it.slot === '2h') { delete look.equipped[5]; delete look.hides[5]; }
+    if (String(it.wear) === '5' && byId.get(myChar?.equipped?.[3])?.slot === '2h') { delete look.equipped[3]; delete look.hides[3]; }
+    view.set(look).catch(() => {});
   }
   const rpc = async (fn, args) => (await sb.rpc(fn, args)).error?.message;
-  function openItem(r) {
-    const o = owned.get(r.id);
-    const head = `${icon(r.id, r.name)}<div><h2 style="margin:0;font-size:26px">${esc(r.name)}</h2><span class="muted">${esc(SLOTS.find((s) => s[0] === r.slot)?.[1] || r.slot)}</span></div>`;
-    const looks = kits.filter((k) => k.pairs.some(([b]) => b === r.id));
-    const body = `${r.price != null ? `<p style="margin:0">Price <strong>${gp(r.price)}</strong> · sells back for ${gp(r.sell)}</p>` : ''}
-      ${looks.length ? `<p class="muted" style="margin:0">Other looks: ${looks.map((k) => esc(k.name)).join(', ')}</p>` : ''}`;
-    const actions = [];
-    if (!user) actions.push(act('Sign in to buy', 'primary', async () => { signIn(); }));
-    else if (o?.how === 'bought') actions.push(act(`Sell for ${gp(r.sell)}`, '', () => rpc('sell_item', { p_item: r.id })));
-    else if (!o && r.kind === 'buy') actions.push(act(`Buy for ${gp(r.price)}`, 'primary', () => rpc('buy_item', { p_item: r.id })));
-    show(head, body, actions);
+  function select(r) {
+    st.sel = r;
+    const body = $('trybody');
+    if (!r) { body.innerHTML = `<p class="rsnote" style="margin:0">Pick something on the shelf to try it on.</p>`; return; }
+    const kit = !!r.isKit, o = kit ? ownedKits.get(r.id) : owned.get(r.id);
+    const looks = kit ? [] : kits.filter((k) => k.pairs.some(([b]) => b === r.id));
+    let action = '';
+    if (!user) action = '<button class="rsbtn" data-act="signin">Sign in to buy</button>';
+    else if (kit && o) action = `<button class="rsbtn" data-act="sellkit">Sell for ${gp(r.sell)}</button>`;
+    else if (kit) action = `<button class="rsbtn buy" data-act="buykit" ${bank != null && bank < r.price ? 'disabled' : ''}>Buy for ${gp(r.price)}</button>`;
+    else if (o?.how === 'bought') action = `<button class="rsbtn" data-act="sell">Sell for ${gp(r.sell)}</button>`;
+    else if (o) action = '<span class="rsnote">Earned. Yours to keep.</span>';
+    else if (r.kind === 'buy') action = `<button class="rsbtn buy" data-act="buy" ${bank != null && bank < r.price ? 'disabled' : ''}>Buy for ${gp(r.price)}</button>`;
+    const short = user && !o && r.price != null && bank != null && bank < r.price ? `<p class="rsnote" style="margin:0">You need ${gp(r.price - bank)} more.</p>` : '';
+    body.innerHTML = `<div class="tryhead">${icon(r.id, r.name)}<div><h2>${esc(r.name)}</h2><span class="rsnote">${kit ? 'Cosmetic kit' : esc(slotName(r.slot))}${o ? ' · <span class="ownd">Owned</span>' : ''}</span></div></div>
+      ${r.price != null ? `<p class="rsnote tryprice">Price <strong class="coins">${gp(r.price)}</strong> · sells back for ${gp(r.sell)}</p>` : ''}
+      ${kit ? `<p class="rsnote" style="margin:0">Changes the look of these, for any you own:</p>
+        <ul class="kitlist">${r.pairs.map(([b, v]) => `<li>${icon(v)}<span>${esc(byId.get(b)?.name || b)} → ${esc(byId.get(v)?.name || v)}</span>${owned.has(b) ? '<span class="ownd">Owned</span>' : ''}</li>`).join('')}</ul>` : ''}
+      ${looks.length ? `<p class="rsnote" style="margin:0">Other looks: ${looks.map((k) => `<button type="button" class="linkish" data-kitjump="${esc(k.id)}">${esc(k.name)}</button>`).join(', ')}</p>` : ''}
+      ${short}<div class="tryact">${action}</div>`;
+    tryOn(r);
+    if (matchMedia('(max-width: 760px)').matches) $('try').scrollIntoView({ behavior: 'smooth', block: 'start' });   // phones: the try-on is under the shelf
   }
-  function openKit(k) {
-    const o = ownedKits.get(k.id);
-    const head = `${icon(k.id, k.name)}<div><h2 style="margin:0;font-size:26px">${esc(k.name)}</h2><span class="muted">Cosmetic kit</span></div>`;
-    const body = `<p style="margin:0">Price <strong>${gp(k.price)}</strong> · sells back for ${gp(k.sell)}</p>
-      <p class="muted" style="margin:0">Changes the look of these, for any you own:</p>
-      <ul class="kitlist">${k.pairs.map(([b, v]) => `<li>${icon(v)}<span>${esc(byId.get(b)?.name || b)} <span class="muted">→</span> ${esc(byId.get(v)?.name || v)}</span>${owned.has(b) ? '<span class="own">Owned</span>' : ''}</li>`).join('')}</ul>`;
-    const actions = [];
-    if (!user) actions.push(act('Sign in to buy', 'primary', async () => { signIn(); }));
-    else if (o) actions.push(act(`Sell for ${gp(k.sell)}`, '', () => rpc('sell_kit', { p_kit: k.id })));
-    else actions.push(act(`Buy for ${gp(k.price)}`, 'primary', () => rpc('buy_kit', { p_kit: k.id })));
-    show(head, body, actions);
-  }
+  $('trybody').addEventListener('click', async (e) => {
+    const j = e.target.closest('[data-kitjump]');
+    if (j) { st.view = 'kits'; st.q = ''; $('q').value = ''; draw(); select({ ...kits.find((k) => k.id === j.dataset.kitjump), isKit: true }); return; }
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const r = st.sel, a = b.dataset.act;
+    if (a === 'signin') return signIn();
+    const label = { buy: `Buy ${r.name} for ${gp(r.price)}?`, buykit: `Buy ${r.name} for ${gp(r.price)}?`, sell: `Sell ${r.name} for ${gp(r.sell)}? It comes off your character.`, sellkit: `Sell ${r.name} for ${gp(r.sell)}? Its looks come off your character.` }[a];
+    if (!confirm(label)) return;
+    b.disabled = true;
+    const err = await ({ buy: () => rpc('buy_item', { p_item: r.id }), buykit: () => rpc('buy_kit', { p_kit: r.id }), sell: () => rpc('sell_item', { p_item: r.id }), sellkit: () => rpc('sell_kit', { p_kit: r.id }) })[a]();
+    if (err) { toast(err, 'bad'); b.disabled = false; return; }
+    toast(a.startsWith('buy') ? `${r.name} is yours. Wear it on the Character page.` : `Sold ${r.name}.`);
+    await refresh(); bankLine(); draw(); select(r);
+  });
+  select(null);
 }
 </script>
 </body>

@@ -635,8 +635,6 @@ body.bigboard #clog-pops { top: 12px; bottom: auto; right: auto; left: 50%; tran
 /* a player who resigned: their podium goes dark */
 .podium.resigned { filter: grayscale(1) brightness(.4); }
 .res-tag { background: #555 !important; color: #ddd !important; }
-#me-resign { display: flex; justify-content: flex-end; flex-basis: 100%; width: 100%; margin-top: 4px; }
-#me-resign .btn { min-height: 32px; padding: 4px 12px; font-size: 13px; opacity: .8; }
 /* host pages fit one screen: smaller step headings, the new-game side column, games list inside it */
 .steps { gap: 10px; }
 .steps > .panel { padding: 14px 18px; gap: 10px; }
@@ -932,3 +930,169 @@ body.has-dash footer.credit { margin-top: 14px; }
 .mine-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 260px; max-height: 320px; overflow: auto; background: var(--card); border: 1px solid #2a3ad8; border-radius: 12px; padding: 6px; display: grid; box-shadow: 0 14px 30px rgba(0,0,0,.45); }
 .mine-pop a { display: flex; justify-content: space-between; gap: 10px; padding: 9px 10px; border-radius: 8px; color: var(--ink); text-decoration: none; }
 .mine-pop a:hover { background: var(--board); }
+
+/* Admin: a sidebar of sections, one section at a time */
+.admin { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; align-items: start; margin-top: 8px; }
+.admin-nav { position: sticky; top: 12px; display: grid; gap: 14px; background: var(--card); border: 1px solid #22309e; border-radius: 16px; padding: 14px 10px; }
+.anav-group { display: grid; gap: 2px; }
+.anav-group > span { font: 700 11px Inter, system-ui, sans-serif; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; padding: 0 10px 4px; }
+.anav-group a { display: flex; justify-content: space-between; align-items: center; color: var(--ink); text-decoration: none; font-weight: 600; padding: 8px 10px; border-radius: 8px; }
+.anav-group a:hover { background: #ffffff0f; }
+.anav-group a[aria-current="page"] { background: var(--board); }
+.anav-group b { background: var(--gold); color: #1b1400; font-size: 12px; border-radius: 999px; padding: 1px 8px; }
+.admin-sec:not(.active) { display: none !important; }
+.admin-main > section { margin: 0; }
+.admin-main .tablewrap { max-height: calc(100vh - 300px); overflow: auto; }
+.admin-main .tablewrap thead th { position: sticky; top: 0; background: var(--card); z-index: 1; }
+@media (max-width: 800px) { .admin { grid-template-columns: 1fr; } .admin-nav { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.anav-group a { padding: 6px 10px; }
+.admin-nav { gap: 10px; }
+.howto summary { cursor: pointer; font-weight: 600; }
+#fixer:not(:empty) { position: fixed; inset: 0; z-index: 60; background: rgba(3, 6, 40, .72); display: grid; place-items: center; padding: 20px; }
+#fixer .fixpanel { width: min(760px, 94vw); max-height: 90vh; overflow: auto; box-shadow: 0 16px 40px rgba(0,0,0,.5); }
+
+/* lobby: sound settings and delete as two quiet controls under Start */
+.lobby-foot { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid #ffffff14; padding-top: 10px; }
+.lobby-foot #side-snd details.panel { background: none; border: 0; padding: 0 !important; box-shadow: none; }
+.lobby-foot #side-snd summary { font-weight: 600 !important; color: var(--muted); font-size: 14px; min-height: 0 !important; }
+.lobby-foot #side-snd details[open] > .stack { position: absolute; right: 0; left: 0; bottom: calc(100% + 8px); margin: 0 !important; z-index: 20;
+  background: var(--card); border: 1px solid #22309e; border-radius: 12px; padding: 14px; box-shadow: 0 12px 30px rgba(0,0,0,.45); }
+.lobby-foot .del-link { color: #ff9a9a; border-color: transparent; background: none; white-space: nowrap; }
+.del-link:hover { border-color: #ff9a9a66; }
+
+/* category tiles: the name shrinks so its longest word fits the tile */
+.cat-cell { container-type: inline-size; display: grid; min-width: 0; }
+.cat-tile { font-size: clamp(8px, calc((100cqi - 14px) / (var(--w) * .8)), 13px); line-height: 1.15; overflow-wrap: normal; padding: 8px 4px; }
+.cat-tile { font-size: clamp(9px, calc((100cqi - 10px) / (var(--w) * .68)), 14px); padding: 8px 3px; }
+/* six across only when there's room for readable names; otherwise two rows of three */
+.lobby-round { container-type: inline-size; }
+@container (max-width: 640px) { .cat-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* ── game page (players and watchers): Sound and Leave sit in the title row; the buzzer is one wide bar ── */
+main.wrap > .row:first-child { gap: 12px; }
+.game-acts { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+#status { margin-right: auto; }
+main.wrap > .row:first-child h2 { margin-right: 4px !important; }
+body.bigboard #sndbtn { display: none; }
+body:not(.bigboard) #sound-panel { display: none; position: fixed; z-index: 70; top: 120px; right: max(16px, calc((100vw - 1160px) / 2)); width: min(440px, calc(100vw - 32px)); margin: 0 !important; }
+body.snd-open:not(.bigboard) #sound-panel { display: block; }
+body:not(.bigboard) #sound-panel summary { display: none; }
+body:not(.bigboard) #sound-panel > details { box-shadow: 0 16px 40px rgba(0,0,0,.5); }
+body:not(.bigboard) #sound-panel > details > .stack { margin-top: 0 !important; }
+.buzzbar { display: flex; gap: 14px; align-items: stretch; background: var(--card); border: 1px solid #22309e; border-radius: 16px; padding: 12px; width: min(1100px, 100%); margin: 0 auto; }
+.buzzbar #me-buzz { flex: 0 0 min(420px, 42%); display: flex; }
+.buzzbar #me-type { flex: 1; min-width: 0; display: flex; }
+body .buzzbar .buzzer { width: 100%; height: clamp(64px, 11vh, 96px); aspect-ratio: auto; margin: 0; border: 0; border-radius: 14px; font-size: clamp(26px, 5vh, 44px);
+  box-shadow: inset 0 -8px 0 rgba(0,0,0,.3); text-shadow: 3px 3px 0 #000; }
+body .buzzbar .buzzer.armed { background: #e0574b; }
+body .buzzbar .buzzer.idle { background: #4a1f2a; color: #ffffff66; text-shadow: none; cursor: default; }
+body .buzzbar .buzzer.won { box-shadow: inset 0 -8px 0 #1b6b3c; }
+body .buzzbar .buzzer.locked { box-shadow: inset 0 -8px 0 #222; }
+body .buzzbar .buzzer:active:not(:disabled) { transform: translateY(3px); box-shadow: inset 0 -4px 0 rgba(0,0,0,.3); }
+.buzzbar .typed { margin: 0; width: 100%; max-width: none; display: flex; flex-direction: column; justify-content: center; gap: 6px; font-weight: 600; font-size: 14px; color: var(--muted); }
+.buzzbar .typed .row { flex-wrap: nowrap; }
+.buzzbar .typed input { background: var(--night); }
+.buzzbar .typed:not(.off) { color: var(--ink); }
+.buzzbar .typed:not(.off) input { outline: 2px solid var(--gold); }
+body.contestant #me[data-mode="play"] { display: block; }
+body.contestant .podiums { display: flex; justify-content: center; flex-wrap: wrap; }
+body.contestant .podium { flex: 0 1 260px; min-width: 150px; }
+@media (max-width: 640px) {
+  .buzzbar { flex-direction: column; padding: 8px; gap: 8px; }
+  .buzzbar #me-buzz { flex: none; }
+  .buzzbar .typed.off { display: none; }
+  .game-acts .btn { padding: 4px 10px; }
+  body.contestant .podium { flex-basis: 105px; }
+}
+#me-resign[hidden] { display: none; }
+.game-acts { flex-wrap: nowrap; } .game-acts .btn { white-space: nowrap; }
+.buzzbar .typed.off .btn { background: #2a3ad8; color: var(--muted); }
+#sound-panel label.row { flex-wrap: nowrap; align-items: center; }
+@media (max-width: 640px) {
+  .game-acts .host-link { display: none; }
+  body.contestant .podium { min-width: 0; flex: 1 1 0; }
+}
+/* ── Store: an OSRS shop window. Slot rail | shelf | try-on, one screen, the shelf scrolls inside ── */
+.shopwin { height: calc(100vh - 128px); height: calc(100dvh - 128px); min-height: 520px; display: flex; flex-direction: column; }
+.shopwin .rswin-title strong.coins, .shoptry .coins { color: var(--rs-yellow); font-weight: 400; }
+.shoplayout { flex: 1; min-height: 0; display: grid; grid-template-columns: 200px minmax(0, 1fr) 330px; gap: 10px; }
+.shoprail { display: flex; flex-direction: column; gap: 1px; overflow: auto; padding: 6px; }
+.railhead { font: 12px "RuneScape Plain", var(--game-font); color: #c8b89b; text-transform: uppercase; letter-spacing: .08em; padding: 6px 6px 2px; }
+.shoprail button { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 8px; background: none; border: 0; border-radius: 3px; padding: 2px 6px;
+  font: 17px var(--game-font); color: var(--rs-orange); text-shadow: 1px 1px 0 #000; text-align: left; cursor: pointer; }
+.shoprail button .sloticon { width: 30px; height: 30px; object-fit: contain; }
+.shoprail button b { font: 14px "RuneScape Plain", var(--game-font); color: #c8b89b; font-weight: 400; }
+.shoprail button:hover { background: #3f383d; }
+.shoprail button[aria-current="true"] { background: #4d444b; color: #fff; }
+.shopshelf { display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 8px; }
+.shopshelf .shopbar { flex-wrap: nowrap; }
+.shopshelf .rsinput { width: 100%; background: #1f1a1e; color: #ffcf8a; border: 2px solid var(--rs-edge); border-radius: 4px; padding: 6px 8px; font: 16px "RuneScape Plain", var(--game-font); }
+.shelf { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 4px; align-content: start; padding-right: 2px; }
+.stile { position: relative; height: 62px; display: grid; grid-template-rows: 1fr auto; justify-items: center; align-items: center; padding: 4px 2px 3px; border-radius: 4px;
+  background: transparent; border: 1px solid transparent; cursor: pointer; }
+.stile:hover { background: #3a3337; border-color: #5a4c38; }
+.stile.sel { background: #4d444b; border-color: var(--rs-orange); }
+.stile .pr { font: 14px "RuneScape Plain", var(--game-font); color: var(--rs-yellow); text-shadow: 1px 1px 0 #000; line-height: 1; }
+.stile.have .pr { color: #4ade80; }
+.shoptry { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow: auto; padding: 8px 12px 12px; }
+.trystage { flex: 1 1 300px; min-height: 220px; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 85%, #4a4136 0, transparent 60%); border-radius: 4px; }
+.trystage canvas { width: 100%; height: 100%; filter: drop-shadow(0 8px 10px rgba(0,0,0,.35)); }
+.trybody { display: grid; gap: 8px; flex: none; }
+.tryhead { display: flex; gap: 10px; align-items: center; }
+.tryhead h2 { margin: 0; font: 22px var(--game-font); color: var(--rs-orange); text-shadow: 1px 1px 0 #000; line-height: 1.1; }
+.tryprice { margin: 0; }
+.tryact { display: flex; gap: 8px; align-items: center; }
+.tryact .rsbtn { flex: 1; }
+.tryact .rsbtn.buy { color: #4ade80; }
+.ownd { color: #4ade80; }
+.shoptry .kitlist { max-height: 140px; color: #ffcf8a; font: 15px "RuneScape Plain", var(--game-font); }
+.linkish { background: none; border: 0; padding: 0; color: var(--rs-orange); text-decoration: underline; cursor: pointer; font: inherit; }
+@media (max-width: 1100px) { .shoplayout { grid-template-columns: 170px minmax(0, 1fr) 270px; } }
+@media (max-width: 760px) {
+  .shopwin { height: auto; min-height: 0; }
+  .shoplayout { grid-template-columns: 1fr; }
+  .shoprail { flex-direction: row; overflow-x: auto; }
+  .shoprail button { grid-template-columns: 26px auto; white-space: nowrap; } .shoprail button b, .railhead { display: none; }
+  .shelf { height: 46vh; flex: none; }
+  .trystage { min-height: 260px; flex: none; height: 300px; }
+}
+.shoprail { align-items: stretch; }
+.shoprail button { width: 100%; justify-items: start; }
+.shoprail button .sloticon { background: var(--rs-tile); border: 1px solid var(--rs-edge); border-radius: 4px; padding: 2px; box-sizing: border-box; opacity: 1; image-rendering: pixelated; }
+.shoprail button span:not(.sloticon) { justify-self: start; }
+.shoprail button b { justify-self: end; }
+.trystage { position: relative; overflow: hidden; }
+.trystage canvas { position: absolute; inset: 0; }
+/* ── Profile: a card (character, name, tier) and one tabbed panel; only the panel's contents scroll ── */
+.prof { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 16px; height: calc(100vh - 150px); height: calc(100dvh - 150px); min-height: 520px; margin-top: 8px; }
+.prof-card { display: flex; flex-direction: column; gap: 12px; overflow: auto; padding: 16px; }
+.prof-charbox { flex: 1 1 260px; min-height: 200px; position: relative; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 85%, #1d3fe055 0, transparent 60%); border-radius: 12px; }
+.prof-charbox canvas { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 8px 10px rgba(0,0,0,.35)); }
+.prof-charbox[hidden] { display: none; }
+.prof-id { display: flex; gap: 12px; align-items: center; }
+.prof-id h1 { margin: 0; font-size: 30px; display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.prof-id p { margin: 2px 0 0; font-size: 14px; }
+.prof-edit summary { cursor: pointer; color: var(--muted); font-size: 14px; font-weight: 600; }
+.prof-edit form { margin-top: 8px; }
+.prof-tier .rating-panel { padding: 12px; gap: 10px; flex-wrap: wrap; }
+.prof-tier .rating-spark { width: 100%; height: 44px; }
+.prof-tier .howto { font-size: 13px; margin-top: 6px; } .prof-tier .howto p { margin: 6px 0 0; }
+.prof-main { display: flex; flex-direction: column; gap: 12px; min-height: 0; padding: 14px 16px 16px; }
+.prof-main .tabs { flex: none; margin: 0; }
+.prof-pane { flex: 1; min-height: 0; overflow: auto; }
+.prof-pane[hidden] { display: none; }
+.prof-pane .stats { margin: 0; }
+@media (max-width: 860px) {
+  .prof { grid-template-columns: 1fr; height: auto; }
+  .prof-charbox { flex: none; height: 260px; }
+  .prof-pane { overflow: visible; }
+}
+.prof { height: calc(100vh - 176px); height: calc(100dvh - 176px); }
+.prof > * { margin: 0 !important; }
+.prof-charbox { flex: none; height: clamp(180px, 34vh, 300px); min-height: 0; }
+.prof-tier .rating-panel { flex-wrap: wrap; align-items: center; }
+.prof-tier .rating-panel > .stack { flex: 1 1 150px !important; }
+.prof-tier .rating-panel .tier-badge, .prof-tier .rating-panel > svg:first-child { width: 52px; height: 52px; }
+.prof-charbox { height: clamp(170px, 30vh, 280px); }
+.prof-tier .rating-spark { height: 36px; }

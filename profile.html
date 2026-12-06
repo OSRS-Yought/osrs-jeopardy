@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796583014">
+<link rel="stylesheet" href="css/style.css?v=1796584028">
 <title>OSRS Jeopardy · Profile</title>
 <style>
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
@@ -23,10 +23,10 @@
 <header id="top"></header>
 <main class="wrap" style="padding-top:28px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
 <script type="module">
-import { sb, header, me, esc, gp, qs, avatar, toast, signIn, crowns, crown, fmtDate, TIERS, tierOf, tierBadge, tierProgress, myBank } from './js/app.js?v=1796583014';
-import { computeAchievements, achievementsHTML } from './js/achievements.js?v=1796583014';
-import { CharView, lookFromRow } from './js/character.js?v=1796583014';
-import { collectionLogHTML } from './js/drops.js?v=1796583014';
+import { sb, header, me, esc, gp, qs, avatar, toast, signIn, crowns, crown, fmtDate, TIERS, tierOf, tierBadge, tierProgress, myBank } from './js/app.js?v=1796584028';
+import { computeAchievements, achievementsHTML } from './js/achievements.js?v=1796584028';
+import { CharView, lookFromRow } from './js/character.js?v=1796584028';
+import { collectionLogHTML } from './js/drops.js?v=1796584028';
 await header();
 const user = await me();
 const main = document.getElementById('main');
@@ -101,7 +101,7 @@ if (!pid) {
       const KIND = { grant: 'Starter grant', backfill: 'Earlier games', payout: 'Payout', buy_in: 'Buy-in', refund: 'Refund', purchase: 'Bought', sale: 'Sold', admin: 'Adjusted by the admin', correction: 'Correction' };
       const rows = (led || []).map((r) => `<tr><td>${fmtDate(r.created_at)}</td><td>${esc(KIND[r.kind] || r.kind)}${r.games?.title ? ' · ' + esc(r.games.title) : ''}${r.note && r.kind !== 'grant' ? `<span class="muted"> · ${esc(r.note)}</span>` : ''}</td>
         <td class="num ${r.amount >= 0 ? 'up' : 'down'}">${r.amount >= 0 ? '+' : '−'}${gp(Math.abs(r.amount))}</td></tr>`).join('');
-      return `<section aria-labelledby="bk-h"><h2 id="bk-h">Bank</h2><div class="panel stack">
+      return `<section aria-label="Bank"><div class="stack">
         <div class="bank-total"><span class="muted">Your bank</span><span class="bank-gp">${gp(bal)}</span></div>
         <p class="muted" style="margin:0;font-size:14px">Only you can see this. Earned from games and spent in the <a href="store.html">store</a>.</p>
         ${rows ? `<div class="tablewrap"><table><thead><tr><th>Date</th><th>What</th><th class="num">GP</th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}</div></section>`;
@@ -113,21 +113,25 @@ if (!pid) {
     const stat = (v, k, neg) => `<div class="stat"><div class="v${neg ? ' neg' : ''}">${v}</div><div class="k">${k}</div></div>`;
     const clog = await collectionLogHTML(pid);
     const { data: charRow, error: charErr } = await sb.from('characters').select('*').eq('user_id', pid).maybeSingle();
-    main.innerHTML = `
-      <div class="row" style="gap:20px">${avatar(prof.avatar_url, prof.username, 96)}
-        <div class="stack" style="gap:4px"><h1 style="margin:0;display:flex;align-items:center;gap:10px"><span id="nm">${esc(prof.username)}</span>${myCrown ? crown(myCrown, 34) : ''}</h1>
-          <p class="muted" style="margin:0">${prof.role === 'admin' ? 'Admin · ' : prof.role === 'quizmaster' ? 'Quizmaster · ' : prof.role === 'host' ? 'Host · ' : ''}Joined ${fmtDate(prof.created_at)}${rank ? ` · #${rank} on the hiscores` : ''}</p></div></div>
-      ${!own && user?.role === 'admin' ? `<form id="arename" class="panel row" style="margin-top:20px">
-          <label for="an">Display name (admin)</label><input id="an" type="text" maxlength="32" required value="${esc(prof.username)}" style="flex:1 1 240px">
-          <button class="btn primary">Save name</button></form>` : ''}
-      ${own ? `<form id="rename" class="panel row" style="margin-top:20px">
-          <label for="nn">Display name</label><input id="nn" type="text" maxlength="32" required value="${esc(prof.username)}" style="flex:1 1 240px">
-          <button class="btn primary">Save name</button>
-          <button class="btn ghost" type="button" id="dav">Use my Discord picture again</button></form>` : ''}
-      <section aria-labelledby="rt-h"><h2 id="rt-h">Tier</h2>${ratingHTML}
-        <p class="muted" style="font-size:14px">Every answer is a contest with the clue: right on a hard one moves you up a lot, wrong on an easy one costs you. Where you finish against the other players counts too. Tiers go Easy, Medium, Hard, Elite, Master, Grandmaster, like Combat Achievements.</p></section>
-      ${bankHTML}
-      <section aria-labelledby="st-h"><h2 id="st-h">Stats</h2><div class="stats">
+    const canRename = own || user?.role === 'admin';
+    const panes = [['stats', 'Stats'], ['ach', 'Achievements'], ...(clog == null ? [] : [['clog', 'Collection log']]), ['games', 'Games'], ...(bankHTML ? [['bank', 'Bank']] : [])];
+    main.innerHTML = `<div class="prof">
+      <aside class="panel prof-card">
+        <div class="prof-charbox" id="pchar"></div>
+        <div class="prof-id">${avatar(prof.avatar_url, prof.username, 48)}
+          <div style="min-width:0"><h1><span id="nm">${esc(prof.username)}</span>${myCrown ? crown(myCrown, 28) : ''}</h1>
+          <p class="muted">${prof.role === 'admin' ? 'Admin · ' : prof.role === 'quizmaster' ? 'Quizmaster · ' : prof.role === 'host' ? 'Host · ' : ''}Joined ${fmtDate(prof.created_at)}${rank ? ` · #${rank} on the hiscores` : ''}</p></div></div>
+        ${canRename ? `<details class="prof-edit"><summary>Edit ${own ? 'your name' : 'name (admin)'}</summary>
+          ${own ? `<form id="rename" class="stack" style="gap:8px"><label class="sr-only" for="nn">Display name</label><input id="nn" type="text" maxlength="32" required value="${esc(prof.username)}">
+            <div class="row" style="gap:8px"><button class="btn primary sm">Save name</button><button class="btn ghost sm" type="button" id="dav">Use my Discord picture</button></div></form>`
+          : `<form id="arename" class="stack" style="gap:8px"><label class="sr-only" for="an">Display name</label><input id="an" type="text" maxlength="32" required value="${esc(prof.username)}">
+            <div><button class="btn primary sm">Save name</button></div></form>`}</details>` : ''}
+        <div class="prof-tier">${ratingHTML}
+          <details class="howto muted"><summary>How tiers work</summary><p>Every answer is a contest with the clue: right on a hard one moves you up a lot, wrong on an easy one costs you. Where you finish against the other players counts too. Tiers go Easy, Medium, Hard, Elite, Master, Grandmaster, like Combat Achievements.</p></details></div>
+      </aside>
+      <section class="panel prof-main">
+        <div class="tabs" role="tablist" aria-label="Profile sections">${panes.map(([k, t], i) => `<button role="tab" data-pane="${k}" aria-selected="${i === 0}">${t}</button>`).join('')}</div>
+        <div class="prof-pane" data-pane="stats"><div class="stats">
         ${stat(gp(s.lifetime_gp), 'Board winnings, all games', s.lifetime_gp < 0)}
         ${stat(s.best_game_gp == null ? '–' : gp(s.best_game_gp), 'Best single game', s.best_game_gp < 0)}
         ${stat(s.wins, 'Games won')}${stat(s.games_played, 'Games played')}${stat(winRate, 'Win rate')}
@@ -136,28 +140,35 @@ if (!pid) {
         ${lfErr ? '' : `${stat(ddAll ? `${ddRight} / ${ddAll}` : '–', 'Daily Doubles right')}${stat(steals, 'Clues stolen')}
         ${stat(bestCat ? `<span style="font-size:.6em">${esc(bestCatName)}</span>` : '–', bestCat ? `Best category · ${bestCat} right` : 'Best category')}
         ${lf?.written?.played ? stat(lf.written.played, 'Times a clue you wrote was played') : ''}`}
-      </div><p class="muted" style="font-size:14px">Test games don't count.</p></section>
-      <section aria-labelledby="ach-h"><h2 id="ach-h">Achievements</h2>${achievementsHTML(ach)}</section>
-      ${clog == null ? '' : `<section aria-labelledby="cl-h"><h2 id="cl-h">Collection log</h2><div class="panel">${clog}</div></section>`}
-      <section aria-labelledby="gh-h"><h2 id="gh-h">Games</h2>
-        <div class="tablewrap panel" style="padding:0"><table><thead><tr><th>Game</th><th>Finished</th><th>Place</th><th class="num">Winnings</th><th class="num">Right / wrong</th><th>Final</th><th class="num opt">Rating</th></tr></thead>
-        <tbody>${(mine || []).slice(0, 50).map((g) => { const won = g.games.public_state?.winner_seat === g.seat; return `<tr>
+        </div><p class="muted" style="font-size:14px;margin:10px 0 0">Test games don't count.</p></div>
+        <div class="prof-pane" data-pane="ach" hidden>${achievementsHTML(ach)}</div>
+        ${clog == null ? '' : `<div class="prof-pane" data-pane="clog" hidden>${clog}</div>`}
+        <div class="prof-pane" data-pane="games" hidden>
+          <div class="tablewrap"><table><thead><tr><th>Game</th><th>Finished</th><th>Place</th><th class="num">Winnings</th><th class="num">Right / wrong</th><th>Final</th><th class="num opt">Rating</th></tr></thead>
+          <tbody>${(mine || []).slice(0, 50).map((g) => { const won = g.games.public_state?.winner_seat === g.seat; return `<tr>
           <td><a href="game.html?id=${g.game_id}">${esc(g.games.title || 'Game')}</a></td>
           <td>${g.games.finished_at ? fmtDate(g.games.finished_at) : ''}</td>
           <td class="place" style="color:${won ? 'var(--gold)' : 'var(--ink)'}">${won ? 'Won' : ord(placeOf(g))}</td>
           <td class="num" style="color:${g.score < 0 ? 'var(--bad)' : 'inherit'}">${gp(g.score)}</td>
           <td class="num">${g.correct_count} / ${g.wrong_count}</td><td>${g.final_correct == null ? '–' : g.final_correct ? 'Right' : 'Wrong'}</td>
           <td class="num opt">${rchg.has(g.game_id) ? `<span class="${rchg.get(g.game_id) >= 0 ? 'up' : 'down'}">${rchg.get(g.game_id) >= 0 ? '+' : '−'}${Math.abs(Math.round(rchg.get(g.game_id)))}</span>` : '–'}</td></tr>`; }).join('')
-          || '<tr><td colspan="7" class="muted">No finished games yet.</td></tr>'}</tbody></table></div></section>`;
-    // their character, turning slowly, beside the name (patch 010's characters table; nothing shows before it)
-    if (!charErr && (charRow || own)) {
-      const head = main.querySelector('.row');
-      const box = document.createElement('div'); box.className = 'prof-char';
-      box.innerHTML = charRow ? '<canvas style="width:170px;height:250px" aria-label="Their character"></canvas>' : '<a class="btn ghost sm" href="character.html">Make your character</a>';
-      head.appendChild(box);
-      if (charRow) CharView.create(box.querySelector('canvas'), { width: 170, height: 250, turn: true, camY: 100, aimY: 90, camZ: 600 })
-        .then(async (v) => v.set(await lookFromRow(sb, charRow))).catch(() => box.remove());
-    }
+          || '<tr><td colspan="7" class="muted">No finished games yet.</td></tr>'}</tbody></table></div></div>
+        ${bankHTML ? `<div class="prof-pane" data-pane="bank" hidden>${bankHTML}</div>` : ''}
+      </section></div>`;
+    // tabs: one section at a time (the address remembers it, e.g. profile.html#games)
+    const showPane = (k) => { if (!panes.some((x) => x[0] === k)) k = 'stats';
+      main.querySelectorAll('.prof-main [role=tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.pane === k)));
+      main.querySelectorAll('.prof-pane').forEach((x) => { x.hidden = x.dataset.pane !== k; }); };
+    main.querySelector('.prof-main .tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-pane]'); if (!b) return; showPane(b.dataset.pane); history.replaceState(null, '', location.search + '#' + b.dataset.pane); });
+    showPane(location.hash.slice(1));
+    // their character, turning slowly, at the top of the card (patch 010's characters table; nothing shows before it)
+    const box = document.getElementById('pchar');
+    if (!charErr && charRow) {
+      const r = box.getBoundingClientRect(), cv = document.createElement('canvas'); cv.setAttribute('aria-label', 'Their character'); box.appendChild(cv);
+      CharView.create(cv, { width: Math.round(r.width), height: Math.round(r.height), turn: true, camY: 100, aimY: 94, camZ: 640 })
+        .then(async (v) => v.set(await lookFromRow(sb, charRow))).catch(() => { box.innerHTML = ''; box.hidden = true; });
+    } else if (!charErr && own) box.innerHTML = '<a class="btn ghost sm" href="character.html" style="text-decoration:none">Make your character</a>';
+    else box.hidden = true;
     document.getElementById('rename')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const name = document.getElementById('nn').value.trim();
