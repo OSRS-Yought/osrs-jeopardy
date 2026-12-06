@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796586829">
+<link rel="stylesheet" href="css/style.css?v=1796596847">
 <title>OSRS Jeopardy · Suggest a clue</title>
 <style>
 .sform textarea { min-height: 96px; resize: vertical; }
@@ -19,10 +19,10 @@
 </head>
 <body>
 <header id="top"></header>
-<main class="wrap" style="padding-top:28px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
+<main class="wrap" style="padding-top:12px;padding-bottom:6px" id="main"><p class="muted">Loading…</p></main>
 <script type="module">
-import { sb, header, me, esc, toast, signIn } from './js/app.js?v=1796586829';
-import { CATEGORY_INFO } from './js/categories.js?v=1796586829';
+import { sb, header, me, esc, toast, signIn } from './js/app.js?v=1796596847';
+import { CATEGORY_INFO } from './js/categories.js?v=1796596847';
 await header();
 const user = await me();
 const main = document.getElementById('main');
@@ -48,19 +48,23 @@ if (!user) {
       <input id="note" type="text" maxlength="500">
       <div class="row"><button class="btn primary">Send suggestion</button><span class="muted" id="left"></span></div>
     </form>
-    <aside class="panel tips" aria-labelledby="tips-h">
+    <aside class="panel sg-side">
+      <div class="tabs" role="tablist" aria-label="Suggestions"><button role="tab" data-sp="mine" aria-selected="true">Your suggestions</button><button role="tab" data-sp="tips" aria-selected="false">What makes a good clue</button></div>
+      <div class="sg-pane" data-sp="mine"><div id="mine"><p class="muted">Loading…</p></div></div>
+      <div class="sg-pane tips" data-sp="tips" hidden>
       <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><rect x="12" y="8" width="40" height="48" rx="4" fill="#e9d9a6" stroke="#B8820E" stroke-width="3"/>
         <path d="M20 20h24M20 28h24M20 36h16" stroke="#8a6a1a" stroke-width="3" stroke-linecap="round"/><path d="M40 52 L56 30 L60 34 L44 56 L38 58 Z" fill="#F5BD1F" stroke="#050a3d" stroke-width="2"/></svg>
-      <h2 id="tips-h">What makes a good clue</h2>
+
       <ul>
         <li><strong>One right answer.</strong> If two things fit, add a detail that rules one out.</li>
         <li><strong>Checkable on the wiki.</strong> Facts, not opinions or community lore.</li>
         <li><strong>Fair, not obscure.</strong> Someone who's played a while should have a shot at it.</li>
         <li><strong>The answer isn't in the clue.</strong> Watch for names hiding in the wording.</li>
         <li><strong>Still true next year.</strong> Prices and drop tables change; quests and lore don't.</li>
-      </ul>
-    </aside></div>
-    <section aria-labelledby="mine-h"><h2 id="mine-h">Your suggestions</h2><div id="mine"><p class="muted">Loading…</p></div></section>`;
+      </ul></div>
+    </aside></div>`;
+  main.querySelector('.sg-side .tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-sp]'); if (!b) return;
+    main.querySelectorAll('.sg-side [data-sp]').forEach((x) => { if (x.role === 'tab') x.setAttribute('aria-selected', x === b); else x.hidden = x.dataset.sp !== b.dataset.sp; }); });
   const hint = () => {
     const c = $('cat').value; $('otherwrap').hidden = c !== OTHER;
     $('hint').textContent = c === OTHER ? 'Got an idea for a whole new category? Name it, and send a few clues for it.' : CATEGORY_INFO[c].blurb;

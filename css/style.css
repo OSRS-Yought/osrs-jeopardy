@@ -1148,3 +1148,32 @@ body.contestant #podiums { padding-top: 10px; }
 .econ-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .econ-stats .stat { background: var(--night); border-radius: 10px; padding: 10px 12px; }
 .econ-stats .v { font-family: var(--game-font); color: var(--gold); font-size: 24px; } .econ-stats .k { color: var(--muted); font-size: 13px; }
+
+/* Suggest a clue: the form beside one tabbed panel (your suggestions / tips); only the panel scrolls */
+#main > h1:first-child { margin: 6px 0 8px; }
+.sgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: stretch; height: calc(100vh - 250px); height: calc(100dvh - 250px); min-height: 460px; }
+.sgrid .sform { overflow: auto; gap: 8px; margin: 0; }
+.sgrid .sform textarea { min-height: 64px; height: 72px; }
+.sg-side { display: flex; flex-direction: column; gap: 12px; min-height: 0; margin: 0; }
+.sg-side .tabs { flex: none; margin: 0; }
+.sg-pane { flex: 1; min-height: 0; overflow: auto; }
+.sg-pane[hidden] { display: none; }
+.sg-pane.tips { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 14px; align-content: start; }
+.sg-pane.tips ul { margin: 0; padding-left: 18px; display: grid; gap: 8px; }
+@media (max-width: 860px) { .sgrid { grid-template-columns: 1fr; height: auto; } .sg-pane { overflow: visible; } }
+
+/* signed-out home: everything on one screen; the list of games scrolls inside */
+.guest-hero img { width: 104px; height: 104px; }
+#guest .how { margin: 16px 0; }
+.guest-live h2 { margin: 0 0 8px; }
+#guest-games { max-height: calc(100vh - 470px); max-height: calc(100dvh - 470px); min-height: 160px; overflow: auto; padding-right: 4px; }
+@media (max-width: 700px) { #guest-games { max-height: none; overflow: visible; } }
+/* Store on phones: the sections become one row that scrolls sideways */
+@media (max-width: 760px) {
+  .shoprail { flex-direction: row !important; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; align-items: center; }
+  .shoprail button { width: auto !important; flex: none; }
+  .shoprail .railhead, .shoprail button b { display: none; }
+}
+/* a hidden section stays hidden even when its layout sets display (signed-out visitors were seeing the empty dashboard) */
+[hidden] { display: none !important; }
+.sg-pane td:nth-child(2) { width: 45%; } .sg-pane .st { white-space: nowrap; } .sg-pane table { font-size: 14px; }

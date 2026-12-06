@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796586829">
+<link rel="stylesheet" href="css/style.css?v=1796596847">
 <title>OSRS Jeopardy</title>
 <meta name="description" content="Jeopardy-style trivia about Old School RuneScape. Join a game, buzz in, climb the hiscores.">
 <meta property="og:title" content="OSRS Jeopardy">
@@ -20,7 +20,7 @@
 <main class="wrap" id="home">
   <!-- signed out: what this is, and what's on -->
   <div id="guest" hidden>
-    <section class="row" style="gap:28px;margin-top:28px">
+    <section class="row guest-hero" style="gap:28px;margin-top:12px">
       <img src="img/emblem.svg" alt="" width="132" height="132">
       <div class="stack" style="gap:6px;flex:1 1 320px">
         <h1>OSRS Jeopardy</h1>
@@ -42,7 +42,7 @@
       <path d="M11 18 l5 -6 l4 4 l7 -8" fill="none" stroke="#5be38f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <div><strong>Climb the hiscores</strong><span>Every game's winnings add up. Top three wear a crown.</span></div></li>
   </ol>
-    <section aria-labelledby="live-h"><h2 id="live-h">Playing now</h2><div id="guest-games" class="stack"></div></section>
+    <section aria-labelledby="live-h" class="guest-live"><h2 id="live-h">Playing now</h2><div id="guest-games" class="stack"></div></section>
   </div>
 
   <!-- signed in: one screen. Your character, games to join, your last games, the top of the hiscores -->
@@ -71,7 +71,7 @@
   </div>
 </main>
 <script type="module">
-import { sb, header, me, esc, gp, signIn, crowns, tierOf, tierBadge, modeChip, statusChip, CROWN, canHost } from './js/app.js?v=1796586829';
+import { sb, header, me, esc, gp, signIn, crowns, tierOf, tierBadge, modeChip, statusChip, CROWN, canHost } from './js/app.js?v=1796596847';
 await header();
 const p = await me();
 const when = (d) => d ? new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
