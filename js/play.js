@@ -1,7 +1,7 @@
 // Contestant page, spectator page and big-board view (?view=board) for one game.
-import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink } from './app.js?v=1796516571';
-import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, gameLogStats } from './render.js?v=1796516571';
-import { createAudio, mountPanel } from './audio.js?v=1796516571';
+import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap } from './app.js?v=1796517651';
+import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, gameLogStats } from './render.js?v=1796517651';
+import { createAudio, mountPanel } from './audio.js?v=1796517651';
 
 const id = qs('id');
 const bigBoard = qs('view') === 'board';
@@ -30,6 +30,7 @@ async function loadGame() {
 await loadGame();
 players = await loadPlayers(id);
 const crownMap = await crowns();
+const ratings = await ratingsMap();
 $('title').innerHTML = esc(game.title || 'Game') + (game.is_test ? ' <span class="testtag">TEST</span>' : '');
 const where = bigBoard ? 'board' : (user && players.some((x) => x.user_id === user.id) ? 'player' : 'spectator');
 const audio = createAudio(where);
@@ -75,13 +76,18 @@ async function loadResults() {
   resultsLoading = true;
   try {
     players = await loadPlayers(id);   // final scores
-    const [{ data: ev }, { data: hs }] = await Promise.all([
+    const uids = players.filter((p) => p.seat).map((p) => p.user_id);
+    const [{ data: ev }, { data: hs }, { data: rt }, { data: rg }] = await Promise.all([
       sb.from('game_events').select('kind, clue_id, user_id, data').eq('game_id', id).in('kind', ['pick', 'judge', 'dd_wager']).order('id'),
       sb.from('hiscores').select('*').order('lifetime_gp', { ascending: false }),
+      sb.from('ratings').select('user_id,rating').in('user_id', uids),            // patch 008; empty without it
+      sb.from('rating_games').select('user_id,rating_before,rating_after').eq('game_id', id),
     ]);
     const life = new Map((hs || []).map((r, i) => [r.user_id, { ...r, rank: i + 1 }]));
-    results = { stats: gameLogStats(ev || []), life, isTest: !!game.is_test };
-  } catch (e) { results = { stats: new Map(), life: new Map(), isTest: !!game.is_test }; }
+    const tonight = new Map((rg || []).map((r) => [r.user_id, r.rating_after - r.rating_before]));
+    const rating = new Map((rt || []).map((r) => [r.user_id, { rating: r.rating, change: tonight.get(r.user_id) ?? null }]));
+    results = { stats: gameLogStats(ev || []), life, rating, isTest: !!game.is_test };
+  } catch (e) { results = { stats: new Map(), life: new Map(), rating: new Map(), isTest: !!game.is_test }; }
   resultsLoading = false;
   render();
 }
@@ -124,7 +130,7 @@ function render() {
   else if (st.phase === 'intro') stage.innerHTML = introHTML(st);
   else if (st.categories) stage.innerHTML = boardHTML(st) + `<p class="muted statusline" style="margin:10px 0 0">${esc(statusLine(st, players))}</p>`;
   resultsCycle(st.phase === 'done');
-  $('podiums').innerHTML = game.status === 'lobby' || st.phase === 'done' ? '' : podiumsHTML(players, st, { crownMap, links: !bigBoard });
+  $('podiums').innerHTML = game.status === 'lobby' || st.phase === 'done' ? '' : podiumsHTML(players, st, { crownMap, links: !bigBoard, ratings });
   renderMe();
   fitClues(stage);
   if (ddFrom) ddFlip(stage, stage.querySelector('.clue-screen'), ddFrom, ddBoard);

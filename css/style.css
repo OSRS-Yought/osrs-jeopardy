@@ -496,3 +496,28 @@ body.bigboard main.wrap > .row:first-child { flex-wrap: wrap; }
 body.bigboard .rows-2 .rhead { --av: clamp(26px, 4.4vh, 64px); }
 body.bigboard .rows-2 .rcard { gap: .4vh; }
 .ravatar .av-blank { font-size: calc(var(--av, 56px) * .46) !important; }
+
+/* ── Tiers (patch 008): Easy → Grandmaster badges ── */
+.tier { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; line-height: 1; }
+.tier-shield { display: block; flex: none; filter: drop-shadow(1px 1px 0 rgba(0,0,0,.5)); }
+.tier-name { font-family: var(--game-font); color: var(--tier); text-shadow: var(--px) var(--px) 0 #000; }
+.clue-meta .tier { margin-right: 12px; font-size: .8em; }
+.clue-meta > span:last-child { display: inline-flex; align-items: center; }
+.pname .tier { margin-left: 4px; }
+.tier-cell { display: inline-flex; align-items: center; gap: 8px; }
+.tier-cell .opt { font-family: var(--game-font); }
+.up { color: var(--ok); } .down { color: var(--bad); }
+.rtier { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; vertical-align: middle; }
+.rtier .up, .rtier .down { font-size: .9em; }
+.rating-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 18px 22px; border-left: 4px solid var(--tier, var(--line)); }
+.rating-panel.empty { border-left-color: var(--line); }
+.rating-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.rt-name { font-family: var(--game-font); font-size: 30px; color: var(--tier); text-shadow: var(--px) var(--px) 0 #000; }
+.rt-num { font-family: var(--game-font); font-size: 22px; color: var(--ink); }
+.rating-title .up, .rating-title .down { font-size: 15px; }
+.tier-bar { height: 8px; border-radius: 4px; background: rgba(255,255,255,.08); overflow: hidden; max-width: 340px; }
+.tier-bar span { display: block; height: 100%; background: var(--tier); border-radius: 4px; }
+.rating-spark { flex: none; max-width: 100%; }
+.tier-cell .opt { font-size: 18px; color: var(--tier); }
+/* badges grow with the text around them (stream view sizes) */
+.pname .tier-shield, .rtier .tier-shield, .clue-meta .tier-shield { width: .95em; height: 1.1em; }

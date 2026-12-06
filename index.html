@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796516571">
+<link rel="stylesheet" href="css/style.css?v=1796517651">
 <title>OSRS Jeopardy</title>
 <meta name="description" content="Jeopardy-style trivia about Old School RuneScape. Join a game, buzz in, climb the hiscores.">
 <meta property="og:title" content="OSRS Jeopardy">
@@ -57,15 +57,16 @@
       <button role="tab" data-sort="lifetime_gp" aria-selected="true">Lifetime GP</button>
       <button role="tab" data-sort="best_game_gp" aria-selected="false">Best game</button>
       <button role="tab" data-sort="wins" aria-selected="false">Wins</button>
+      <button role="tab" data-sort="rating" aria-selected="false">Tier</button>
     </div>
     <div class="tablewrap panel" style="padding:0"><table>
-      <thead><tr><th class="num">#</th><th>Player</th><th class="num">Lifetime GP</th><th class="num opt">Best game</th><th class="num opt">Games</th><th class="num">Wins</th><th class="num opt">Right / wrong</th><th class="num opt">Finals right</th><th class="num opt">Fastest buzz</th></tr></thead>
-      <tbody id="hs"><tr><td colspan="9" class="muted">Loading…</td></tr></tbody>
+      <thead><tr><th class="num">#</th><th>Player</th><th>Tier</th><th class="num">Lifetime GP</th><th class="num opt">Best game</th><th class="num opt">Games</th><th class="num">Wins</th><th class="num opt">Right / wrong</th><th class="num opt">Finals right</th><th class="num opt">Fastest buzz</th></tr></thead>
+      <tbody id="hs"><tr><td colspan="10" class="muted">Loading…</td></tr></tbody>
     </table></div>
   </section>
 </main>
 <script type="module">
-import { sb, header, me, esc, gp, avatar, signIn, toast, crowns, nameLink, statusChip, BIN } from './js/app.js?v=1796516571';
+import { sb, header, me, esc, gp, avatar, signIn, toast, crowns, nameLink, statusChip, BIN, tierOf, tierBadge } from './js/app.js?v=1796517651';
 await header();
 const p = await me();
 const cta = document.getElementById('cta');
@@ -106,16 +107,22 @@ document.querySelector('main').addEventListener('click', async (e) => {
 
 // Hiscores
 const { data: rows } = await sb.from('hiscores').select('*');
+// Ratings (patch 008): Easy to Grandmaster. Missing until the patch is on the database.
+const { data: rt } = await sb.from('ratings').select('user_id,rating,games');
+const rated = new Map((rt || []).map((r) => [r.user_id, r]));
+(rows || []).forEach((r) => { r.rating = rated.get(r.user_id)?.rating ?? null; });
+const tierCell = (r) => { if (r.rating == null) return '<span class="muted">–</span>'; const t = tierOf(r.rating);
+  return `<span class="tier-cell" style="--tier:${t.color}">${tierBadge(t, { size: 20, title: `${t.name} · rating ${Math.round(r.rating)}` })}<span class="opt">${t.name}</span></span>`; };
 const crownMap = await crowns();
 let sortKey = 'lifetime_gp';
 function draw() {
   const list = (rows || []).slice().sort((a, b) => (b[sortKey] ?? 0) - (a[sortKey] ?? 0));
   document.getElementById('hs').innerHTML = list.length ? list.map((r, i) => `<tr class="${i < 3 ? 'rank-' + (i + 1) : ''}">
-    <td class="num">${i + 1}</td><td>${nameLink(r.user_id, r.username, crownMap, { av: r.avatar_url || '', size: 24 })}</td>
+    <td class="num">${i + 1}</td><td>${nameLink(r.user_id, r.username, crownMap, { av: r.avatar_url || '', size: 24 })}</td><td>${tierCell(r)}</td>
     <td class="num">${gp(r.lifetime_gp)}</td><td class="num opt">${gp(r.best_game_gp)}</td><td class="num opt">${r.games_played}</td>
     <td class="num">${r.wins}</td><td class="num opt">${r.correct} / ${r.wrong}</td><td class="num opt">${r.finals_correct}</td>
     <td class="num opt">${r.fastest_buzz_ms != null ? r.fastest_buzz_ms + ' ms' : '–'}</td></tr>`).join('')
-    : `<tr><td colspan="9" class="muted">No finished games yet. Scores land here when the first game ends.</td></tr>`;
+    : `<tr><td colspan="10" class="muted">No finished games yet. Scores land here when the first game ends.</td></tr>`;
 }
 draw();
 document.querySelector('.tabs').addEventListener('click', (e) => {

@@ -1,6 +1,6 @@
 // Shared helpers: Supabase client, sign-in, header, formatting.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796516571';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796517651';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
@@ -166,4 +166,34 @@ export function parseGP(input) {
   const n = parseFloat(m[1]) * ({ k: 1e3, m: 1e6, b: 1e9 }[m[2]] || 1);
   if (!m[2] && n > 0 && n < 1000) return NaN;
   return Math.round(n);
+}
+
+// ── Tiers: one 1–6 scale for players and clues, named after the Combat Achievement tiers ──
+// Ratings: < 1100 Easy, then a tier every 100 points, 1500+ Grandmaster (see supabase/patch-008-ratings.sql).
+export const TIERS = [
+  { n: 1, name: 'Easy',        color: '#b07a4f' },
+  { n: 2, name: 'Medium',      color: '#9aa4ae' },
+  { n: 3, name: 'Hard',        color: '#4f8fd6' },
+  { n: 4, name: 'Elite',       color: '#47b06c' },
+  { n: 5, name: 'Master',      color: '#d0503f' },
+  { n: 6, name: 'Grandmaster', color: '#e8b93a' },
+];
+export const tierOf = (rating) => TIERS[Math.max(0, Math.min(5, Math.floor((rating - 1000) / 100)))];
+/** A clue's tier: its live rating if it has one, else where its difficulty percentile puts it. */
+export const clueTier = (rating, pct) => tierOf(rating ?? 1000 + 600 * (pct ?? 0.5));
+/** How far a rating is through its tier, 0–1 (Grandmaster counts 1500–1600 as the bar). */
+export const tierProgress = (rating) => Math.max(0, Math.min(1, ((rating - 1000) % 100 + 100) % 100 / 100 + (rating >= 1600 ? 1 : 0)));
+/** Shield badge with the tier number. With label: the tier name beside it. */
+export function tierBadge(t, { size = 18, label = false, title = '' } = {}) {
+  if (!t) return '';
+  const svg = `<svg class="tier-shield" width="${size}" height="${Math.round(size * 1.15)}" viewBox="0 0 20 23" aria-hidden="true">
+    <path d="M10 1 L19 4 V11 C19 16.5 15 20 10 22 C5 20 1 16.5 1 11 V4 Z" fill="${t.color}" stroke="#000" stroke-opacity=".55" stroke-width="1.4"/>
+    <path d="M10 3 L17 5.4 V11 C17 15.3 14 18.2 10 19.9" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.2"/>
+    <text x="10" y="15.2" text-anchor="middle" font-family="RuneScape Bold, RuneScape, sans-serif" font-size="11" fill="#fff" stroke="#000" stroke-width="2.2" paint-order="stroke">${t.n}</text></svg>`;
+  return `<span class="tier${label ? ' with-label' : ''}" style="--tier:${t.color}" title="${esc(title || t.name)}">${svg}${label ? `<span class="tier-name">${t.name}</span>` : ''}</span>`;
+}
+/** Everyone's rating (patch 008), user id → rating. Empty if the patch isn't on the database yet. */
+export async function ratingsMap() {
+  const { data } = await sb.from('ratings').select('user_id,rating');
+  return new Map((data || []).map((r) => [r.user_id, r.rating]));
 }

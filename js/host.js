@@ -1,9 +1,9 @@
 // Host console: create a game, seat players, build the board, then run it.
-import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN } from './app.js?v=1796516571';
-import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML } from './render.js?v=1796516571';
-import { info } from './categories.js?v=1796516571';
-import { loadPool, buildGame, fillable, forPlayers } from './builder.js?v=1796516571';
-import { createAudio, mountPanel } from './audio.js?v=1796516571';
+import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier } from './app.js?v=1796517651';
+import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip } from './render.js?v=1796517651';
+import { info } from './categories.js?v=1796517651';
+import { loadPool, buildGame, fillable, forPlayers } from './builder.js?v=1796517651';
+import { createAudio, mountPanel } from './audio.js?v=1796517651';
 
 await header();
 const user = await me();
@@ -63,8 +63,11 @@ async function loadAll() {
   if (secrets) {
     const ids = [...secrets.board.round1.cells.flat(), ...secrets.board.round2.cells.flat(), secrets.board.final];
     if (st.tiebreak?.id) ids.push(st.tiebreak.id);
-    const { data: cl } = await sb.from('clues').select('id,category,clue,answer,host_notes,media,source,suggested_by').in('id', ids);
-    (cl || []).forEach((c) => answers.set(c.id, c));
+    const { data: cl } = await sb.from('clues').select('id,category,clue,answer,host_notes,media,source,suggested_by,pct').in('id', ids);
+    // Each clue's tier (1–6): its live rating once players have answered it, else its difficulty percentile.
+    const { data: cr } = await sb.from('clue_ratings').select('clue_id,rating').in('clue_id', ids);
+    const rated = new Map((cr || []).map((r) => [r.clue_id, r.rating]));
+    (cl || []).forEach((c) => { c.tier = clueTier(rated.get(c.id), c.pct).n; answers.set(c.id, c); });
   }
   players = await loadPlayers(id);
   await loadWriters();
@@ -286,7 +289,7 @@ function clueControls(c) {
     + (cl.said ? `<div class="bar-said">Typed: <strong>${esc(cl.said)}</strong></div>` : '');
   return {
     bar: `<div class="bar-info">${ans}${buzzInfo}</div><div class="bar-btns">${btns}<button class="btn ghost sm" id="flag" title="Flag this clue as bad">Flag clue</button></div>`,
-    visual: `<div class="clue-screen"><div class="clue-meta"><span>${esc(cl.category)}</span><span>${cl.dd ? 'Daily Double' + (cl.wager != null ? ' · ' + gp(cl.wager) : '') : gp(cl.value)}</span></div>
+    visual: `<div class="clue-screen"><div class="clue-meta"><span>${esc(cl.category)}</span><span>${tierChip(cl.tier)}${cl.dd ? 'Daily Double' + (cl.wager != null ? ' · ' + gp(cl.wager) : '') : gp(cl.value)}</span></div>
       <div class="clue-text">${esc(c?.clue || '')}</div>
       ${st.phase === 'reveal' && c ? `<div class="clue-answer">${esc(c.answer)}</div>${creditHTML(cl.by)}` : ''}${timerHTML(st)}</div>` };
 }
@@ -330,7 +333,7 @@ async function pickCell(col, row) {
   const cid = secrets.board['round' + st.round].cells[col][row];
   const c = answers.get(cid);
   const dd = secrets.daily_doubles['round' + st.round].some(([x, y]) => x === col && y === row);
-  const clue = { id: cid, col, row, value: st.values[row], category: st.categories[col], dd, locked: [], buzz_seat: null,
+  const clue = { id: cid, col, row, value: st.values[row], category: st.categories[col], dd, tier: c.tier, locked: [], buzz_seat: null,
     text: dd ? null : displayText(c), media_url: c.media?.audio ? clipUrl(c.media.audio) : null, answer: null };
   if (!game.is_test) sb.rpc('record_served', { p_clues: [cid] }).then(() => {});
   event('pick', { col, row, dd, round: st.round }, cid);
@@ -480,7 +483,7 @@ async function startFinal() {
   const eligible = seated().filter((p) => p.score > 0).map((p) => p.seat);
   game.status = 'final';
   await sb.from('games').update({ status: 'final' }).eq('id', id);
-  await save({ phase: 'final_category', clue: null, timer: null, final: { category: fc.category, eligible, locked: false } });
+  await save({ phase: 'final_category', clue: null, timer: null, final: { category: fc.category, tier: fc.tier, eligible, locked: false } });
   note('Final: ' + fc.category);
   pollFinal();
 }
@@ -516,7 +519,7 @@ function finalControls() {
       bar: `<div class="bar-info">${ansLine}</div><div class="bar-btns">${f.locked
         ? `<button class="btn primary" id="freveal" ${ready ? '' : 'disabled'}>Reveal answers and apply wagers</button>`
         : '<span class="muted">Answers lock when the timer runs out.</span>'}</div>`,
-      visual: `<div class="clue-screen final-host"><div class="clue-meta"><span>${esc(f.category)}</span><span>Final</span></div>
+      visual: `<div class="clue-screen final-host"><div class="clue-meta"><span>${esc(f.category)}</span><span>${tierChip(f.tier)}Final</span></div>
         <div class="clue-text">${esc(fc.clue)}</div>${timerHTML(st)}</div>${f.locked ? judgeList(elig, row) : ''}` };
   }
   if (st.phase === 'final_reveal' || st.phase === 'done' || st.phase === 'tiebreak') {

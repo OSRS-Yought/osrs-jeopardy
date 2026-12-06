@@ -1,5 +1,5 @@
 // Draws the public game state. Shared by the contestant page, the big board and the host console.
-import { esc, gp, avatar, timeLeft, crown } from './app.js?v=1796516571';
+import { esc, gp, avatar, timeLeft, crown, TIERS, tierBadge, tierOf } from './app.js?v=1796517651';
 
 export function boardHTML(st, { clickable = false, ddMarks = [] } = {}) {
   if (!st.categories) return '';
@@ -19,7 +19,7 @@ export function boardHTML(st, { clickable = false, ddMarks = [] } = {}) {
   return `<div class="board" role="grid" aria-label="Round ${st.round} board">${cats}${cells}</div>`;
 }
 
-export function podiumsHTML(players, st, { crownMap = null, links = false } = {}) {
+export function podiumsHTML(players, st, { crownMap = null, links = false, ratings = null } = {}) {
   const seated = players.filter((p) => p.seat).sort((a, b) => a.seat - b.seat);
   const locked = st.clue?.locked || [];
   return `<div class="podiums">${seated.map((p) => {
@@ -29,7 +29,8 @@ export function podiumsHTML(players, st, { crownMap = null, links = false } = {}
     if (locked.includes(p.seat)) cls.push('locked');
     const tag = st.control_seat === p.seat && st.phase === 'board' ? '<span class="ctl-tag">Picking</span>' : st.clue?.buzz_seat === p.seat ? '<span class="ctl-tag" style="background:var(--ok)">Answering</span>' : '';
     const r = crownMap?.get(p.user_id);
-    const nm = `${avatar(p.avatar_url, p.name, 24)}<span>${esc(p.name)}</span>${r ? crown(r, 20) : ''}`;
+    const rt = ratings?.get(p.user_id), t = rt != null ? tierOf(rt) : null;
+    const nm = `${avatar(p.avatar_url, p.name, 24)}<span>${esc(p.name)}</span>${r ? crown(r, 20) : ''}${t ? tierBadge(t, { size: 15 }) : ''}`;
     return `<div class="${cls.join(' ')}">${tag}<div class="pname">${links ? `<a class="plink" href="profile.html?id=${esc(p.user_id)}" target="_blank" rel="noopener">${nm}</a>` : nm}</div>
       <div class="score${p.score < 0 ? ' neg' : ''}">${gp(p.score)}</div></div>`;
   }).join('')}</div>`;
@@ -41,6 +42,9 @@ export function timerHTML(st) {
   const pct = Math.max(0, Math.min(100, (left / st.timer.ms) * 100));
   return `<div class="timerbar" aria-hidden="true"><i style="width:${pct}%"></i></div>`;
 }
+
+/** The clue's tier (1–6, Easy to Grandmaster) as a small badge for the clue screen. */
+export const tierChip = (n) => (n ? tierBadge(TIERS[n - 1], { size: 16, label: true, title: `${TIERS[n - 1].name} clue` }) : '');
 
 export function clueHTML(st, players, { showAnswer = false, answer = '' } = {}) {
   const c = st.clue;
@@ -56,7 +60,7 @@ export function clueHTML(st, players, { showAnswer = false, answer = '' } = {}) 
     : buzzer ? `<p style="margin-top:14px;font-weight:700">${esc(buzzer.name)} buzzed in</p>` : '';
   const said = c.said && who ? `<p class="said"><span>${esc(who.name)}:</span> ${esc(c.said)}</p>` : '';
   const ans = (c.answer || (showAnswer && answer)) ? `<div class="clue-answer">${esc(c.answer || answer)}</div>${creditHTML(c.answer && c.by)}` : '';
-  return `<div class="clue-screen"><div class="clue-meta"><span>${esc(c.category)}</span><span>${c.dd ? 'Daily Double · ' + gp(c.wager) : gp(c.value)}</span></div>
+  return `<div class="clue-screen"><div class="clue-meta"><span>${esc(c.category)}</span><span>${tierChip(c.tier)}${c.dd ? 'Daily Double · ' + gp(c.wager) : gp(c.value)}</span></div>
     <div class="clue-text">${esc(c.text)}</div>${media}${said}${ans}${status}${timerHTML(st)}</div>`;
 }
 
@@ -78,12 +82,12 @@ export function finalHTML(st, players) {
   const f = st.final || {};
   if (st.phase === 'tiebreak') return tiebreakHTML(st.tiebreak, players, st);
   if (st.phase === 'final_category') {
-    return `<div class="clue-screen"><div class="clue-meta"><span>Final round</span><span></span></div>
+    return `<div class="clue-screen"><div class="clue-meta"><span>Final round</span><span>${tierChip(f.tier)}</span></div>
       <p class="muted" style="font-size:20px">The category is</p><div class="clue-text">${esc(f.category)}</div>
       <p class="muted" style="margin-top:20px">Players above zero: make your wager.</p></div>`;
   }
   if (st.phase === 'final_clue') {
-    return `<div class="clue-screen"><div class="clue-meta"><span>${esc(f.category)}</span><span>Final</span></div>
+    return `<div class="clue-screen"><div class="clue-meta"><span>${esc(f.category)}</span><span>${tierChip(f.tier)}Final</span></div>
       <div class="clue-text">${esc(f.text)}</div>${f.locked ? '<p style="margin-top:16px;font-weight:700">Time\'s up</p>' : ''}${timerHTML(st)}</div>`;
   }
   if (st.phase === 'final_reveal' || st.phase === 'done') {
@@ -158,6 +162,9 @@ export function resultsHTML(st, players, extra = {}) {
   const ord = (n) => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
   const pct = (r, w) => (r + w ? Math.round((100 * r) / (r + w)) + '%' : '–');
   const row = (label, value) => `<div class="rrow"><span>${label}</span><strong>${value}</strong></div>`;
+  // Tier badge, plus tonight's rating change once the game has counted
+  const rtag = (r) => { if (!r) return ''; const t = tierOf(r.rating), c = r.change == null ? '' : Math.round(r.change);
+    return `<span class="rtier">${tierBadge(t, { size: 16, title: `${t.name} · rating ${Math.round(r.rating)}` })}${c === '' ? '' : `<span class="${c >= 0 ? 'up' : 'down'}">${c >= 0 ? '▲' : '▼'}${Math.abs(c)}</span>`}</span>`; };
   const cards = order.map((p) => {
     const place = placeOf(p), g = extra.stats?.get(p.user_id) || {}, l = extra.life?.get(p.user_id);
     const finalTxt = p.final_correct === true ? '<span class="good">Right</span>' : p.final_correct === false ? '<span class="bad">Wrong</span>' : '–';
@@ -174,7 +181,7 @@ export function resultsHTML(st, players, extra = {}) {
       : `<div class="rface rlife"><div class="rlabel">Lifetime</div><p class="rnone">No saved games yet${extra.isTest ? ': test games don\'t count' : ''}.</p></div>`;
     return `<div class="rcard place-${place}">
       <div class="rhead"><span class="ravatar">${avatar(p.avatar_url, p.name, 56)}${place <= 3 ? `<span class="rcrown">${crown(place, 40)}</span>` : ''}</span>
-        <div class="rwho"><div class="rname">${esc(p.name)}</div><div class="rplace">${ord(place)}${p.seat === st.winner_seat ? ' · Winner' : ''}</div></div></div>
+        <div class="rwho"><div class="rname">${esc(p.name)}</div><div class="rplace">${ord(place)}${p.seat === st.winner_seat ? ' · Winner' : ''}${rtag(extra.rating?.get(p.user_id))}</div></div></div>
       <div class="rfaces">${tonight}${lifetime}</div></div>`;
   }).join('');
   const cols = order.length <= 4 ? Math.max(1, order.length) : 3;
