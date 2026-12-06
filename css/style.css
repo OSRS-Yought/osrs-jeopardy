@@ -632,7 +632,7 @@ body.bigboard #clog-pops { top: 12px; bottom: auto; right: auto; left: 50%; tran
 #paypreview .paytable td, #paypreview .paytable th { padding-top: 3px; padding-bottom: 3px; }
 
 /* ── your character: equipment | character | bank, OSRS colours ── */
-.charpage { display: grid; grid-template-columns: 250px minmax(300px, 1fr) minmax(0, 1.3fr); gap: 14px; align-items: start; margin-top: 12px; }
+.charpage { display: grid; grid-template-columns: 250px minmax(300px, 1fr) minmax(0, 1.3fr); gap: 14px; align-items: start; margin-top: 0; }
 @media (max-width: 1000px) { .charpage { grid-template-columns: 1fr; } }
 .ch-h { margin: 0; font-size: 22px; }
 .eqpanel, .bankpanel { background: #3e3529; border-color: #5a4c38; color: #ff981f; }
