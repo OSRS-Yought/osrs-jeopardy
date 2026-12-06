@@ -86,7 +86,7 @@ export async function header() {
       <a class="brand" href="./"><img src="img/emblem.svg" alt="" width="40" height="40"><span>OSRS Jeopardy</span></a>
       <nav aria-label="Main">${links.join('')}</nav>
       <div class="who">${p
-        ? `<a href="profile.html" class="row" style="gap:8px;color:var(--ink);text-decoration:none" title="Your profile">${avatar(p.avatar_url, p.username)}<span class="who-name">${esc(p.username)}</span></a><button class="btn ghost sm" id="signout">Sign out</button>`
+        ? `<a href="profile.html" class="row" style="gap:8px;color:var(--ink);text-decoration:none" title="Your profile">${avatar(p.avatar_url, p.username)}<span class="who-name">${esc(p.username)}</span></a><span class="who-bank" id="who-bank" hidden></span><button class="btn ghost sm" id="signout">Sign out</button>`
         : `<button class="btn primary sm" id="signin">Sign in with Discord</button>`}</div>
     </div>`;
   // mark the page you're on
@@ -97,6 +97,7 @@ export async function header() {
   });
   el.querySelector('#signin')?.addEventListener('click', signIn);
   el.querySelector('#signout')?.addEventListener('click', signOut);
+  if (p) myBank().then((b) => { const w = el.querySelector('#who-bank'); if (w && b != null) { w.hidden = false; w.title = 'Your bank'; w.innerHTML = `<span class="sr-only">Bank </span>${gp(b)}`; } });
 }
 
 // ── game status, shown the same way on every page ──
@@ -196,4 +197,53 @@ export function tierBadge(t, { size = 18, label = false, title = '' } = {}) {
 export async function ratingsMap() {
   const { data } = await sb.from('ratings').select('user_id,rating');
   return new Map((data || []).map((r) => [r.user_id, r.rating]));
+}
+
+// ── The bank, unranked and ranked games (patch 009) ──
+// Ranked tables, Bronze to Dragon. The database (stake_buy_in / ranked_payouts) uses the same numbers.
+export const STAKES = [
+  { id: 'bronze', name: 'Bronze', buy: 25e3, color: '#9a6532' }, { id: 'iron', name: 'Iron', buy: 50e3, color: '#6f6f73' },
+  { id: 'steel', name: 'Steel', buy: 100e3, color: '#a3a9b0' }, { id: 'black', name: 'Black', buy: 250e3, color: '#2b2b2e' },
+  { id: 'mithril', name: 'Mithril', buy: 500e3, color: '#46559e' }, { id: 'adamant', name: 'Adamant', buy: 1e6, color: '#467a52' },
+  { id: 'rune', name: 'Rune', buy: 2.5e6, color: '#3fa7b8' }, { id: 'dragon', name: 'Dragon', buy: 5e6, color: '#b3261e' },
+];
+export const stakeOf = (id) => STAKES.find((s) => s.id === id) || null;
+export const UNRANKED_WIN = 100e3, UNRANKED_PLAY = 25e3;
+const BACK = [0.9, 0.6, 0.4, 0.25, 0.15];
+/** Payout by place (1st, 2nd, …) for a ranked game: pot = buy-ins + 10% per player (≤25k each); 2nd gets back 90% of the buy-in, 3rd 60%, … 1st the rest. */
+export function rankedPayouts(buy, n) {
+  if (n < 1) return [];
+  const pot = n * (buy + Math.min(Math.floor(buy / 10), 25e3));
+  const rest = Array.from({ length: n - 1 }, (_, i) => Math.round(BACK[Math.min(i, 4)] * buy));
+  return [pot - rest.reduce((a, x) => a + x, 0), ...rest];
+}
+/** What each seated player banks from a finished game, by user id (ties below 1st share their places evenly). */
+export function gamePayouts(game, seatedPlayers, winnerSeat) {
+  const out = new Map();
+  if (!game || game.is_test || !['unranked', 'ranked'].includes(game.mode)) return out;
+  const win = winnerSeat ?? [...seatedPlayers].sort((a, b) => b.score - a.score || a.seat - b.seat)[0]?.seat;
+  if (game.mode === 'unranked') { seatedPlayers.forEach((p) => out.set(p.user_id, p.seat === win ? UNRANKED_WIN : UNRANKED_PLAY)); return out; }
+  const pay = rankedPayouts(game.buy_in, seatedPlayers.length);
+  const w = seatedPlayers.find((p) => p.seat === win); if (w) out.set(w.user_id, pay[0]);
+  const rest = seatedPlayers.filter((p) => p.seat !== win).sort((a, b) => b.score - a.score);
+  let place = 1;
+  for (let i = 0; i < rest.length;) {
+    const grp = rest.filter((p) => p.score === rest[i].score), sum = pay.slice(place, place + grp.length).reduce((a, x) => a + x, 0);
+    grp.forEach((p) => out.set(p.user_id, Math.floor(sum / grp.length)));
+    place += grp.length; i += grp.length;
+  }
+  return out;
+}
+/** Small label for a game's type: a metal swatch and "Rune table · 2.5M", or "Unranked". */
+export function modeChip(game) {
+  if (!game || game.mode === 'legacy' || !game.mode) return '';
+  const s = stakeOf(game.stake);
+  return game.mode === 'ranked' && s
+    ? `<span class="mode-chip ranked" title="Ranked: ${gp(s.buy)} buy-in"><i style="background:${s.color}" aria-hidden="true"></i>${s.name} table · ${gp(s.buy)}</span>`
+    : '<span class="mode-chip">Unranked</span>';
+}
+/** Your bank balance, or null if the bank isn't on the database yet (patch 009). */
+export async function myBank() {
+  const { data, error } = await sb.rpc('my_bank');
+  return error ? null : Number(data);
 }
