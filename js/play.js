@@ -1,9 +1,9 @@
 // Contestant page, spectator page and big-board view (?view=board) for one game.
-import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796573977';
-import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, gameLogStats, payoutNowHTML } from './render.js?v=1796573977';
-import { createAudio, mountPanel } from './audio.js?v=1796573977';
-import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796573977';
-import { createStage } from './stage.js?v=1796573977';
+import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796574169';
+import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, gameLogStats, payoutNowHTML } from './render.js?v=1796574169';
+import { createAudio, mountPanel } from './audio.js?v=1796574169';
+import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796574169';
+import { createStage } from './stage.js?v=1796574169';
 
 const id = qs('id');
 const bigBoard = qs('view') === 'board';
