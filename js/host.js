@@ -1,9 +1,9 @@
 // Host console: create a game, seat players, build the board, then run it.
-import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank } from './app.js?v=1796529189';
-import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML } from './render.js?v=1796529189';
-import { info } from './categories.js?v=1796529189';
-import { loadPool, buildGame, fillable, forPlayers } from './builder.js?v=1796529189';
-import { createAudio, mountPanel } from './audio.js?v=1796529189';
+import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy } from './app.js?v=1796529411';
+import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML } from './render.js?v=1796529411';
+import { info } from './categories.js?v=1796529411';
+import { loadPool, buildGame, fillable, forPlayers } from './builder.js?v=1796529411';
+import { createAudio, mountPanel } from './audio.js?v=1796529411';
 
 await header();
 const user = await me();
@@ -31,7 +31,7 @@ if (!id) {
             <span class="muted">Everyone pays the table's buy-in when you start; the pot pays out by place. Counts for tiers.</span></span></label></fieldset>
         <fieldset class="stakepick" id="stakes" hidden><legend>Table and buy-in</legend>
           ${STAKES.map((k, i) => `<label class="stake"><input type="radio" name="stake" value="${k.id}" ${i === 0 ? 'checked' : ''}>
-            <i style="background:${k.color}" aria-hidden="true"></i><span><strong>${k.name}</strong><span class="muted">${gp(k.buy)}</span></span></label>`).join('')}</fieldset>` : ''}
+            ${trophy(k.id, 40)}<span><strong>${k.name}</strong><span class="muted">${gp(k.buy)}</span></span></label>`).join('')}</fieldset>` : ''}
         <label class="check"><input type="checkbox" id="test"> <span>Test game: nothing counts, nobody pays, clues aren't used up</span></label>
         <button class="btn primary" style="align-self:flex-start">Open the lobby</button>
       </div>
@@ -44,7 +44,7 @@ if (!id) {
     const { mode, stake } = pick(), s = stakeOf(stake);
     $('stakes').hidden = mode !== 'ranked';
     $('paypreview').innerHTML = mode === 'ranked'
-      ? `<h2 style="margin:0">${s.name} table · ${gp(s.buy)} buy-in</h2>
+      ? `<h2 style="margin:0;display:flex;align-items:center;gap:12px">${trophy(s.id, 48)}${s.name} table · ${gp(s.buy)} buy-in</h2>
         <p class="muted" style="margin:0">Players see exactly this before they sit down. 1st takes the pot; every other place gets back part of the buy-in, never all of it.</p>
         ${payoutTableHTML(stake)}
         <p class="muted tiny" style="margin:0">The house adds ${gp(Math.min(Math.floor(s.buy / 10), 25e3))} per player. Buy-ins are taken when you start and refunded in full if the game is cancelled. Players who can't cover it can only watch.</p>`

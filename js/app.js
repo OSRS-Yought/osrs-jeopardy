@@ -1,6 +1,6 @@
 // Shared helpers: Supabase client, sign-in, header, formatting.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796529189';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796529411';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
@@ -200,14 +200,17 @@ export async function ratingsMap() {
 }
 
 // ── The bank, unranked and ranked games (patch 009) ──
-// Ranked tables, Bronze to Dragon. The database (stake_buy_in / ranked_payouts) uses the same numbers.
+// Ranked tables, Bronze to Dragon, with the Leagues trophies (Demonic Pacts League art from the wiki) as their icons.
+// The database (stake_buy_in / ranked_payouts) uses the same numbers. There is no Black trophy, so there's no Black table
+// (the database still accepts 'black' for any game made before this; the site no longer offers it).
 export const STAKES = [
-  { id: 'bronze', name: 'Bronze', buy: 25e3, color: '#9a6532' }, { id: 'iron', name: 'Iron', buy: 50e3, color: '#6f6f73' },
-  { id: 'steel', name: 'Steel', buy: 100e3, color: '#a3a9b0' }, { id: 'black', name: 'Black', buy: 250e3, color: '#2b2b2e' },
-  { id: 'mithril', name: 'Mithril', buy: 500e3, color: '#46559e' }, { id: 'adamant', name: 'Adamant', buy: 1e6, color: '#467a52' },
-  { id: 'rune', name: 'Rune', buy: 2.5e6, color: '#3fa7b8' }, { id: 'dragon', name: 'Dragon', buy: 5e6, color: '#b3261e' },
+  { id: 'bronze', name: 'Bronze', buy: 25e3 }, { id: 'iron', name: 'Iron', buy: 50e3 }, { id: 'steel', name: 'Steel', buy: 100e3 },
+  { id: 'mithril', name: 'Mithril', buy: 500e3 }, { id: 'adamant', name: 'Adamant', buy: 1e6 },
+  { id: 'rune', name: 'Rune', buy: 2.5e6 }, { id: 'dragon', name: 'Dragon', buy: 5e6 },
 ];
-export const stakeOf = (id) => STAKES.find((s) => s.id === id) || null;
+/** A table's trophy picture. */
+export const trophy = (id, h = 20) => `<img class="trophy" src="img/trophies/${esc(id)}.png" alt="" height="${h}" style="height:${h}px">`;
+export const stakeOf = (id) => STAKES.find((s) => s.id === id) || (id === 'black' ? { id: 'black', name: 'Black', buy: 250e3, legacy: true } : null);
 export const UNRANKED_WIN = 100e3, UNRANKED_PLAY = 25e3;
 const BACK = [0.9, 0.6, 0.4, 0.25, 0.15];
 /** Payout by place (1st, 2nd, …) for a ranked game: pot = buy-ins + 10% per player (≤25k each); 2nd gets back 90% of the buy-in, 3rd 60%, … 1st the rest. */
@@ -222,7 +225,7 @@ export function modeChip(game) {
   if (!game || game.mode === 'legacy' || !game.mode) return '';
   const s = stakeOf(game.stake);
   return game.mode === 'ranked' && s
-    ? `<span class="mode-chip ranked" title="Ranked: ${gp(s.buy)} buy-in"><i style="background:${s.color}" aria-hidden="true"></i>${s.name} table · ${gp(s.buy)}</span>`
+    ? `<span class="mode-chip ranked" title="Ranked: ${gp(s.buy)} buy-in">${s.legacy ? '' : trophy(s.id, 18)}${s.name} table · ${gp(s.buy)}</span>`
     : '<span class="mode-chip">Unranked</span>';
 }
 /** Your bank balance, or null if the bank isn't on the database yet (patch 009). */
