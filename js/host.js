@@ -1,9 +1,9 @@
 // Host console: create a game, seat players, build the board, then run it.
-import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy } from './app.js?v=1796533990';
-import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML } from './render.js?v=1796533990';
-import { info } from './categories.js?v=1796533990';
-import { loadPool, buildGame, fillable, forPlayers } from './builder.js?v=1796533990';
-import { createAudio, mountPanel } from './audio.js?v=1796533990';
+import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy } from './app.js?v=1796534029';
+import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML } from './render.js?v=1796534029';
+import { info } from './categories.js?v=1796534029';
+import { loadPool, buildGame, fillable, forPlayers } from './builder.js?v=1796534029';
+import { createAudio, mountPanel } from './audio.js?v=1796534029';
 
 await header();
 const user = await me();
@@ -45,7 +45,7 @@ if (!id) {
     $('stakes').hidden = mode !== 'ranked';
     $('paypreview').innerHTML = mode === 'ranked'
       ? `<h2 style="margin:0;display:flex;align-items:center;gap:12px">${trophy(s.id, 48)}${s.name} table · ${gp(s.buy)} buy-in</h2>
-        <p class="muted" style="margin:0">Players see exactly this before they sit down. 1st takes the pot. 2nd gets back half their buy-in, 3rd a quarter, everyone else nothing.</p>
+        <p class="muted" style="margin:0">Players see exactly this before they sit down. 1st takes the pot. 2nd gets back half their buy-in (a quarter with only 2 players), 3rd a quarter, everyone else nothing.</p>
         ${payoutTableHTML(stake)}
         <p class="muted tiny" style="margin:0">The house adds ${gp(Math.min(Math.floor(s.buy / 10), 25e3))} per player. Buy-ins are taken when you start and refunded in full if the game is cancelled. Players who can't cover it can only watch.</p>`
       : `<h2 style="margin:0">Unranked · free</h2><p class="muted" style="margin:0">Nobody pays. The winner banks 100k and everyone else 25k, whatever the scores (up to 3 paid unranked games per player a day).</p>${payoutTableHTML(null)}`;

@@ -1,6 +1,6 @@
 // Shared helpers: Supabase client, sign-in, header, formatting.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796533990';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796534029';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
@@ -106,7 +106,7 @@ export async function header() {
   el.querySelector('#signout')?.addEventListener('click', signOut);
   // collection log pop-ups for your own drops (not on the stream view, which shows everyone's for its game)
   // started a moment after the page loads, so its live connection never competes with the page's own first requests
-  if (p && !document.body.classList.contains('bigboard')) setTimeout(() => import('./drops.js?v=1796533990').then((m) => m.watchMyDrops(p.id)).catch(() => {}), 2500);
+  if (p && !document.body.classList.contains('bigboard')) setTimeout(() => import('./drops.js?v=1796534029').then((m) => m.watchMyDrops(p.id)).catch(() => {}), 2500);
   if (p) myBank().then((b) => { const w = el.querySelector('#who-bank'); if (w && b != null) { w.hidden = false; w.title = 'Your bank'; w.innerHTML = `<span class="sr-only">Bank </span>${gp(b)}`; } });
 }
 
@@ -223,11 +223,12 @@ export const trophy = (id, h = 20) => `<img class="trophy" src="img/trophies/${e
 export const stakeOf = (id) => STAKES.find((s) => s.id === id) || (id === 'black' ? { id: 'black', name: 'Black', buy: 250e3, legacy: true } : null);
 export const UNRANKED_WIN = 100e3, UNRANKED_PLAY = 25e3;
 const BACK = [0.5, 0.25, 0, 0, 0];
-/** Payout by place (1st, 2nd, …) for a ranked game: pot = buy-ins + 10% per player (≤25k each); 2nd gets back half the buy-in, 3rd a quarter, 4th and below nothing; 1st the rest. */
+/** Payout by place (1st, 2nd, …) for a ranked game: pot = buy-ins + 10% per player (≤25k each); 2nd gets back half the buy-in (a quarter in a 2-player game), 3rd a quarter, 4th and below nothing; 1st the rest. */
 export function rankedPayouts(buy, n) {
   if (n < 1) return [];
   const pot = n * (buy + Math.min(Math.floor(buy / 10), 25e3));
-  const rest = Array.from({ length: n - 1 }, (_, i) => Math.round(BACK[Math.min(i, 4)] * buy));
+  const back = n === 2 ? [0.25] : BACK;   // heads-up games: 2nd gets a quarter back
+  const rest = Array.from({ length: n - 1 }, (_, i) => Math.round(back[Math.min(i, 4)] * buy));
   return [pot - rest.reduce((a, x) => a + x, 0), ...rest];
 }
 /** Small label for a game's type: a metal swatch and "Rune table · 2.5M", or "Unranked". */
