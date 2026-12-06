@@ -1,9 +1,9 @@
 // Host console: create a game, seat players, build the board, then run it.
-import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy } from './app.js?v=1796574169';
-import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML } from './render.js?v=1796574169';
-import { info } from './categories.js?v=1796574169';
-import { loadPool, buildGame, fillable, forPlayers } from './builder.js?v=1796574169';
-import { createAudio, mountPanel } from './audio.js?v=1796574169';
+import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy } from './app.js?v=1796574258';
+import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML } from './render.js?v=1796574258';
+import { info } from './categories.js?v=1796574258';
+import { loadPool, buildGame, fillable, forPlayers } from './builder.js?v=1796574258';
+import { createAudio, mountPanel } from './audio.js?v=1796574258';
 
 await header();
 const user = await me();
@@ -497,6 +497,7 @@ async function judge(right) {
   const locked = [...cl.locked, seat];
   if (active().every((p) => locked.includes(p.seat))) return reveal(null, {}, locked);
   await save({ phase: 'clue', clue: { ...cl, locked, buzz_seat: null, said: null }, timer: null });
+  await arm();                      // wrong: the buzzers re-open straight away for everyone still in
 }
 
 async function reveal(why, extra = {}, locked) {
@@ -738,7 +739,8 @@ async function onResigns() {
   }
   const cl = st.clue;
   if (st.phase === 'answer' && cl && bySeat(cl.buzz_seat)?.resigned_at) {          // they'd buzzed in: back to the buzzers
-    return save({ phase: 'clue', clue: { ...cl, locked: [...(cl.locked || []), cl.buzz_seat], buzz_seat: null, said: null }, timer: null });
+    await save({ phase: 'clue', clue: { ...cl, locked: [...(cl.locked || []), cl.buzz_seat], buzz_seat: null, said: null }, timer: null });
+    return arm();
   }
   if (bySeat(st.control_seat)?.resigned_at) {                                       // they had control: the leader picks
     const top = left.slice().sort((a, b) => b.score - a.score)[0];
