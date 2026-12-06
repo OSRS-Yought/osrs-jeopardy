@@ -1,9 +1,9 @@
 // Host console: create a game, seat players, build the board, then run it.
-import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy } from './app.js?v=1796573039';
-import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML } from './render.js?v=1796573039';
-import { info } from './categories.js?v=1796573039';
-import { loadPool, buildGame, fillable, forPlayers } from './builder.js?v=1796573039';
-import { createAudio, mountPanel } from './audio.js?v=1796573039';
+import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy } from './app.js?v=1796573977';
+import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML } from './render.js?v=1796573977';
+import { info } from './categories.js?v=1796573977';
+import { loadPool, buildGame, fillable, forPlayers } from './builder.js?v=1796573977';
+import { createAudio, mountPanel } from './audio.js?v=1796573977';
 
 await header();
 const user = await me();
@@ -287,9 +287,11 @@ function renderRun() {
         <button class="btn ${i >= 5 ? 'primary' : 'ghost'}" id="startround">${i >= 5 ? 'Start the round' : 'Skip to the board'}</button></div>`;
     visual = introHTML(st);
   } else if (st.phase === 'board') {
-    bar = `<div class="bar-info"><span>Click the square <strong>${esc(bySeat(st.control_seat)?.name || 'the player')}</strong> picks.</span> <span class="muted">Gold outlines are Daily Doubles; only you see them.</span></div>
+    const pk = game.board_pick, who = esc(bySeat(st.control_seat)?.name || 'the player');
+    bar = `<div class="bar-info">${pk ? `<span class="pickmsg"><strong>${who}</strong> picked <strong>${esc(st.categories[pk.col])}</strong> for <strong>${gp(st.values[pk.row])}</strong>. Click it to open it.</span>`
+        : `<span>Click the square <strong>${who}</strong> picks.</span>`} <span class="muted">Gold outlines are Daily Doubles; only you see them.</span></div>
       <div class="bar-btns"><button class="btn ghost sm" id="endround">End round now</button></div>`;
-    visual = boardHTML(st, { clickable: true, ddMarks: secrets.daily_doubles['round' + st.round] });
+    visual = boardHTML(st, { clickable: true, ddMarks: secrets.daily_doubles['round' + st.round], pick: pk });
   } else if (['clue', 'dd', 'answer', 'reveal'].includes(st.phase)) ({ bar, visual } = clueControls(c));
   else if (st.phase === 'round_end') {
     bar = `<div class="bar-info"><strong>${st.round === 1 ? 'Round one is done.' : 'Round two is done.'}</strong></div>
@@ -381,6 +383,11 @@ function wire() {
 }
 
 async function pickCell(col, row) {
+  // the player locked in a different square on their screen: check before opening this one
+  const pk = st.phase === 'board' ? game.board_pick : null;
+  if (pk && (pk.col !== col || pk.row !== row)
+      && !confirm(`${bySeat(pk.seat)?.name || 'The player'} picked ${st.categories[pk.col]} for ${gp(st.values[pk.row])}.\n\nOpen ${st.categories[col]} for ${gp(st.values[row])} instead?`)) return;
+  game.board_pick = null;
   const cid = secrets.board['round' + st.round].cells[col][row];
   const c = answers.get(cid);
   const dd = secrets.daily_doubles['round' + st.round].some(([x, y]) => x === col && y === row);
@@ -740,7 +747,12 @@ async function onResigns() {
 }
 watchGame(id, async (kind, row) => {
   if (kind === 'players') { players = await loadPlayers(id); render(); onResigns(); }
-  // our own game updates come back here too; local state is already current
+  // our own game updates come back here too; local state is already current. The one thing that comes from
+  // elsewhere is the player's square pick (patch 018).
+  if (kind === 'game' && JSON.stringify(row.board_pick ?? null) !== JSON.stringify(game.board_pick ?? null)) {
+    game.board_pick = row.board_pick ?? null;
+    if (st.phase === 'board') { render(); if (game.board_pick) audio.fx('pick'); }
+  }
 });
 setInterval(() => { const bar = document.querySelector('.timerbar i'); if (bar && st.timer) {
   const t = st.timer; window.__ht ??= {}; window.__ht[t.id] ??= performance.now();

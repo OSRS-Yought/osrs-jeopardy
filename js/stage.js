@@ -3,9 +3,9 @@
 // (read from score changes, so Daily Doubles and the Final reveal react too); the host nods Yes or shakes No.
 // Each character stands behind the prototype's 3D podium (js/podium.js) in its own canvas; the canvases persist
 // between updates, and only the podium screens and lights change.
-import { esc, gp, avatar } from './app.js?v=1796573039';
-import { CharView, lookFromRow } from './character.js?v=1796573039';
-import { buildPodium, PODIUM } from './podium.js?v=1796573039';
+import { esc, gp, avatar } from './app.js?v=1796573977';
+import { CharView, lookFromRow } from './character.js?v=1796573977';
+import { buildPodium, PODIUM } from './podium.js?v=1796573977';
 
 const EMOTE = { buzz: 864, right: 862, wrong: 860, yes: 855, no: 856 };
 const DEFAULT_LOOK = { body: 0, kits: {}, colors: [], equipped: {}, hides: {} };

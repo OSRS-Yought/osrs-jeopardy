@@ -1,7 +1,9 @@
 // Draws the public game state. Shared by the contestant page, the big board and the host console.
-import { esc, gp, avatar, timeLeft, crown, TIERS, tierBadge, tierOf, STAKES, stakeOf, rankedPayouts, UNRANKED_WIN, UNRANKED_PLAY } from './app.js?v=1796573039';
+import { esc, gp, avatar, timeLeft, crown, TIERS, tierBadge, tierOf, STAKES, stakeOf, rankedPayouts, UNRANKED_WIN, UNRANKED_PLAY } from './app.js?v=1796573977';
 
-export function boardHTML(st, { clickable = false, ddMarks = [] } = {}) {
+// pick: the square the player in control locked in ({ col, row }, from games.board_pick); pickable: this is that
+// player's own board, so squares are buttons (data-pcol); pending: their first click, waiting for the second.
+export function boardHTML(st, { clickable = false, ddMarks = [], pick = null, pickable = false, pending = null } = {}) {
   if (!st.categories) return '';
   const cats = st.categories.map((c) => `<div class="cat">${esc(c)}</div>`).join('');
   let cells = '';
@@ -10,10 +12,14 @@ export function boardHTML(st, { clickable = false, ddMarks = [] } = {}) {
       const taken = st.taken?.[c]?.[r];
       const v = st.values[r];
       const dd = ddMarks.some(([x, y]) => x === c && y === r);
-      const label = taken ? '' : gp(v);
+      const picked = pick && pick.col === c && pick.row === r, wait = pending && pending.col === c && pending.row === r;
+      const label = taken ? '' : wait ? `${gp(v)}<small>Click again to lock in</small>` : picked ? `${gp(v)}<small>Picked</small>` : gp(v);
+      const cls = `cell${dd ? ' dd-mark' : ''}${picked ? ' picked' : ''}${wait ? ' pending' : ''}`;
       cells += clickable && !taken
-        ? `<button class="cell${dd ? ' dd-mark' : ''}" data-col="${c}" data-row="${r}" aria-label="${esc(st.categories[c])} for ${gp(v)}${dd ? ', Daily Double' : ''}">${label}</button>`
-        : `<div class="cell${taken ? ' taken' : ''}">${label}</div>`;
+        ? `<button class="${cls}" data-col="${c}" data-row="${r}" aria-label="${esc(st.categories[c])} for ${gp(v)}${dd ? ', Daily Double' : ''}${picked ? ', the player\'s pick' : ''}">${label}</button>`
+        : pickable && !taken
+        ? `<button class="${cls}" data-pcol="${c}" data-prow="${r}" aria-label="${esc(st.categories[c])} for ${gp(v)}${wait ? ', click again to lock it in' : ''}">${label}</button>`
+        : `<div class="${cls}${taken ? ' taken' : ''}">${label}</div>`;
     }
   }
   return `<div class="board" role="grid" aria-label="Round ${st.round} board">${cats}${cells}</div>`;

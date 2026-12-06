@@ -69,6 +69,15 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 button.cell:hover:not(:disabled) { background: var(--board-hi); }
 .cell.taken { color: transparent; text-shadow: none; }
 .cell.dd-mark { box-shadow: inset 0 0 0 3px var(--gold); }
+/* the player in control's square pick (patch 018): pending = their first click, picked = locked in, shown to everyone */
+.cell small { display: block; font: 700 clamp(10px, .9vw, 14px) Inter, system-ui, sans-serif; color: #fff; text-shadow: 1px 1px 0 #000; letter-spacing: .02em; }
+.cell.pending { box-shadow: inset 0 0 0 3px #fff; background: var(--board-hi); }
+.cell.picked { background: #b8820e; color: #fff; box-shadow: inset 0 0 0 4px var(--gold), 0 0 18px rgba(245,189,31,.6); animation: pickpulse 1.4s ease-in-out infinite alternate; }
+.cell.picked.dd-mark { box-shadow: inset 0 0 0 4px #fff, 0 0 18px rgba(245,189,31,.6); }
+@keyframes pickpulse { to { background: #d39a17; } }
+@media (prefers-reduced-motion: reduce) { .cell.picked { animation: none; } }
+.statusline.yourpick { color: var(--gold); font-weight: 700; opacity: 1; }
+.pickmsg { color: var(--gold); }
 
 /* clue screen */
 .clue-screen { background: var(--board); border: 6px solid var(--line); border-radius: 8px; min-height: 52vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 4vh 5vw; position: relative; }

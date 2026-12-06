@@ -1,9 +1,9 @@
 // Contestant page, spectator page and big-board view (?view=board) for one game.
-import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796573039';
-import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, gameLogStats, payoutNowHTML } from './render.js?v=1796573039';
-import { createAudio, mountPanel } from './audio.js?v=1796573039';
-import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796573039';
-import { createStage } from './stage.js?v=1796573039';
+import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796573977';
+import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, gameLogStats, payoutNowHTML } from './render.js?v=1796573977';
+import { createAudio, mountPanel } from './audio.js?v=1796573977';
+import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796573977';
+import { createStage } from './stage.js?v=1796573977';
 
 const id = qs('id');
 const bigBoard = qs('view') === 'board';
@@ -17,7 +17,7 @@ if (bigBoard) {
 await header();
 const user = await me();
 
-let game = null, players = [], st = {}, stage3d = null;   // stage3d: the stream view's characters (js/stage.js)
+let game = null, players = [], st = {}, stage3d = null, pending = null;   // pending: my first click on a square (I'm picking)   // stage3d: the stream view's characters (js/stage.js)
 const armSeen = new Map();          // seq -> performance.now() when this browser first learned buzzers were armed
 let lockoutUntil = 0, myBuzzSeq = 0, lastPlayNonce = null;
 
@@ -134,7 +134,15 @@ function render() {
   else if (['final_category', 'final_clue', 'final_reveal', 'tiebreak'].includes(st.phase) || (st.phase === 'done' && st.final)) stage.innerHTML = finalHTML(st, players);
   else if (['clue', 'dd', 'answer', 'reveal'].includes(st.phase)) stage.innerHTML = clueHTML(st, players);
   else if (st.phase === 'intro') stage.innerHTML = introHTML(st);
-  else if (st.categories) stage.innerHTML = boardHTML(st) + `<p class="muted statusline" style="margin:10px 0 0">${esc(statusLine(st, players))}</p>`;
+  else if (st.categories) {
+    // the player in control picks on their own screen: click a square, click it again to lock it in (patch 018)
+    const pickable = !bigBoard && st.phase === 'board' && !!mySeat() && mySeat() === st.control_seat && !game.board_pick && 'board_pick' in game;
+    if (!pickable || st.phase !== 'board') pending = null;
+    const pick = st.phase === 'board' ? game.board_pick : null, who = pick && players.find((p) => p.seat === pick.seat);
+    const line = pickable ? (pending ? 'Click the square again to lock it in, or pick another.' : 'Your pick: click a square, then click it again to lock it in.')
+      : pick ? `${who?.name || 'The player'} picked ${st.categories[pick.col]} for ${gp(st.values[pick.row])}.` : statusLine(st, players);
+    stage.innerHTML = boardHTML(st, { pick, pickable, pending }) + `<p class="muted statusline${pickable ? ' yourpick' : ''}" style="margin:10px 0 0">${esc(line)}</p>`;
+  }
   resultsCycle(st.phase === 'done');
   if (bigBoard) (stage3d ||= createStage($('podiums'), { sb, hostId: game.host_id })).update(players, st, { crownMap, ratings, show: game.status !== 'lobby' && st.phase !== 'done' });
   else $('podiums').innerHTML = game.status === 'lobby' || st.phase === 'done' ? '' : podiumsHTML(players, st, { crownMap, links: true, ratings });
@@ -167,6 +175,14 @@ function ddFlip(stage, card, from, boardHTMLBefore) {
   anim.finished.then(() => backdrop?.remove(), () => backdrop?.remove());
 }
 window.addEventListener('resize', () => fitClues($('stage')));
+$('stage').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-pcol]'); if (!b) return;
+  const col = +b.dataset.pcol, row = +b.dataset.prow;
+  if (!pending || pending.col !== col || pending.row !== row) { pending = { col, row }; render(); return; }
+  const { error } = await sb.rpc('pick_tile', { p_game: id, p_col: col, p_row: row });
+  if (error) { toast(error.message, 'bad'); pending = null; render(); return; }
+  pending = null; game.board_pick = { seat: mySeat(), col, row }; audio.fx('pick'); render();
+});
 document.fonts?.ready.then(() => fitClues($('stage')));
 
 // What this game pays, shown before anyone sits down (patch 009)
