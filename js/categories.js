@@ -16,6 +16,24 @@ export const CATEGORY_INFO = {
   'Name That Track': {
     blurb: 'We\'ll play a few seconds of music. Which track is it? The hint tells you where it unlocks.',
     host: 'Hit Play the clip on the big board before you open the buzzers. Close enough on the name is fine.' },
+  'What Boss Am I?': {
+    blurb: 'One fact about a boss: where it lives, or how much health it has. Name the boss.',
+    host: 'The boss is enough. For pairs (Vet\'ion and Calvar\'ion, Venenatis and Spindel) either name counts; the note says.' },
+  'Raids': {
+    blurb: 'Chambers of Xeric, Theatre of Blood, Tombs of Amascut and The Fractured Archive.',
+    host: 'Names of rooms, bosses, places and quests. Close spellings are fine.' },
+  'Leagues': {
+    blurb: 'Every League so far, from Twisted to Demonic Pacts.',
+    host: 'League names can be short ("Trailblazer", "Raging Echoes").' },
+  'Collection Log': {
+    blurb: 'The book that tracks every unique you\'ve ever gotten.',
+    host: 'Numbers must be exact. Search-term clues are the log\'s own Easter eggs.' },
+  'RuneScape History': {
+    blurb: 'From DeviousMUD to Sailing.',
+    host: 'Years must be exact; the note says when a close answer counts.' },
+  'Misc.': {
+    blurb: 'Odd facts from all over Gielinor.',
+    host: 'Anything that clearly names the right thing counts.' },
   'Abbreviations': {
     blurb: 'Letters players type every day. What do they stand for?',
     host: 'They need the thing it stands for. Any common name for it counts; it doesn\'t have to be the wiki name.' },
