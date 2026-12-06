@@ -8,15 +8,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796529411">
+<link rel="stylesheet" href="css/style.css?v=1796529869">
 <title>OSRS Jeopardy · Admin</title>
 </head>
 <body>
 <header id="top"></header>
 <main class="wrap" style="padding-top:20px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
 <script type="module">
-import { sb, header, me, esc, toast, avatar, clipUrl, statusChip, BIN, fmtDate, gp, parseGP } from './js/app.js?v=1796529411';
-import { FINAL_SONG } from './js/audio.js?v=1796529411';
+import { sb, header, me, esc, toast, avatar, clipUrl, statusChip, BIN, fmtDate, gp, parseGP } from './js/app.js?v=1796529869';
+import { FINAL_SONG } from './js/audio.js?v=1796529869';
 await header();
 const user = await me();
 const main = document.getElementById('main');
@@ -25,11 +25,15 @@ if (!user || user.role !== 'admin') {
   main.innerHTML = '<p>Admins only.</p>';
 } else {
   main.innerHTML = `<h1>Admin</h1>
-  <nav class="jump" aria-label="Admin sections"><a href="#a-bank">Clue bank</a><a href="#a-clips">Music clips</a><a href="#a-song">Final song</a><a href="#a-games">Games</a><a href="#a-players">Players</a><a href="#a-money">Player money</a><a href="#a-buzz">Buzz check</a><a href="#a-sugg">Suggested clues</a><a href="#a-flags">Flagged clues</a></nav>
+  <nav class="jump" aria-label="Admin sections"><a href="#a-bank">Clue bank</a><a href="#a-store">Store catalogue</a><a href="#a-clips">Music clips</a><a href="#a-song">Final song</a><a href="#a-games">Games</a><a href="#a-players">Players</a><a href="#a-money">Player money</a><a href="#a-buzz">Buzz check</a><a href="#a-sugg">Suggested clues</a><a href="#a-flags">Flagged clues</a></nav>
   <section class="panel stack" id="a-bank"><h2 style="margin:0">Clue bank</h2>
     <p class="muted" style="margin:0">Pick <code>bank.json</code> from your computer. Clues are added or updated by id, so re-importing a newer bank is safe. The file never leaves your browser except into the database.</p>
     <div class="row"><input type="file" id="bank" accept=".json,application/json" aria-label="bank.json file"><button class="btn primary" id="imp">Import</button></div>
     <p id="bankmsg" class="muted" style="margin:0" role="status"></p></section>
+  <section class="panel stack" id="a-store" hidden><h2 style="margin:0">Store catalogue</h2>
+    <p class="muted" style="margin:0">Pick <code>store.json</code>. Items and kits are added or updated by id; anything no longer in the file is taken off sale (people keep what they own).</p>
+    <div class="row"><input type="file" id="storefile" accept=".json,application/json" aria-label="store.json file"><button class="btn primary" id="storeimp">Import</button></div>
+    <p id="storemsg" class="muted" style="margin:0" role="status"></p></section>
   <section class="panel stack" id="a-clips"><h2 style="margin:0">Music clips</h2>
     <p class="muted" style="margin:0">Select every file in the <code>clips_upload</code> folder (Ctrl+A in the file picker). Files already uploaded are skipped.</p>
     <div class="row"><input type="file" id="clips" multiple accept="audio/mpeg,.mp3" aria-label="Music clip files"><button class="btn primary" id="up">Upload</button></div>
@@ -61,6 +65,32 @@ if (!user || user.role !== 'admin') {
     <div class="tablewrap"><table><thead><tr><th>From</th><th>Category</th><th>Clue</th><th>Answer</th><th>Note</th><th></th></tr></thead><tbody id="sugg"></tbody></table></div></section>
   <section class="panel stack" id="a-flags"><h2 style="margin:0">Flagged clues</h2>
     <div class="tablewrap"><table><thead><tr><th>Clue</th><th>Answer</th><th>Note</th><th></th></tr></thead><tbody id="flags"></tbody></table></div></section>`;
+
+  $('storeimp').addEventListener('click', async () => {
+    const f = $('storefile').files[0]; if (!f) return toast('Pick store.json first', 'bad');
+    const msg = $('storemsg');
+    let st;
+    try { st = JSON.parse(await f.text()); } catch { return toast('That file isn\'t valid JSON', 'bad'); }
+    if (!Array.isArray(st.items) || !Array.isArray(st.kits)) return toast('That isn\'t a store.json file', 'bad');
+    const now = new Date().toISOString();
+    const items = st.items.map((r) => ({ id: r.id, name: r.name, slot: r.slot, draw: r.draw, wear: r.wear, hides: r.hides || [], kind: r.kind,
+      price: r.price ?? null, sell: r.sell ?? null, base: r.base ?? null, tradeable: !!r.tradeable, active: true, updated_at: now }));
+    // bases first, so variants can point at them
+    items.sort((a, b) => (a.kind === 'variant') - (b.kind === 'variant'));
+    for (let i = 0; i < items.length; i += 500) {
+      msg.textContent = `Items ${Math.min(i + 500, items.length)} of ${items.length}…`;
+      const { error } = await sb.from('store_items').upsert(items.slice(i, i + 500), { onConflict: 'id' });
+      if (error) { msg.textContent = 'Stopped: ' + error.message; return; }
+    }
+    const kits = st.kits.map((k) => ({ id: k.id, name: k.kit, price: k.price, sell: k.sell, pairs: k.pairs.map(([b, v]) => [slugOf(b), slugOf(v)]), active: true, updated_at: now }));
+    function slugOf(name) { return st.items.find((r) => r.name === name)?.id || name; }
+    const { error: ke } = await sb.from('store_kits').upsert(kits, { onConflict: 'id' });
+    if (ke) { msg.textContent = 'Stopped: ' + ke.message; return; }
+    // anything not in this file comes off sale
+    await sb.from('store_items').update({ active: false }).lt('updated_at', now);
+    await sb.from('store_kits').update({ active: false }).lt('updated_at', now);
+    msg.textContent = `Done: ${items.length} items and ${kits.length} kits.`;
+  });
 
   $('imp').addEventListener('click', async () => {
     const f = $('bank').files[0]; if (!f) return toast('Pick bank.json first', 'bad');
@@ -129,6 +159,12 @@ if (!user || user.role !== 'admin') {
       toast(error ? error.message : 'Saved', error ? 'bad' : '');
     }));
   }
+  // Store catalogue (patch 010); hidden until the store tables exist
+  sb.from('store_kits').select('id', { count: 'exact', head: true }).then(({ error, count }) => {
+    if (error) return;
+    $('a-store').hidden = false;
+    if (count) $('storemsg').textContent = `${count} kits on the database now.`;
+  });
   // Player money and buzz check (patch 009); hidden until the bank is on the database
   async function money() {
     const { data: bal, error } = await sb.rpc('admin_balances');

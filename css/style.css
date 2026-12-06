@@ -543,7 +543,12 @@ body.bigboard .rows-2 .rcard { gap: .4vh; }
 .trophy { width: auto; flex: none; filter: drop-shadow(1px 1px 0 rgba(0,0,0,.5)); }
 .mode-chip .trophy { margin: -3px 0; }
 @media (max-width: 640px) { .stakepick { grid-template-columns: repeat(2, minmax(0, 1fr)); } .modepick { grid-template-columns: 1fr; } }
-.stake { align-items: center; padding: 10px; gap: 8px; }
+.stake { align-items: center; padding: 10px; gap: 8px; min-width: 0; position: relative; }
+/* the card's gold border shows the pick, so the radio itself stays out of sight (still focusable) */
+.stake input { position: absolute; opacity: 0; pointer-events: none; }
+.stake:has(input:focus-visible) { outline: 3px solid var(--gold); outline-offset: 2px; }
+.stake > span { min-width: 0; }
+.stake strong { overflow-wrap: anywhere; }
 .stake input { margin: 0; }
 .paytable { width: 100%; border-collapse: collapse; font-size: 14px; }
 .paytable th, .paytable td { padding: 6px 4px; text-align: left; border-top: 1px solid #22309e; }
