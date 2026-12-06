@@ -735,7 +735,7 @@ body.bigboard #podiums[hidden] { display: none; }
 .someone-buzzed .pod:not(.buzzed) { filter: brightness(.55) saturate(.7); }
 .someone-buzzed .lectern { filter: brightness(.75); }
 /* locked out after a wrong answer: darker, never see-through (opacity shows through a 3D character); waits for the Cry */
-.pod.locked { filter: brightness(.55) saturate(.7); transition: filter .5s 2.2s; }
+.pod.locked { filter: brightness(.72) saturate(.8); transition: filter .6s; }   /* set after the red flash (stage.js) */
 .pod.resigned { filter: grayscale(1) brightness(.35); }
 .pod.resigned .pod-tag { background: #555; color: #eee; }
 .char-fallback { position: absolute; left: 0; right: 0; top: 12%; display: grid; place-items: center; }

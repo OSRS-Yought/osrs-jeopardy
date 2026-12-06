@@ -3,9 +3,9 @@
 // (read from score changes, so Daily Doubles and the Final reveal react too); the host nods Yes or shakes No.
 // Each character stands behind the prototype's 3D podium (js/podium.js) in its own canvas; the canvases persist
 // between updates, and only the podium screens and lights change.
-import { esc, gp, avatar, CROWN, tierOf } from './app.js?v=1796598616';
-import { CharView, lookFromRow } from './character.js?v=1796598616';
-import { buildPodium, PODIUM } from './podium.js?v=1796598616';
+import { esc, gp, avatar, CROWN, tierOf } from './app.js?v=1796598984';
+import { CharView, lookFromRow } from './character.js?v=1796598984';
+import { buildPodium, PODIUM } from './podium.js?v=1796598984';
 
 const EMOTE = { buzz: 864, right: 862, wrong: 860, yes: 855, no: 856, clap: 865, dance: 866, joy: 2109 };
 const PLACE = ['', '1st', '2nd', '3rd', '4th', '5th', '6th'], PLACE_COLOR = ['', '#ffd84a', '#e6ecf5', '#f0a868', '#fff', '#fff', '#fff'];
@@ -83,7 +83,7 @@ export function createStage(el, { sb, hostId }) {
     setTimeout(beat, 900); endTimer = setInterval(beat, 4600);
   }
 
-  const FLASH_MS = 2200, flash = new Map(); let flashTimer = null, lastArgs = null;   // green / red podiums after a judgement
+  const FLASH_MS = 2200, flash = new Map(), lockedSeen = new Set(); let flashTimer = null, lastArgs = null;   // green / red podiums after a judgement
   function update(players, st, { crownMap = null, ratings = null, show = true, ending = null } = {}) {
     lastArgs = [players, st, { crownMap, ratings, show, ending }];
     el.hidden = !show;
@@ -103,7 +103,14 @@ export function createStage(el, { sb, hostId }) {
       const cls = ['pod'];
       if (st.control_seat === p.seat && st.phase === 'board') cls.push('control');
       if (buzz === p.seat) cls.push('buzzed');
-      if (locked.includes(p.seat)) cls.push('locked');      // darkens after a delay (CSS), once their Cry has played
+      // a wrong answer: red the moment they're locked out (the score update can arrive later), dimmed once the red is over
+      if (locked.includes(p.seat) && !lockedSeen.has(`${st.clue?.id}|${p.seat}`)) {
+        lockedSeen.add(`${st.clue?.id}|${p.seat}`);
+        flash.set(p.seat, { color: 'wrong', until: Date.now() + FLASH_MS });
+        clearTimeout(flashTimer); flashTimer = setTimeout(() => update(...lastArgs), FLASH_MS + 50);
+      }
+      const fl = flash.get(p.seat);
+      if (locked.includes(p.seat) && !(fl && fl.until > Date.now())) cls.push('locked');
       if (p.resigned_at) cls.push('resigned');
       x.slot.className = cls.join(' ');
       const answering = buzz === p.seat && !locked.includes(p.seat);
@@ -136,9 +143,11 @@ export function createStage(el, { sb, hostId }) {
         const was = prevScores.get(p.user_id);
         if (was == null || was === p.score) continue;
         views.get(p.seat)?.view?.play(p.score > was ? EMOTE.right : EMOTE.wrong);
-        flash.set(p.seat, { color: p.score > was ? 'right' : 'wrong', until: Date.now() + FLASH_MS });
+        const already = flash.get(p.seat);   // a lock-out's red is already running: don't restart it
+        if (!(p.score < was && already?.color === 'wrong' && already.until > Date.now()))
+          flash.set(p.seat, { color: p.score > was ? 'right' : 'wrong', until: Date.now() + FLASH_MS });
         clearTimeout(flashTimer); flashTimer = setTimeout(() => update(...lastArgs), FLASH_MS + 50);
-        views.get(p.seat)?.podium.light(p.score > was ? 'right' : 'wrong');
+        views.get(p.seat)?.podium.light(flash.get(p.seat)?.color);
         if (p.score > was) up = true; else down = true;
       }
       if (up || down) hostView?.play(up ? EMOTE.yes : EMOTE.no);
