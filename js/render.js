@@ -1,5 +1,5 @@
 // Draws the public game state. Shared by the contestant page, the big board and the host console.
-import { esc, gp, avatar, timeLeft, crown, TIERS, tierBadge, tierOf } from './app.js?v=1796517651';
+import { esc, gp, avatar, timeLeft, crown, TIERS, tierBadge, tierOf, STAKES, stakeOf, rankedPayouts, UNRANKED_WIN, UNRANKED_PLAY } from './app.js?v=1796517651';
 
 export function boardHTML(st, { clickable = false, ddMarks = [] } = {}) {
   if (!st.categories) return '';
@@ -162,6 +162,8 @@ export function resultsHTML(st, players, extra = {}) {
   const ord = (n) => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
   const pct = (r, w) => (r + w ? Math.round((100 * r) / (r + w)) + '%' : '–');
   const row = (label, value) => `<div class="rrow"><span>${label}</span><strong>${value}</strong></div>`;
+  // What each player banked (patch 009): ranked shows profit or loss against the buy-in
+  const bankedTxt = (v, buy) => buy ? `${gp(v)} <span class="${v >= buy ? 'up' : 'down'}">(${v >= buy ? '+' : '−'}${gp(Math.abs(v - buy))})</span>` : `+${gp(v)}`;
   // Tier badge, plus tonight's rating change once the game has counted
   const rtag = (r) => { if (!r) return ''; const t = tierOf(r.rating), c = r.change == null ? '' : Math.round(r.change);
     return `<span class="rtier">${tierBadge(t, { size: 16, title: `${t.name} · rating ${Math.round(r.rating)}` })}${c === '' ? '' : `<span class="${c >= 0 ? 'up' : 'down'}">${c >= 0 ? '▲' : '▼'}${Math.abs(c)}</span>`}</span>`; };
@@ -169,10 +171,11 @@ export function resultsHTML(st, players, extra = {}) {
     const place = placeOf(p), g = extra.stats?.get(p.user_id) || {}, l = extra.life?.get(p.user_id);
     const finalTxt = p.final_correct === true ? '<span class="good">Right</span>' : p.final_correct === false ? '<span class="bad">Wrong</span>' : '–';
     const tonight = `<div class="rface rgame"><div class="rlabel">Tonight</div><div class="rbig">${gp(p.score)}</div>
-      ${row('Right / wrong', `${p.correct_count || 0} / ${p.wrong_count || 0}`)}${row('Accuracy', pct(p.correct_count || 0, p.wrong_count || 0))}
+      ${row('Right / wrong', `${p.correct_count || 0} / ${p.wrong_count || 0}`)}${extra.banked?.has(p.user_id) ? '' : row('Accuracy', pct(p.correct_count || 0, p.wrong_count || 0))}
       ${row('Fastest buzz', p.best_reaction_ms != null ? p.best_reaction_ms + ' ms' : '–')}
       ${g.ddAll ? row('Daily Doubles', `${g.ddRight} / ${g.ddAll}`) : ''}${g.steals ? row('Steals', g.steals) : ''}
-      ${g.biggest ? row('Biggest clue', gp(g.biggest)) : ''}${row('Final', finalTxt)}</div>`;
+      ${g.biggest ? row('Biggest clue', gp(g.biggest)) : ''}${row('Final', finalTxt)}
+      ${extra.banked?.has(p.user_id) ? row('Banked', bankedTxt(extra.banked.get(p.user_id), extra.buyIn)) : ''}</div>`;
     const lifetime = l
       ? `<div class="rface rlife"><div class="rlabel">Lifetime${extra.isTest ? ' · test games don\'t count' : ''}</div><div class="rbig">${gp(l.lifetime_gp)}</div>
         ${row('Hiscores', '#' + l.rank)}${row('Games / wins', `${l.games_played} / ${l.wins}`)}${row('Accuracy', pct(l.correct || 0, l.wrong || 0))}
@@ -202,4 +205,23 @@ export function gameLogStats(events) {
     else if (e.clue_id === cur) otherWrong.add(e.user_id);
   }
   return out;
+}
+
+// ── Payouts, shown up front (patch 009) ──
+const PLACES = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
+/** Full payout table for a game type: rows for 2–6 players, columns for places. stake = null for unranked. */
+export function payoutTableHTML(stake) {
+  const s = stakeOf(stake);
+  const row = (n) => { const pay = s ? rankedPayouts(s.buy, n) : [UNRANKED_WIN, ...Array(n - 1).fill(UNRANKED_PLAY)];
+    return `<tr><th scope="row">${n} players</th>${PLACES.map((_, k) => `<td class="${k === 0 ? 'win' : ''}">${k < n ? gp(pay[k]) : ''}</td>`).join('')}</tr>`; };
+  return `<table class="paytable"><thead><tr><th scope="col">Players</th>${PLACES.map((p) => `<th scope="col">${p}</th>`).join('')}</tr></thead>
+    <tbody>${[2, 3, 4, 5, 6].map(row).join('')}</tbody></table>`;
+}
+/** "If it starts now": each place's payout for the current number of seated players, with profit or loss for ranked. */
+export function payoutNowHTML(game, n) {
+  if (!n) return '<p class="muted" style="margin:0">Payouts show here once players are seated.</p>';
+  const s = game.mode === 'ranked' ? stakeOf(game.stake) : null;
+  const pay = s ? rankedPayouts(s.buy, n) : [UNRANKED_WIN, ...Array(n - 1).fill(UNRANKED_PLAY)];
+  return `<ol class="paynow">${pay.map((v, k) => { const net = s ? v - s.buy : null;
+    return `<li><span class="pn-place">${PLACES[k]}</span><span class="pn-amt${k === 0 ? ' win' : ''}">${gp(v)}</span>${net == null ? '' : `<span class="pn-net ${net >= 0 ? 'up' : 'down'}">${net >= 0 ? '+' : '−'}${gp(Math.abs(net))}</span>`}</li>`; }).join('')}</ol>`;
 }

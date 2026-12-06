@@ -217,23 +217,6 @@ export function rankedPayouts(buy, n) {
   const rest = Array.from({ length: n - 1 }, (_, i) => Math.round(BACK[Math.min(i, 4)] * buy));
   return [pot - rest.reduce((a, x) => a + x, 0), ...rest];
 }
-/** What each seated player banks from a finished game, by user id (ties below 1st share their places evenly). */
-export function gamePayouts(game, seatedPlayers, winnerSeat) {
-  const out = new Map();
-  if (!game || game.is_test || !['unranked', 'ranked'].includes(game.mode)) return out;
-  const win = winnerSeat ?? [...seatedPlayers].sort((a, b) => b.score - a.score || a.seat - b.seat)[0]?.seat;
-  if (game.mode === 'unranked') { seatedPlayers.forEach((p) => out.set(p.user_id, p.seat === win ? UNRANKED_WIN : UNRANKED_PLAY)); return out; }
-  const pay = rankedPayouts(game.buy_in, seatedPlayers.length);
-  const w = seatedPlayers.find((p) => p.seat === win); if (w) out.set(w.user_id, pay[0]);
-  const rest = seatedPlayers.filter((p) => p.seat !== win).sort((a, b) => b.score - a.score);
-  let place = 1;
-  for (let i = 0; i < rest.length;) {
-    const grp = rest.filter((p) => p.score === rest[i].score), sum = pay.slice(place, place + grp.length).reduce((a, x) => a + x, 0);
-    grp.forEach((p) => out.set(p.user_id, Math.floor(sum / grp.length)));
-    place += grp.length; i += grp.length;
-  }
-  return out;
-}
 /** Small label for a game's type: a metal swatch and "Rune table · 2.5M", or "Unranked". */
 export function modeChip(game) {
   if (!game || game.mode === 'legacy' || !game.mode) return '';

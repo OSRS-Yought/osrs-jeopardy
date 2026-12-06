@@ -1,6 +1,6 @@
 // Contestant page, spectator page and big-board view (?view=board) for one game.
-import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap } from './app.js?v=1796517651';
-import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, gameLogStats } from './render.js?v=1796517651';
+import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796517651';
+import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, gameLogStats, payoutNowHTML } from './render.js?v=1796517651';
 import { createAudio, mountPanel } from './audio.js?v=1796517651';
 
 const id = qs('id');
@@ -31,6 +31,7 @@ await loadGame();
 players = await loadPlayers(id);
 const crownMap = await crowns();
 const ratings = await ratingsMap();
+const bank = user ? await myBank() : null;   // null: not signed in, or no bank on the database yet
 $('title').innerHTML = esc(game.title || 'Game') + (game.is_test ? ' <span class="testtag">TEST</span>' : '');
 const where = bigBoard ? 'board' : (user && players.some((x) => x.user_id === user.id) ? 'player' : 'spectator');
 const audio = createAudio(where);
@@ -86,7 +87,10 @@ async function loadResults() {
     const life = new Map((hs || []).map((r, i) => [r.user_id, { ...r, rank: i + 1 }]));
     const tonight = new Map((rg || []).map((r) => [r.user_id, r.rating_after - r.rating_before]));
     const rating = new Map((rt || []).map((r) => [r.user_id, { rating: r.rating, change: tonight.get(r.user_id) ?? null }]));
-    results = { stats: gameLogStats(ev || []), life, rating, isTest: !!game.is_test };
+    // What each player banked, from the ledger (it knows about the daily unranked cap and games too short to pay)
+    const { data: bk, error: bkErr } = ['unranked', 'ranked'].includes(game.mode) && !game.is_test ? await sb.rpc('game_banked', { p_game: id }) : { data: null, error: true };
+    const banked = bkErr ? new Map() : new Map((bk || []).map((r) => [r.user_id, Number(r.amount)]));
+    results = { stats: gameLogStats(ev || []), life, rating, isTest: !!game.is_test, banked, buyIn: game.mode === 'ranked' ? game.buy_in : 0 };
   } catch (e) { results = { stats: new Map(), life: new Map(), rating: new Map(), isTest: !!game.is_test }; }
   resultsLoading = false;
   render();
@@ -162,6 +166,21 @@ function ddFlip(stage, card, from, boardHTMLBefore) {
 window.addEventListener('resize', () => fitClues($('stage')));
 document.fonts?.ready.then(() => fitClues($('stage')));
 
+// What this game pays, shown before anyone sits down (patch 009)
+function lobbyMoneyHTML() {
+  if (!game.mode || game.mode === 'legacy') return '';
+  const n = players.filter((p) => p.seat).length, s = game.mode === 'ranked' ? stakeOf(game.stake) : null;
+  const lines = [];
+  if (game.is_test) lines.push('Test game: nobody pays or banks anything.');
+  else if (s) {
+    lines.push(`${s.name} table: ${gp(s.buy)} comes out of each player's bank when the host starts, and is refunded in full if the game is cancelled. Only 1st makes a profit; every other place gets back part of the buy-in.`);
+    if (bank != null) lines.push(bank >= s.buy ? `Your bank: ${gp(bank)}, ${gp(bank - s.buy)} after the buy-in.` : `Your bank: ${gp(bank)}. That isn't enough for this table, so you can watch but not play.`);
+  } else lines.push('Unranked: free. The winner banks 100k and everyone else 25k.');
+  return `<div class="lobby-pay">${modeChip(game)}
+    <p class="muted" style="margin:0">${n ? `If it starts now with ${n} player${n > 1 ? 's' : ''}:` : 'Payouts by place show here once the host picks players.'}</p>${n ? payoutNowHTML(game, n) : ''}
+    ${lines.map((l) => `<p class="tiny" style="margin:0">${l}</p>`).join('')}</div>`;
+}
+
 function renderLobby() {
   const el = $('lobby');
   if (game.status !== 'lobby' || bigBoard) { el.classList.add('hidden'); return; }
@@ -174,7 +193,7 @@ function renderLobby() {
   else if (m.seat) msg = `You're picked to play. Waiting for the host to start<span class="dots" aria-hidden="true"></span>`;
   else { msg = `You're in. The host picks who plays<span class="dots" aria-hidden="true"></span>`; action = '<button class="btn ghost sm" id="leave">Leave the lobby</button>'; }
   el.innerHTML = `<div class="panel lobby-card"><img src="img/emblem.svg" alt="" width="96" height="96">
-    <p class="lobby-msg">${msg}</p>${action}
+    <p class="lobby-msg">${msg}</p>${action}${lobbyMoneyHTML()}
     <p class="muted lobby-count">${players.length ? `${players.length} joined` : 'Nobody here yet.'}</p>${chips ? `<ul class="chips">${chips}</ul>` : ''}</div>`;
   $('join-si')?.addEventListener('click', signIn);
   $('join')?.addEventListener('click', async () => {

@@ -15,7 +15,7 @@
 <header id="top"></header>
 <main class="wrap" style="padding-top:20px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
 <script type="module">
-import { sb, header, me, esc, toast, avatar, clipUrl, statusChip, BIN, fmtDate } from './js/app.js?v=1796517651';
+import { sb, header, me, esc, toast, avatar, clipUrl, statusChip, BIN, fmtDate, gp, parseGP } from './js/app.js?v=1796517651';
 import { FINAL_SONG } from './js/audio.js?v=1796517651';
 await header();
 const user = await me();
@@ -25,7 +25,7 @@ if (!user || user.role !== 'admin') {
   main.innerHTML = '<p>Admins only.</p>';
 } else {
   main.innerHTML = `<h1>Admin</h1>
-  <nav class="jump" aria-label="Admin sections"><a href="#a-bank">Clue bank</a><a href="#a-clips">Music clips</a><a href="#a-song">Final song</a><a href="#a-games">Games</a><a href="#a-players">Players</a><a href="#a-sugg">Suggested clues</a><a href="#a-flags">Flagged clues</a></nav>
+  <nav class="jump" aria-label="Admin sections"><a href="#a-bank">Clue bank</a><a href="#a-clips">Music clips</a><a href="#a-song">Final song</a><a href="#a-games">Games</a><a href="#a-players">Players</a><a href="#a-money">Player money</a><a href="#a-buzz">Buzz check</a><a href="#a-sugg">Suggested clues</a><a href="#a-flags">Flagged clues</a></nav>
   <section class="panel stack" id="a-bank"><h2 style="margin:0">Clue bank</h2>
     <p class="muted" style="margin:0">Pick <code>bank.json</code> from your computer. Clues are added or updated by id, so re-importing a newer bank is safe. The file never leaves your browser except into the database.</p>
     <div class="row"><input type="file" id="bank" accept=".json,application/json" aria-label="bank.json file"><button class="btn primary" id="imp">Import</button></div>
@@ -45,6 +45,12 @@ if (!user || user.role !== 'admin') {
   <section class="panel stack" id="a-players"><h2 style="margin:0">Players</h2>
     <p class="muted" style="margin:0">People appear here after they sign in once. Change a display name or who can host.</p>
     <div class="tablewrap"><table><thead><tr><th>Player</th><th>Display name</th><th>Role</th></tr></thead><tbody id="people"></tbody></table></div></section>
+  <section class="panel stack" id="a-money" hidden><h2 style="margin:0">Player money</h2>
+    <p class="muted" style="margin:0">Add or take GP from a player's bank (use a minus sign to take, e.g. <code>-250k</code>). A reason is required; the player sees it in their bank history.</p>
+    <div class="tablewrap"><table><thead><tr><th>Player</th><th class="num">Bank</th><th>Adjust</th></tr></thead><tbody id="money"></tbody></table></div></section>
+  <section class="panel stack" id="a-buzz" hidden><h2 style="margin:0">Buzz check</h2>
+    <p class="muted" style="margin:0">Each player's buzz times are measured in their own browser. "Gap" is how much longer the server saw each buzz take than the player claimed; a few hundred ms of network lag is normal. A player whose gap is far above the typical gap in the same games may be faking fast buzzes.</p>
+    <div class="tablewrap"><table><thead><tr><th>Player</th><th class="num">Buzzes</th><th class="num">Claimed (median)</th><th class="num">Gap (median)</th><th class="num">Typical gap, same games</th></tr></thead><tbody id="buzzchk"></tbody></table></div></section>
   <section class="panel stack" id="a-sugg"><h2 style="margin:0">Suggested clues</h2>
     <p class="muted" style="margin:0">From the Suggest a clue page. Download the waiting ones and give the file to Claude to check against the wiki and tidy up;
       you'll get a new <code>bank.json</code> back, and importing it above adds the approved clues and marks every reviewed suggestion. You can also reject one here.</p>
@@ -123,6 +129,32 @@ if (!user || user.role !== 'admin') {
       toast(error ? error.message : 'Saved', error ? 'bad' : '');
     }));
   }
+  // Player money and buzz check (patch 009); hidden until the bank is on the database
+  async function money() {
+    const { data: bal, error } = await sb.rpc('admin_balances');
+    if (error) return;
+    $('a-money').hidden = false;
+    const { data: ppl } = await sb.from('profiles').select('id,username,avatar_url').order('username');
+    const b = new Map((bal || []).map((r) => [r.user_id, Number(r.balance)]));
+    $('money').innerHTML = (ppl || []).map((p) => `<tr><td>${avatar(p.avatar_url, p.username, 24)} ${esc(p.username)}</td><td class="num">${gp(b.get(p.id) || 0)}</td>
+      <td><form class="row" data-adj="${p.id}" style="gap:6px;flex-wrap:wrap"><input type="text" required placeholder="500k or -250k" aria-label="Amount for ${esc(p.username)}" style="width:150px">
+        <input type="text" required maxlength="120" placeholder="Reason" aria-label="Reason for ${esc(p.username)}" style="width:220px"><button class="btn ghost sm">Apply</button></form></td></tr>`).join('');
+    document.querySelectorAll('[data-adj]').forEach((f) => f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const [amtEl, noteEl] = f.querySelectorAll('input'), neg = amtEl.value.trim().startsWith('-'), amt = parseGP(amtEl.value.replace('-', ''));
+      if (!amt) return toast('Enter an amount like 500k or -250k', 'bad');
+      const { error } = await sb.rpc('admin_bank_adjust', { p_user: f.dataset.adj, p_amount: neg ? -amt : amt, p_note: noteEl.value });
+      toast(error ? error.message : 'Bank updated', error ? 'bad' : ''); if (!error) money();
+    }));
+  }
+  async function buzzCheck() {
+    const { data, error } = await sb.rpc('buzz_check');
+    if (error) return;
+    $('a-buzz').hidden = false;
+    $('buzzchk').innerHTML = (data || []).map((r) => { const odd = r.median_gap > 3 * Math.max(150, r.games_median_gap) && r.median_gap - r.games_median_gap > 500;
+      return `<tr${odd ? ' class="flagrow"' : ''}><td>${esc(r.username)}${odd ? ' <span class="short">Check</span>' : ''}</td><td class="num">${r.buzzes}</td><td class="num">${r.median_claimed} ms</td><td class="num">${r.median_gap} ms</td><td class="num">${r.games_median_gap} ms</td></tr>`; }).join('')
+      || '<tr><td colspan="5" class="muted">No buzzes recorded yet.</td></tr>';
+  }
   async function flags() {
     const { data } = await sb.from('clue_flags').select('id,note,resolved,clue_id,clues(clue,answer,active)').eq('resolved', false).order('created_at', { ascending: false });
     $('flags').innerHTML = (data || []).map((f) => `<tr><td>${esc(f.clues?.clue)}</td><td>${esc(f.clues?.answer)}</td><td>${esc(f.note || '')}</td>
@@ -192,7 +224,7 @@ if (!user || user.role !== 'admin') {
     a.href = URL.createObjectURL(new Blob([JSON.stringify({ exported: new Date().toISOString(), suggestions: out }, null, 1)], { type: 'application/json' }));
     a.download = `suggestions-${new Date().toISOString().slice(0, 10)}.json`; a.click(); URL.revokeObjectURL(a.href);
   });
-  people(); flags(); songNow(); games(); sugg();
+  people(); flags(); songNow(); games(); sugg(); money(); buzzCheck();
 }
 </script>
 </body>

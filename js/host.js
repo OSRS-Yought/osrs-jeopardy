@@ -1,6 +1,6 @@
 // Host console: create a game, seat players, build the board, then run it.
-import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier } from './app.js?v=1796517651';
-import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip } from './render.js?v=1796517651';
+import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank } from './app.js?v=1796517651';
+import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML } from './render.js?v=1796517651';
 import { info } from './categories.js?v=1796517651';
 import { loadPool, buildGame, fillable, forPlayers } from './builder.js?v=1796517651';
 import { createAudio, mountPanel } from './audio.js?v=1796517651';
@@ -18,22 +18,52 @@ if (!user || !['host', 'admin'].includes(user.role)) {
 
 const id = qs('id');
 if (!id) {
+  // Unranked or ranked (patch 009). Without the bank on the database, games are created the old way.
+  const econ = (await myBank()) != null;
   main.innerHTML = `<h1>Host a game</h1>
-    <form id="new" class="panel stack" style="max-width:520px">
-      <label for="t">Game name</label><input id="t" type="text" required maxlength="60" placeholder="Friday night trivia">
-      <label class="check"><input type="checkbox" id="test"> <span>Test game: doesn't count toward the hiscores and doesn't use up clues</span></label>
-      <button class="btn primary">Create lobby</button></form>
+    <form id="new" class="newgame">
+      <div class="panel stack">
+        <label for="t">Game name</label><input id="t" type="text" required maxlength="60" placeholder="Friday night trivia">
+        ${econ ? `<fieldset class="modepick"><legend>Type of game</legend>
+          <label class="modecard"><input type="radio" name="mode" value="unranked" checked><span><strong>Unranked</strong>
+            <span class="muted">Free to join. The winner banks 100k and everyone else 25k. Tiers don't move.</span></span></label>
+          <label class="modecard"><input type="radio" name="mode" value="ranked"><span><strong>Ranked</strong>
+            <span class="muted">Everyone pays the table's buy-in when you start; the pot pays out by place. Counts for tiers.</span></span></label></fieldset>
+        <fieldset class="stakepick" id="stakes" hidden><legend>Table and buy-in</legend>
+          ${STAKES.map((k, i) => `<label class="stake"><input type="radio" name="stake" value="${k.id}" ${i === 0 ? 'checked' : ''}>
+            <i style="background:${k.color}" aria-hidden="true"></i><span><strong>${k.name}</strong><span class="muted">${gp(k.buy)}</span></span></label>`).join('')}</fieldset>` : ''}
+        <label class="check"><input type="checkbox" id="test"> <span>Test game: nothing counts, nobody pays, clues aren't used up</span></label>
+        <button class="btn primary" style="align-self:flex-start">Open the lobby</button>
+      </div>
+      ${econ ? '<aside class="panel stack" id="paypreview"></aside>' : ''}
+    </form>
     <h2 style="margin-top:30px">Your games</h2><div id="mine" class="stack"></div>`;
+  const pick = () => ({ mode: main.querySelector('[name=mode]:checked')?.value || 'unranked', stake: main.querySelector('[name=stake]:checked')?.value || null });
+  const preview = () => {
+    if (!econ) return;
+    const { mode, stake } = pick(), s = stakeOf(stake);
+    $('stakes').hidden = mode !== 'ranked';
+    $('paypreview').innerHTML = mode === 'ranked'
+      ? `<h2 style="margin:0">${s.name} table · ${gp(s.buy)} buy-in</h2>
+        <p class="muted" style="margin:0">Players see exactly this before they sit down. 1st takes the pot; every other place gets back part of the buy-in, never all of it.</p>
+        ${payoutTableHTML(stake)}
+        <p class="muted tiny" style="margin:0">The house adds ${gp(Math.min(Math.floor(s.buy / 10), 25e3))} per player. Buy-ins are taken when you start and refunded in full if the game is cancelled. Players who can't cover it can only watch.</p>`
+      : `<h2 style="margin:0">Unranked · free</h2><p class="muted" style="margin:0">Nobody pays. The winner banks 100k and everyone else 25k, whatever the scores (up to 3 paid unranked games per player a day).</p>${payoutTableHTML(null)}`;
+  };
+  main.querySelectorAll('[name=mode],[name=stake]').forEach((r) => r.addEventListener('change', preview));
+  preview();
   $('new').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const { data, error } = await sb.from('games').insert({ host_id: user.id, title: $('t').value.trim(), is_test: $('test').checked, public_state: { phase: 'lobby' } }).select('id').single();
+    const row = { host_id: user.id, title: $('t').value.trim(), is_test: $('test').checked, public_state: { phase: 'lobby' } };
+    if (econ) { const { mode, stake } = pick(); row.mode = mode; row.stake = mode === 'ranked' ? stake : null; }
+    const { data, error } = await sb.from('games').insert(row).select('id').single();
     if (error) return toast(error.message, 'bad');
     location.href = 'host.html?id=' + data.id;
   });
-  const { data: mine } = await sb.from('games').select('id,title,status,created_at,is_test').eq('host_id', user.id).order('created_at', { ascending: false }).limit(20);
+  const { data: mine } = await sb.from('games').select('*').eq('host_id', user.id).order('created_at', { ascending: false }).limit(20);
   const drawMine = (list) => { $('mine').innerHTML = list.map((g) => `<div class="panel gamerow${g.status === 'done' ? ' over' : ''}">
       <a class="g-main" href="host.html?id=${g.id}"><span class="g-title">${esc(g.title || 'Untitled')}</span>
-        <span class="g-sub">Created ${new Date(g.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span></a>
+        <span class="g-sub">Created ${new Date(g.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${modeChip(g)}</span></a>
       <span class="g-side">${statusChip(g.status, g.is_test)}<a class="btn ${g.status === 'done' ? 'ghost' : 'primary'} sm" href="host.html?id=${g.id}" style="text-decoration:none">${g.status === 'done' ? 'Open' : 'Continue'}</a>
       ${g.status !== 'done' || user.role === 'admin' ? `<button class="btn ghost danger sm icon" data-del="${g.id}" data-t="${esc(g.title || 'this game')}" aria-label="Delete ${esc(g.title || 'game')}" title="Delete">${BIN}</button>` : ''}</span></div>`).join('') || '<div class="panel empty"><p class="muted">No games yet. Name one above to open a lobby.</p></div>'; };
   let mineList = mine || []; drawMine(mineList);
@@ -125,23 +155,40 @@ function dangerHTML() {
     <p class="muted tiny">Removes the game, its players and scores, buzzes and log. ${game.is_test ? '' : 'Clues it used go back in your pool.'}</p></div></details>`;
 }
 
+// Ranked lobby: who can't cover the buy-in (checked by the database; amounts stay private)
+let short = new Set();
+async function checkCover() {
+  if (game.mode !== 'ranked' || game.is_test) { short = new Set(); return; }
+  const { data } = await sb.rpc('lobby_can_cover', { p_game: id });
+  const next = new Set((data || []).filter((r) => !r.covers).map((r) => r.user_id));
+  if ([...next].join() !== [...short].join()) { short = next; render(); }
+}
+function payPanelHTML() {
+  if (!game.mode || game.mode === 'legacy') return '';
+  const n = seated().length;
+  return `<div class="panel stack"><h2 style="margin:0">Payout</h2><div>${modeChip(game)}${game.is_test ? ' <span class="muted tiny">Test game: nobody pays or banks anything</span>' : ''}</div>
+    <p class="muted" style="margin:0">${n ? `If it starts now with ${n} player${n > 1 ? 's' : ''}:` : 'Pick players to see the payout.'}</p>${payoutNowHTML(game, n)}
+    ${game.mode === 'ranked' ? '<p class="muted tiny" style="margin:0">Buy-ins come out when you start and are refunded in full if the game is cancelled.</p>' : ''}</div>`;
+}
+
 function renderLobby() {
   const count = seated().length;
+  checkCover();
   main.innerHTML = `<h1>${esc(game.title || 'Game')}${game.is_test ? ' <span class="testtag">TEST</span>' : ''}</h1>
   <div class="console"><div class="stack">
     <div class="panel stack"><h2 style="margin:0">1 · Pick who plays</h2>
       <p class="muted" style="margin:0">Everyone who joins the lobby shows up here. Pick 1 to 6 contestants.</p>
-      <ul class="plist">${players.map((p) => `<li>${avatar(p.avatar_url, p.name)}<span style="flex:1">${esc(p.name)}</span>
+      <ul class="plist">${players.map((p) => `<li>${avatar(p.avatar_url, p.name)}<span style="flex:1">${esc(p.name)}${short.has(p.user_id) ? ' <span class="short" title="Not enough in the bank for this table">Can\'t cover the buy-in</span>' : ''}</span>
         <label class="check" style="align-items:center"><input type="checkbox" data-seat="${p.user_id}" ${p.seat ? 'checked' : ''} ${!p.seat && count >= 6 ? 'disabled' : ''}> Playing</label></li>`).join('') || '<li class="muted">Nobody yet. Share the player link.</li>'}</ul>
       <div class="row"><button class="btn ghost sm" id="refresh">Refresh list</button>
-        ${players.some((p) => p.user_id === user.id) ? '' : '<button class="btn ghost sm" id="joinme">Add me as a player</button>'}</div></div>
+        ${game.is_test && !players.some((p) => p.user_id === user.id) ? '<button class="btn ghost sm" id="joinme">Add me as a player (test games only)</button>' : ''}</div></div>
     <div class="panel stack"><h2 style="margin:0">2 · Build the board</h2>
       ${pool ? buildControls() : `<p class="muted" style="margin:0">Loads the clue bank (hosts only), then picks categories. Clues you've already seen as host are skipped.</p><button class="btn primary" id="loadpool" style="align-self:flex-start">Load clue bank</button>`}
       <div id="preview">${draft ? previewHTML() : ''}</div></div>
     <div class="panel stack"><h2 style="margin:0">3 · Start</h2>
       <button class="btn primary" id="start" ${draft && count ? '' : 'disabled'} style="align-self:flex-start">Start the game</button>
       <p class="muted" style="margin:0">${!draft ? 'Build a board first.' : !count ? 'Pick at least one contestant.' : 'Ready when you are.'}</p></div>
-  </div><div class="stack">${linksHTML()}<div id="side-snd"></div>${dangerHTML()}</div></div>`;
+  </div><div class="stack">${payPanelHTML()}${linksHTML()}<div id="side-snd"></div>${dangerHTML()}</div></div>`;
   $('side-snd').appendChild(sndEl);
   main.querySelectorAll('[data-seat]').forEach((cb) => cb.addEventListener('change', () => toggleSeat(cb.dataset.seat, cb.checked)));
   $('refresh').addEventListener('click', async () => { players = await loadPlayers(id); render(); });
@@ -205,11 +252,13 @@ async function startGame() {
   const { error: e1 } = await sb.from('game_secrets').upsert({ game_id: id, board, daily_doubles: draft.dd });
   if (e1) return toast(e1.message, 'bad');
   secrets = { board, daily_doubles: draft.dd };
+  // Starting takes the ranked buy-ins; the database refuses if a seated player can't cover theirs.
+  const { error: e2 } = await sb.from('games').update({ status: 'round1', started_at: new Date().toISOString() }).eq('id', id);
+  if (e2) return toast(e2.message, 'bad');
+  game.status = 'round1';
   await sb.from('game_players').delete().eq('game_id', id).is('seat', null); // lobby watchers who weren't picked
   players = await loadPlayers(id);
   const first = seated()[Math.floor(Math.random() * seated().length)];
-  game.status = 'round1';
-  await sb.from('games').update({ status: 'round1', started_at: new Date().toISOString() }).eq('id', id);
   await save(roundState(1, first.seat));
   note('Game started');
 }
@@ -598,8 +647,11 @@ async function finish() {
   const winner = st.winner_seat || ranked[0]?.seat;
   const publicTb = st.tiebreak ? { text: st.tiebreak.text, category: st.tiebreak.category, answer: st.tiebreak.answer, by: st.tiebreak.by || null } : null;
   game.status = 'done';
-  await sb.from('games').update({ status: 'done', finished_at: new Date().toISOString() }).eq('id', id);
-  await save({ phase: 'done', winner_seat: winner, tiebreak: publicTb });
+  // status and the winner in ONE update: the database pays out (and works out tiers) as the game turns 'done'
+  st = { ...st, phase: 'done', winner_seat: winner, tiebreak: publicTb };
+  const { error } = await sb.from('games').update({ status: 'done', finished_at: new Date().toISOString(), public_state: st }).eq('id', id);
+  if (error) toast('Save failed: ' + error.message, 'bad');
+  render();
   note('Game finished');
   audio.fx('gameOver');
 }

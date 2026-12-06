@@ -23,7 +23,7 @@
 <header id="top"></header>
 <main class="wrap" style="padding-top:28px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
 <script type="module">
-import { sb, header, me, esc, gp, qs, avatar, toast, signIn, crowns, crown, fmtDate, TIERS, tierOf, tierBadge, tierProgress } from './js/app.js?v=1796517651';
+import { sb, header, me, esc, gp, qs, avatar, toast, signIn, crowns, crown, fmtDate, TIERS, tierOf, tierBadge, tierProgress, myBank } from './js/app.js?v=1796517651';
 import { computeAchievements, achievementsHTML } from './js/achievements.js?v=1796517651';
 await header();
 const user = await me();
@@ -90,6 +90,20 @@ if (!pid) {
         ${pts.length > 1 ? `<svg class="rating-spark" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Rating over ${pts.length - 1} games">${bands}<polyline points="${line}" fill="none" stroke="${t.color}" stroke-width="2.5" stroke-linejoin="round"/></svg>` : ''}
       </div>`;
     })();
+    // Your bank (patch 009): only on your own profile; balances and history are private
+    const bankHTML = await (async () => {
+      if (!own) return '';
+      const bal = await myBank();
+      if (bal == null) return '';
+      const { data: led } = await sb.from('bank_ledger').select('amount,kind,note,created_at,games(title)').eq('user_id', pid).order('created_at', { ascending: false }).limit(25);
+      const KIND = { grant: 'Starter grant', backfill: 'Earlier games', payout: 'Payout', buy_in: 'Buy-in', refund: 'Refund', purchase: 'Bought', sale: 'Sold', admin: 'Adjusted by the admin' };
+      const rows = (led || []).map((r) => `<tr><td>${fmtDate(r.created_at)}</td><td>${esc(KIND[r.kind] || r.kind)}${r.games?.title ? ' · ' + esc(r.games.title) : ''}${r.note && r.kind !== 'grant' ? `<span class="muted"> · ${esc(r.note)}</span>` : ''}</td>
+        <td class="num ${r.amount >= 0 ? 'up' : 'down'}">${r.amount >= 0 ? '+' : '−'}${gp(Math.abs(r.amount))}</td></tr>`).join('');
+      return `<section aria-labelledby="bk-h"><h2 id="bk-h">Bank</h2><div class="panel stack">
+        <div class="bank-total"><span class="muted">Your bank</span><span class="bank-gp">${gp(bal)}</span></div>
+        <p class="muted" style="margin:0;font-size:14px">Only you can see this. Earned from games; the store is coming.</p>
+        ${rows ? `<div class="tablewrap"><table><thead><tr><th>Date</th><th>What</th><th class="num">GP</th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}</div></section>`;
+    })();
     const ord = (n) => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
     const s = hs || { lifetime_gp: 0, best_game_gp: null, games_played: 0, wins: 0, correct: 0, wrong: 0, finals_correct: 0, fastest_buzz_ms: null };
     const acc = s.correct + s.wrong ? Math.round(100 * s.correct / (s.correct + s.wrong)) + '%' : '–';
@@ -108,6 +122,7 @@ if (!pid) {
           <button class="btn ghost" type="button" id="dav">Use my Discord picture again</button></form>` : ''}
       <section aria-labelledby="rt-h"><h2 id="rt-h">Tier</h2>${ratingHTML}
         <p class="muted" style="font-size:14px">Every answer is a contest with the clue: right on a hard one moves you up a lot, wrong on an easy one costs you. Where you finish against the other players counts too. Tiers go Easy, Medium, Hard, Elite, Master, Grandmaster, like Combat Achievements.</p></section>
+      ${bankHTML}
       <section aria-labelledby="st-h"><h2 id="st-h">Stats</h2><div class="stats">
         ${stat(gp(s.lifetime_gp), 'Lifetime winnings', s.lifetime_gp < 0)}
         ${stat(s.best_game_gp == null ? '–' : gp(s.best_game_gp), 'Best single game', s.best_game_gp < 0)}
