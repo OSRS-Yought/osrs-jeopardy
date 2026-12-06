@@ -1,5 +1,5 @@
 // Draws the public game state. Shared by the contestant page, the big board and the host console.
-import { esc, gp, avatar, timeLeft, crown } from './app.js?v=1796515987';
+import { esc, gp, avatar, timeLeft, crown } from './app.js?v=1796516285';
 
 export function boardHTML(st, { clickable = false, ddMarks = [] } = {}) {
   if (!st.categories) return '';
