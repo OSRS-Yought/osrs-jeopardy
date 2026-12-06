@@ -1,5 +1,5 @@
 // Draws the public game state. Shared by the contestant page, the big board and the host console.
-import { esc, gp, avatar, timeLeft, crown, TIERS, tierBadge, tierOf, STAKES, stakeOf, rankedPayouts, UNRANKED_WIN, UNRANKED_PLAY } from './app.js?v=1796574258';
+import { esc, gp, avatar, timeLeft, crown, TIERS, tierBadge, tierOf, STAKES, stakeOf, rankedPayouts, UNRANKED_WIN, UNRANKED_PLAY } from './app.js?v=1796574879';
 
 // pick: the square the player in control locked in ({ col, row }, from games.board_pick); pickable: this is that
 // player's own board, so squares are buttons (data-pcol); pending: their first click, waiting for the second.
@@ -25,7 +25,8 @@ export function boardHTML(st, { clickable = false, ddMarks = [], pick = null, pi
   return `<div class="board" role="grid" aria-label="Round ${st.round} board">${cats}${cells}</div>`;
 }
 
-export function podiumsHTML(players, st, { crownMap = null, links = false, ratings = null } = {}) {
+// portraits: user id -> a still of their character (shown in place of the Discord picture)
+export function podiumsHTML(players, st, { crownMap = null, links = false, ratings = null, portraits = null } = {}) {
   const seated = players.filter((p) => p.seat).sort((a, b) => a.seat - b.seat);
   const locked = st.clue?.locked || [];
   return `<div class="podiums">${seated.map((p) => {
@@ -37,7 +38,8 @@ export function podiumsHTML(players, st, { crownMap = null, links = false, ratin
     const tag = p.resigned_at ? '<span class="ctl-tag res-tag">Resigned</span>' : st.control_seat === p.seat && st.phase === 'board' ? '<span class="ctl-tag">Picking</span>' : st.clue?.buzz_seat === p.seat ? '<span class="ctl-tag" style="background:var(--ok)">Answering</span>' : '';
     const r = crownMap?.get(p.user_id);
     const rt = ratings?.get(p.user_id), t = rt != null ? tierOf(rt) : null;
-    const nm = `${avatar(p.avatar_url, p.name, 24)}<span>${esc(p.name)}</span>${r ? crown(r, 20) : ''}${t ? tierBadge(t, { size: 15 }) : ''}`;
+    const pic = portraits?.get(p.user_id);
+    const nm = `${pic ? `<img class="pchar" src="${pic}" alt="" width="40" height="40">` : avatar(p.avatar_url, p.name, 24)}<span>${esc(p.name)}</span>${r ? crown(r, 20) : ''}${t ? tierBadge(t, { size: 15 }) : ''}`;
     return `<div class="${cls.join(' ')}">${tag}<div class="pname">${links ? `<a class="plink" href="profile.html?id=${esc(p.user_id)}" target="_blank" rel="noopener">${nm}</a>` : nm}</div>
       <div class="score${p.score < 0 ? ' neg' : ''}">${gp(p.score)}</div></div>`;
   }).join('')}</div>`;
@@ -163,6 +165,14 @@ export function fitClues(root) {
 // ── end of game: one card per player, gold/silver/bronze crowns, tonight's stats fading to lifetime stats and back ──
 // extra: { stats: Map(user_id -> { ddRight, ddAll, steals, biggest }), life: Map(user_id -> hiscores row + rank), isTest }
 export function resultsHTML(st, players, extra = {}) {
+  const cards = resultCards(st, players, extra);
+  const n = cards.size, cols = n <= 4 ? Math.max(1, n) : 3;
+  return `<div class="results rows-${n <= 4 ? 1 : 2} cols-${cols}" style="--cols:${cols}"><div class="rtitle">Final standings</div><div class="rgrid">${[...cards.values()].map((c) => c.html).join('')}</div></div>`;
+}
+
+/** Each seated player's results card, in finishing order: user id -> { place, html } (the stream's end screen puts
+ *  each one above that player's podium). */
+export function resultCards(st, players, extra = {}) {
   const seated = players.filter((p) => p.seat);
   const order = seated.slice().sort((a, b) => (b.score - a.score) || ((b.seat === st.winner_seat) - (a.seat === st.winner_seat)));
   const placeOf = (p) => (p.seat === st.winner_seat ? 1 : 1 + order.filter((o) => o.score > p.score || (o.score === p.score && o.seat === st.winner_seat)).length);
@@ -174,7 +184,7 @@ export function resultsHTML(st, players, extra = {}) {
   // Tier badge, plus tonight's rating change once the game has counted
   const rtag = (r) => { if (!r) return ''; const t = tierOf(r.rating), c = r.change == null ? '' : Math.round(r.change);
     return `<span class="rtier">${tierBadge(t, { size: 16, title: `${t.name} · rating ${Math.round(r.rating)}` })}${c === '' ? '' : `<span class="${c >= 0 ? 'up' : 'down'}">${c >= 0 ? '▲' : '▼'}${Math.abs(c)}</span>`}</span>`; };
-  const cards = order.map((p) => {
+  return new Map(order.map((p) => {
     const place = placeOf(p), g = extra.stats?.get(p.user_id) || {}, l = extra.life?.get(p.user_id);
     const finalTxt = p.final_correct === true ? '<span class="good">Right</span>' : p.final_correct === false ? '<span class="bad">Wrong</span>' : '–';
     const tonight = `<div class="rface rgame"><div class="rlabel">Tonight</div><div class="rbig">${gp(p.score)}</div>
@@ -189,13 +199,12 @@ export function resultsHTML(st, players, extra = {}) {
         ${row('Best game', gp(l.best_game_gp))}${row('Fastest buzz', l.fastest_buzz_ms != null ? l.fastest_buzz_ms + ' ms' : '–')}
         ${row('Finals right', l.finals_correct || 0)}</div>`
       : `<div class="rface rlife"><div class="rlabel">Lifetime</div><p class="rnone">No saved games yet${extra.isTest ? ': test games don\'t count' : ''}.</p></div>`;
-    return `<div class="rcard place-${place}">
+    const card = `<div class="rcard place-${place}">
       <div class="rhead"><span class="ravatar">${avatar(p.avatar_url, p.name, 56)}${place <= 3 ? `<span class="rcrown">${crown(place, 40)}</span>` : ''}</span>
         <div class="rwho"><div class="rname">${esc(p.name)}</div><div class="rplace">${ord(place)}${p.seat === st.winner_seat ? ' · Winner' : ''}${rtag(extra.rating?.get(p.user_id))}</div></div></div>
       <div class="rfaces">${tonight}${lifetime}</div></div>`;
-  }).join('');
-  const cols = order.length <= 4 ? Math.max(1, order.length) : 3;
-  return `<div class="results rows-${order.length <= 4 ? 1 : 2} cols-${cols}" style="--cols:${cols}"><div class="rtitle">Final standings</div><div class="rgrid">${cards}</div></div>`;
+    return [p.user_id, { place, html: card }];
+  }));
 }
 
 /** Tonight's extras from the game log (readable by anyone once the game is finished). */

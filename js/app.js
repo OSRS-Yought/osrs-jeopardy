@@ -1,6 +1,6 @@
 // Shared helpers: Supabase client, sign-in, header, formatting.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796574258';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796574879';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
@@ -49,7 +49,7 @@ export function avatar(url, name, size = 28) {
 }
 
 // ── hiscore crowns: gold, silver and bronze for the top three by lifetime winnings ──
-const CROWN = { 1: ['#F5BD1F', '#FFE27A', '#9a6a00', 'Gold crown: #1 on the hiscores'],
+export const CROWN = { 1: ['#F5BD1F', '#FFE27A', '#9a6a00', 'Gold crown: #1 on the hiscores'],
                 2: ['#C3CCDA', '#F2F5FA', '#6b7385', 'Silver crown: #2 on the hiscores'],
                 3: ['#CD7F32', '#EFB07A', '#7a4512', 'Bronze crown: #3 on the hiscores'] };
 export function crown(rank, size = 18) {
@@ -107,7 +107,7 @@ export async function header() {
   el.querySelector('#signout')?.addEventListener('click', signOut);
   // collection log pop-ups for your own drops (not on the stream view, which shows everyone's for its game)
   // started a moment after the page loads, so its live connection never competes with the page's own first requests
-  if (p && !document.body.classList.contains('bigboard')) setTimeout(() => import('./drops.js?v=1796574258').then((m) => m.watchMyDrops(p.id)).catch(() => {}), 2500);
+  if (p && !document.body.classList.contains('bigboard')) setTimeout(() => import('./drops.js?v=1796574879').then((m) => m.watchMyDrops(p.id)).catch(() => {}), 2500);
   if (p) myBank().then((b) => { const w = el.querySelector('#who-bank'); if (w && b != null) { w.hidden = false; w.title = 'Your bank'; w.innerHTML = `<span class="sr-only">Bank </span>${gp(b)}`; } });
 }
 

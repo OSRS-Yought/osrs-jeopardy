@@ -53,8 +53,39 @@ export function buildPodium({ host = false } = {}) {
     x.textAlign = 'center'; x.textBaseline = 'middle';
     fitFont(x, text, '{}px "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive', 88, w - 40);
     x.fillStyle = '#fff'; x.fillText(text, w / 2, h / 2 + 4); });
-  const lower = screenTexture(64, 32, (x, w, h) => blueScreen(x, w, h));
-  lower.redraw();
+  // the lower screen: the player's hiscores crown and tier badge during a game; their place at the end
+  const lower = screenTexture(512, 144, (x, w, h, what = {}) => { blueScreen(x, w, h);
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    if (what.text) {
+      fitFont(x, what.text, '800 {}px "Arial Black", Arial, sans-serif', 80, w - 40);
+      x.fillStyle = '#000'; x.fillText(what.text, w / 2 + 5, h / 2 + 7); x.fillStyle = what.color || '#fff'; x.fillText(what.text, w / 2, h / 2 + 2);
+      return;
+    }
+    const items = [];
+    if (what.crown) items.push({ w: 120, draw: (cx) => {                     // the site's crown, 16-unit path
+      x.save(); x.translate(cx - 56, h / 2 - 56); x.scale(7, 7);
+      const p = new Path2D('M1 5 L4.5 8.5 L8 2.5 L11.5 8.5 L15 5 L13.5 13 H2.5 Z');
+      x.fillStyle = what.crown.fill; x.fill(p); x.lineWidth = 1; x.lineJoin = 'round'; x.strokeStyle = what.crown.stroke; x.stroke(p); x.restore(); } });
+    if (what.tier) {
+      const label = what.tier.name; x.font = '800 54px "Arial Black", Arial, sans-serif';
+      items.push({ w: 96 + 16 + x.measureText(label).width, draw: (cx, iw) => {   // tier shield with its number, then the name
+        const left = cx - iw / 2;
+        x.save(); x.translate(left, h / 2 - 55); x.scale(4.8, 4.8);
+        const p = new Path2D('M10 1 L19 4 V11 C19 16.5 15 20 10 22 C5 20 1 16.5 1 11 V4 Z');
+        x.fillStyle = what.tier.color; x.fill(p); x.lineWidth = 1.4; x.strokeStyle = 'rgba(0,0,0,.55)'; x.stroke(p); x.restore();
+        x.font = '800 58px "Arial Black", Arial, sans-serif'; x.lineWidth = 10; x.strokeStyle = '#000'; x.strokeText(String(what.tier.n), left + 48, h / 2 + 4);
+        x.fillStyle = '#fff'; x.fillText(String(what.tier.n), left + 48, h / 2 + 4);
+        x.font = '800 54px "Arial Black", Arial, sans-serif'; x.textAlign = 'left';
+        x.fillStyle = '#000'; x.fillText(label, left + 112 + 4, h / 2 + 8); x.fillStyle = what.tier.color; x.fillText(label, left + 112, h / 2 + 4);
+        x.textAlign = 'center'; } });
+    }
+    const gap = 30, total = items.reduce((t, it) => t + it.w, 0) + gap * (items.length - 1), sc = Math.min(1, (w - 30) / total);
+    x.save(); x.translate(w / 2, h / 2); x.scale(sc, sc); x.translate(-w / 2, -h / 2);
+    let cx = w / 2 - total / 2;
+    for (const it of items) { it.draw(cx + it.w / 2, it.w); cx += it.w + gap; }
+    x.restore();
+  });
+  lower.redraw({});
   const screen = (t, h, y) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(MW - 10, h), new THREE.MeshBasicMaterial({ map: t.tex })); m.position.set(0, B + y, D / 2 - 2.4); G.add(m); };
   screen(score, 18, H - 12);
   screen(name, 34, H - 42);
@@ -70,5 +101,6 @@ export function buildPodium({ host = false } = {}) {
     light(on) { bar.color.set(on ? 0xffd24a : IDLE_BAR); glow.color.set(on ? 0xffc23a : IDLE_GLOW); warm.intensity = on ? 9000 : 0; },
     setScore: (t) => score.redraw(t),
     setName: (t) => name.redraw(t),
+    setLower: (what) => lower.redraw(what || {}),
   };
 }

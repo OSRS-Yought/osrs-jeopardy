@@ -99,6 +99,7 @@ button.cell:hover:not(:disabled) { background: var(--board-hi); }
 .podium .score { font-family: var(--game-font); font-size: 32px; text-shadow: var(--px) var(--px) 0 #000; font-weight: 700; color: var(--gold); }
 .podium .score.neg { color: var(--bad); }
 .podium .pname { font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.pchar { width: 40px; height: 40px; flex: none; margin: -8px 0 -8px -4px; border-radius: 8px; background: radial-gradient(circle at 50% 40%, #2a3ad8, #0a1260 75%); }
 
 /* buzzer */
 .buzzer { width: min(340px, 80vw); aspect-ratio: 1; border-radius: 50%; border: 10px solid var(--line); background: #8a1b1b; color: #fff; font-family: var(--game-font); font-size: 48px; font-weight: 700; box-shadow: 0 10px 0 #3c0909; margin: 20px auto; display: block; }
@@ -727,3 +728,23 @@ body.bigboard #podiums[hidden] { display: none; }
 .char-fallback { top: auto; bottom: 0; height: 60%; align-content: center; gap: .4vh; background: #0d1a8a; border: 3px solid #0a0f4a; border-radius: 6px; color: #fff; font-family: var(--game-font); }
 .char-fallback img { width: 28%; height: auto; border-radius: 50%; }
 .pod-fb-name { font-size: clamp(14px, 1.3vw, 26px); } .pod-fb-score { font-size: clamp(22px, 3.4vh, 48px); color: var(--gold); }
+
+/* the stream's end screen: the stage fills the window, each player's results card above their podium */
+body.bigboard.phase-done #stage { display: none; }
+body.bigboard.phase-done #podiums { height: auto; }
+.rsstage.ending .pods { padding: 0 3vw 0 17vw; gap: 1.6vw; }
+.rsstage.ending .pod { flex: 0 1 15vw; }
+.end-title { position: absolute; top: 1.2vh; left: 0; right: 0; text-align: center; z-index: 3; font-family: var(--game-font); color: var(--gold); font-size: clamp(28px, 3.4vw, 64px); text-shadow: 3px 3px 0 #000; }
+.pod-card { position: absolute; left: -.4vw; right: -.4vw; top: clamp(64px, 10.5vh, 124px); bottom: calc(1.43 * var(--podw, 200px)); z-index: 2; display: flex; align-items: flex-end; }
+.pod-card .rcard { width: 100%; max-height: 100%; padding: 1vh .8vw; gap: .5vh; border-radius: 12px; overflow: hidden; animation-delay: .4s; }
+.pod-card .rhead { --av: 0px; padding-top: 0; }
+.pod-card .ravatar .av, .pod-card .ravatar .av-blank { display: none !important; }
+.pod-card .rcrown { position: static; transform: none; width: clamp(26px, 2.4vw, 46px); }
+.pod-card .rname { font-size: clamp(15px, 1.25vw, 26px); }
+.pod-card .rplace { font-size: clamp(12px, .9vw, 18px); }
+.pod-card .rbig { font-size: clamp(20px, 2vw, 40px); }
+.pod-card .rlabel { font-size: clamp(10px, .65vw, 13px); }
+.pod-card .rrow { font-size: clamp(11px, .78vw, 16px); padding: .15vh 0; }
+.pod-card .rface { gap: 0; }
+.pod-card .rbig { margin-bottom: 0; }
+@media (max-width: 640px) { .cell small { display: none; } }

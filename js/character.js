@@ -7,7 +7,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js';
 
 const BASE = new URL('../models/', import.meta.url).href;
-const MV = 3;   // bump when the models are re-exported, so browsers fetch the new files
+const MV = 4;   // bump when the models are re-exported, so browsers fetch the new files
 const KIT_SLOT = { 0: 8, 1: 11, 2: 4, 3: 6, 4: 9, 5: 7, 6: 10 };          // body part -> equipment slot
 export const DEFAULT_KITS = [[0, 10, 18, 26, 33, 36, 42], [46, 296, 56, 61, 67, 70, 79]];   // male, female (296: clean-shaven; heads need a jaw kit to close the chin)
 // Player colours, from the game client: each body colour slot (hair, torso, legs, feet, skin) replaces a placeholder
@@ -318,6 +318,17 @@ export class Snapper {
     v.draw(false);
     return v.renderer.domElement.toDataURL();
   }
+}
+
+/** A head-and-shoulders still of a player's saved character (the player and spectator pages' podiums), as a data URL;
+ *  null when they haven't made one. One shared still renderer. */
+let bustSnap = null;
+export async function portrait(sb, userId) {
+  const { data } = await sb.from('characters').select('*').eq('user_id', userId).maybeSingle();
+  if (!data) return null;
+  bustSnap ||= Snapper.create(80, 80);
+  const snap = await bustSnap, look = await lookFromRow(sb, data);
+  return snap.shot(look, { c: [0, 178, 0], r: 46 }, -0.35);
 }
 
 /** The Makeover's categories: the game's own style names, each with its male and female kit

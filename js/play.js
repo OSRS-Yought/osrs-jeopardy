@@ -1,9 +1,10 @@
 // Contestant page, spectator page and big-board view (?view=board) for one game.
-import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796574258';
-import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, gameLogStats, payoutNowHTML } from './render.js?v=1796574258';
-import { createAudio, mountPanel } from './audio.js?v=1796574258';
-import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796574258';
-import { createStage } from './stage.js?v=1796574258';
+import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796574879';
+import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, resultCards, gameLogStats, payoutNowHTML } from './render.js?v=1796574879';
+import { createAudio, mountPanel } from './audio.js?v=1796574879';
+import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796574879';
+import { createStage } from './stage.js?v=1796574879';
+import { portrait } from './character.js?v=1796574879';
 
 const id = qs('id');
 const bigBoard = qs('view') === 'board';
@@ -130,7 +131,9 @@ function render() {
         <div class="chips">${players.map((p) => `<span class="chip${p.seat ? ' on' : ''}">${avatar(p.avatar_url, p.name, 28)}${esc(p.name)}</span>`).join('')
           || '<span class="muted">Waiting for players…</span>'}</div></div>` : '';
   }
-  else if (st.phase === 'done' && players.some((p) => p.seat)) { stage.innerHTML = resultsHTML(st, players, results || {}); loadResults(); }
+  else if (st.phase === 'done' && players.some((p) => p.seat)) {
+    // the stream shows the end on the stage (results above each podium); everyone else gets the cards
+    stage.innerHTML = bigBoard ? '' : resultsHTML(st, players, results || {}); loadResults(); }
   else if (['final_category', 'final_clue', 'final_reveal', 'tiebreak'].includes(st.phase) || (st.phase === 'done' && st.final)) stage.innerHTML = finalHTML(st, players);
   else if (['clue', 'dd', 'answer', 'reveal'].includes(st.phase)) stage.innerHTML = clueHTML(st, players);
   else if (st.phase === 'intro') stage.innerHTML = introHTML(st);
@@ -144,11 +147,22 @@ function render() {
     stage.innerHTML = boardHTML(st, { pick, pickable, pending }) + `<p class="muted statusline${pickable ? ' yourpick' : ''}" style="margin:10px 0 0">${esc(line)}</p>`;
   }
   resultsCycle(st.phase === 'done');
-  if (bigBoard) (stage3d ||= createStage($('podiums'), { sb, hostId: game.host_id })).update(players, st, { crownMap, ratings, show: game.status !== 'lobby' && st.phase !== 'done' });
-  else $('podiums').innerHTML = game.status === 'lobby' || st.phase === 'done' ? '' : podiumsHTML(players, st, { crownMap, links: true, ratings });
+  if (bigBoard) (stage3d ||= createStage($('podiums'), { sb, hostId: game.host_id })).update(players, st, { crownMap, ratings,
+    show: game.status !== 'lobby' && players.some((p) => p.seat), ending: st.phase === 'done' && results ? resultCards(st, players, results) : null });
+  else { $('podiums').innerHTML = game.status === 'lobby' || st.phase === 'done' ? '' : podiumsHTML(players, st, { crownMap, links: true, ratings, portraits }); loadPortraits(); }
   renderMe();
   fitClues(stage);
   if (ddFrom) ddFlip(stage, stage.querySelector('.clue-screen'), ddFrom, ddBoard);
+}
+
+// Stills of seated players' characters for the podiums (made once each; null = no character, keep the Discord picture)
+const portraits = new Map(); let portraitsBusy = false;
+async function loadPortraits() {
+  const need = players.filter((p) => p.seat && !portraits.has(p.user_id));
+  if (portraitsBusy || !need.length) return;
+  portraitsBusy = true;
+  for (const p of need) { try { portraits.set(p.user_id, await portrait(sb, p.user_id)); } catch (e) { portraits.set(p.user_id, null); } }
+  portraitsBusy = false; render();
 }
 
 // The show's Daily Double reveal: the square spins out from its place on the board to fill the screen,

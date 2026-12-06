@@ -3,11 +3,12 @@
 // (read from score changes, so Daily Doubles and the Final reveal react too); the host nods Yes or shakes No.
 // Each character stands behind the prototype's 3D podium (js/podium.js) in its own canvas; the canvases persist
 // between updates, and only the podium screens and lights change.
-import { esc, gp, avatar } from './app.js?v=1796574258';
-import { CharView, lookFromRow } from './character.js?v=1796574258';
-import { buildPodium, PODIUM } from './podium.js?v=1796574258';
+import { esc, gp, avatar, CROWN, tierOf } from './app.js?v=1796574879';
+import { CharView, lookFromRow } from './character.js?v=1796574879';
+import { buildPodium, PODIUM } from './podium.js?v=1796574879';
 
-const EMOTE = { buzz: 864, right: 862, wrong: 860, yes: 855, no: 856 };
+const EMOTE = { buzz: 864, right: 862, wrong: 860, yes: 855, no: 856, clap: 865, dance: 866, joy: 2109 };
+const PLACE = ['', '1st', '2nd', '3rd', '4th', '5th', '6th'], PLACE_COLOR = ['', '#ffd84a', '#e6ecf5', '#f0a868', '#fff', '#fff', '#fff'];
 const DEFAULT_LOOK = { body: 0, kits: {}, colors: [], equipped: {}, hides: {} };
 
 export function createStage(el, { sb, hostId }) {
@@ -66,12 +67,33 @@ export function createStage(el, { sb, hostId }) {
     if (hostId) mount(el.querySelector('.lectern'), hostId, '', hostPodium).then((v) => { hostView = v; fit(); });
   }
 
-  function update(players, st, { crownMap = null, ratings = null, show = true } = {}) {
+  // End of the game: the winner celebrates (Jump for Joy, Cheer, Dance in turn); everyone else and the host clap
+  let endTimer = null;
+  function celebrate(winnerSeat) {
+    if (endTimer) return;
+    let i = 0;
+    const beat = () => {
+      for (const [seat, x] of views) {
+        if (seat === winnerSeat) x.view?.play([EMOTE.joy, EMOTE.cheer, EMOTE.dance][i % 3]);
+        else if (i < 4) x.view?.play(EMOTE.clap);
+      }
+      if (i < 4) hostView?.play(EMOTE.clap);
+      i++;
+    };
+    setTimeout(beat, 900); endTimer = setInterval(beat, 4600);
+  }
+
+  function update(players, st, { crownMap = null, ratings = null, show = true, ending = null } = {}) {
     el.hidden = !show;
     if (!show) return;
     const seated = players.filter((p) => p.seat).sort((a, b) => a.seat - b.seat);
     const key = seated.map((p) => p.seat + ':' + p.user_id).join(',');
     if (key !== built) { build(seated); built = key; }
+    // the end of the game: results cards above the podiums, places on the podiums' lower screens
+    const rs = el.querySelector('.rsstage'), done = st.phase === 'done';
+    rs.classList.toggle('ending', done);
+    if (done && !rs.querySelector('.end-title')) rs.insertAdjacentHTML('afterbegin', '<div class="end-title">Final standings</div>');
+    if (!done) { clearInterval(endTimer); endTimer = null; }
     const buzz = st.clue?.buzz_seat || null, locked = st.clue?.locked || [];
     el.querySelector('.rsstage').classList.toggle('someone-buzzed', !!buzz && !locked.includes(buzz) && ['clue', 'answer'].includes(st.phase));
     for (const p of seated) {
@@ -84,7 +106,15 @@ export function createStage(el, { sb, hostId }) {
       x.slot.className = cls.join(' ');
       const answering = buzz === p.seat && !locked.includes(p.seat);
       x.slot.querySelector('.pod-tag').textContent = p.resigned_at ? 'Resigned' : answering ? 'Answering' : st.control_seat === p.seat && st.phase === 'board' ? 'Picking' : '';
-      x.podium.setName(p.name); x.podium.setScore(gp(p.score)); x.podium.light(answering);
+      x.podium.setName(p.name); x.podium.setScore(gp(p.score)); x.podium.light(answering || (done && p.seat === st.winner_seat));
+      const card = done && ending?.get(p.user_id);
+      const rk = crownMap?.get(p.user_id), rt = ratings?.get(p.user_id);
+      x.podium.setLower(card ? { text: PLACE[card.place], color: PLACE_COLOR[card.place] }
+        : { crown: CROWN[rk] ? { fill: CROWN[rk][0], stroke: CROWN[rk][2] } : null, tier: rt != null ? tierOf(rt) : null });
+      let pc = x.slot.querySelector('.pod-card');
+      if (card && !pc) { pc = Object.assign(document.createElement('div'), { className: 'pod-card' }); x.slot.prepend(pc); }
+      if (pc && !card) pc.remove();
+      if (card && pc.dataset.html !== card.html) { pc.innerHTML = card.html; pc.dataset.html = card.html; }
       x.slot.querySelector('.pod-text').textContent = `${p.name}: ${gp(p.score)}`;
       const fb = x.slot.querySelector('.pod-fb-score'); if (fb) fb.textContent = gp(p.score);
     }
@@ -104,6 +134,7 @@ export function createStage(el, { sb, hostId }) {
       if (up || down) hostView?.play(up ? EMOTE.yes : EMOTE.no);
     }
     prevScores = scores;
+    if (done && ending) celebrate(st.winner_seat);
   }
   return { update };
 }
