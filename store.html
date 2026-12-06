@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="img/favicon-64.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=1796530064">
+<title>OSRS Jeopardy · Store</title>
+</head>
+<body>
+<header id="top"></header>
+<main class="wrap" style="padding-top:28px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
+<footer class="wrap credit muted">Item pictures from the <a href="https://oldschool.runescape.wiki/">Old School RuneScape Wiki</a>. Created using intellectual property belonging to Jagex Limited under the terms of Jagex's Fan Content Policy. This content is not endorsed by or affiliated with Jagex.</footer>
+<script type="module">
+import { sb, header, me, esc, gp, toast, signIn, myBank } from './js/app.js?v=1796530064';
+await header();
+const main = document.getElementById('main');
+const user = await me();
+
+// the store only shows once patch 010 is on the database
+const probe = await sb.from('store_kits').select('id', { count: 'exact', head: true });
+if (probe.error || !probe.count) {
+  main.innerHTML = `<h1>Store</h1><p class="muted">The store isn't open yet.</p>`;
+} else {
+  await run();
+}
+
+async function all(table, cols) {
+  const out = [];
+  for (let i = 0; ; i += 1000) {
+    const { data, error } = await sb.from(table).select(cols).eq('active', true).order('id').range(i, i + 999);
+    if (error) throw error;
+    out.push(...data);
+    if (data.length < 1000) return out;
+  }
+}
+
+async function run() {
+  const [items, kits] = await Promise.all([all('store_items', 'id,name,slot,kind,price,sell,base'), all('store_kits', 'id,name,price,sell,pairs')]);
+  const byId = new Map(items.map((r) => [r.id, r]));
+  let owned = new Map(), ownedKits = new Map(), bank = null;
+  async function refresh() {
+    if (!user) return;
+    const [{ data: oi }, { data: ok }, b] = await Promise.all([
+      sb.from('owned_items').select('item_id,how,paid').eq('user_id', user.id),
+      sb.from('owned_kits').select('kit_id,paid').eq('user_id', user.id), myBank()]);
+    owned = new Map((oi || []).map((r) => [r.item_id, r]));
+    ownedKits = new Map((ok || []).map((r) => [r.kit_id, r]));
+    bank = b;
+    const w = document.getElementById('who-bank'); if (w && b != null) { w.hidden = false; w.innerHTML = `<span class="sr-only">Bank </span>${gp(b)}`; }
+  }
+  await refresh();
+
+  const SLOTS = [['all', 'Everything'], ['head', 'Head'], ['cape', 'Cape'], ['neck', 'Neck'], ['weapon', 'Weapon'], ['2h', 'Two-handed'],
+    ['body', 'Body'], ['shield', 'Shield'], ['legs', 'Legs'], ['hands', 'Hands'], ['feet', 'Feet']];
+  const st = { tab: 'items', slot: 'all', q: '', sort: 'price', shown: 120 };
+  const icon = (id, alt = '') => `<img class="inv" src="img/items/${esc(id)}.png" alt="${esc(alt)}" width="36" height="32" loading="lazy" onerror="this.style.visibility='hidden'">`;
+
+  main.innerHTML = `
+    <div class="row" style="justify-content:space-between;align-items:flex-end"><h1 style="margin:0">Store</h1>
+      <p class="bank-total" id="bankline">${user ? '' : '<button class="btn primary sm" id="si">Sign in to shop</button>'}</p></div>
+    <div class="tabs" role="tablist" aria-label="Store sections">
+      <button role="tab" data-tab="items" aria-selected="true">Equipment</button>
+      <button role="tab" data-tab="kits" aria-selected="false">Cosmetic kits</button>
+      ${user ? '<button role="tab" data-tab="mine" aria-selected="false">What you own</button>' : ''}</div>
+    <div class="shopbar" id="bar">
+      <label class="grow"><span class="sr-only">Search</span><input type="search" id="q" placeholder="Search items" autocomplete="off"></label>
+      <label><span class="sr-only">Slot</span><select id="slot">${SLOTS.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>
+      <label><span class="sr-only">Sort</span><select id="sort"><option value="price">Cheapest first</option><option value="-price">Dearest first</option><option value="name">A to Z</option></select></label>
+    </div>
+    <p class="muted" id="count" role="status" style="margin:4px 0 10px"></p>
+    <div id="list"></div>
+    <div id="more" style="margin-top:14px"></div>
+    <dialog id="dlg" class="panel shopdlg"></dialog>`;
+  const $ = (id) => document.getElementById(id);
+  $('si')?.addEventListener('click', signIn);
+  const bankLine = () => { if (user) $('bankline').innerHTML = bank == null ? '' : `<span class="muted">Your bank</span> ${gp(bank)}`; };
+  bankLine();
+
+  main.querySelectorAll('[role=tab]').forEach((b) => b.addEventListener('click', () => {
+    st.tab = b.dataset.tab; st.shown = 120;
+    main.querySelectorAll('[role=tab]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+    $('slot').disabled = st.tab === 'kits';
+    draw();
+  }));
+  $('q').addEventListener('input', () => { st.q = $('q').value.trim().toLowerCase(); st.shown = 120; draw(); });
+  $('slot').addEventListener('change', () => { st.slot = $('slot').value; st.shown = 120; draw(); });
+  $('sort').addEventListener('change', () => { st.sort = $('sort').value; draw(); });
+
+  const sorter = (a, b) => st.sort === 'name' ? a.name.localeCompare(b.name)
+    : st.sort === '-price' ? (b.price ?? 0) - (a.price ?? 0) || a.name.localeCompare(b.name)
+    : (a.price ?? 0) - (b.price ?? 0) || a.name.localeCompare(b.name);
+  const match = (r) => (!st.q || r.name.toLowerCase().includes(st.q)) && (st.slot === 'all' || r.slot === st.slot);
+
+  function tile(r, kit = false) {
+    const have = kit ? ownedKits.has(r.id) : owned.has(r.id);
+    const sub = have ? '<span class="own">Owned</span>' : r.price != null ? gp(r.price) : 'Earned';
+    return `<button class="shoptile${have ? ' have' : ''}" data-${kit ? 'kit' : 'item'}="${esc(r.id)}">${icon(r.id)}<span class="nm">${esc(r.name)}</span><span class="pr">${sub}</span></button>`;
+  }
+
+  function draw() {
+    let rows, kit = false;
+    if (st.tab === 'items') rows = items.filter((r) => r.kind === 'buy' && match(r));
+    else if (st.tab === 'kits') { rows = kits.filter((k) => !st.q || k.name.toLowerCase().includes(st.q) || k.pairs.some(([b]) => byId.get(b)?.name.toLowerCase().includes(st.q))); kit = true; }
+    else rows = null;
+    if (rows) {
+      rows.sort(sorter);
+      $('count').textContent = `${rows.length.toLocaleString()} ${kit ? 'kits' : 'items'}`;
+      $('list').className = 'shopgrid';
+      $('list').innerHTML = rows.slice(0, st.shown).map((r) => tile(r, kit)).join('') || '<p class="muted">Nothing matches.</p>';
+      $('more').innerHTML = rows.length > st.shown ? `<button class="btn" id="morebtn">Show more (${(rows.length - st.shown).toLocaleString()} left)</button>` : '';
+      $('morebtn')?.addEventListener('click', () => { st.shown += 240; draw(); });
+    } else {
+      const mine = [...owned.keys()].map((id) => byId.get(id)).filter((r) => r && match(r)).sort(sorter);
+      const mk = [...ownedKits.keys()].map((id) => kits.find((k) => k.id === id)).filter(Boolean);
+      $('count').textContent = `${mine.length} items and ${mk.length} kits`;
+      $('list').className = 'stack';
+      $('list').innerHTML = `<div class="shopgrid">${mine.map((r) => tile(r)).join('') || '<p class="muted">Nothing yet.</p>'}</div>
+        ${mk.length ? `<h2 style="margin:18px 0 8px;font-size:24px">Kits</h2><div class="shopgrid">${mk.map((k) => tile(k, true)).join('')}</div>` : ''}`;
+      $('more').innerHTML = '';
+    }
+  }
+  draw();
+
+  // ── the buy / sell box ──
+  const dlg = $('dlg');
+  main.addEventListener('click', (e) => {
+    const t = e.target.closest('.shoptile'); if (!t) return;
+    if (t.dataset.item) openItem(byId.get(t.dataset.item)); else openKit(kits.find((k) => k.id === t.dataset.kit));
+  });
+  function act(label, cls, fn) { return { label, cls, fn }; }
+  function show(head, body, actions) {
+    dlg.innerHTML = `<form method="dialog" class="stack" style="gap:10px">
+      <div class="row" style="gap:12px;flex-wrap:nowrap">${head}</div>${body}
+      <div class="row" style="justify-content:flex-end">${actions.map((a, i) => `<button type="button" class="btn ${a.cls}" data-a="${i}">${a.label}</button>`).join('')}
+        <button class="btn ghost" value="close">Close</button></div></form>`;
+    actions.forEach((a, i) => dlg.querySelector(`[data-a="${i}"]`).addEventListener('click', async (ev) => {
+      ev.target.disabled = true;
+      const err = await a.fn();
+      if (err) { toast(err, 'bad'); ev.target.disabled = false; return; }
+      await refresh(); bankLine(); draw(); dlg.close();
+    }));
+    dlg.showModal();
+  }
+  const rpc = async (fn, args) => (await sb.rpc(fn, args)).error?.message;
+  function openItem(r) {
+    const o = owned.get(r.id);
+    const head = `${icon(r.id, r.name)}<div><h2 style="margin:0;font-size:26px">${esc(r.name)}</h2><span class="muted">${esc(SLOTS.find((s) => s[0] === r.slot)?.[1] || r.slot)}</span></div>`;
+    const looks = kits.filter((k) => k.pairs.some(([b]) => b === r.id));
+    const body = `${r.price != null ? `<p style="margin:0">Price <strong>${gp(r.price)}</strong> · sells back for ${gp(r.sell)}</p>` : ''}
+      ${looks.length ? `<p class="muted" style="margin:0">Other looks: ${looks.map((k) => esc(k.name)).join(', ')}</p>` : ''}`;
+    const actions = [];
+    if (!user) actions.push(act('Sign in to buy', 'primary', async () => { signIn(); }));
+    else if (o?.how === 'bought') actions.push(act(`Sell for ${gp(r.sell)}`, '', () => rpc('sell_item', { p_item: r.id })));
+    else if (!o && r.kind === 'buy') actions.push(act(`Buy for ${gp(r.price)}`, 'primary', () => rpc('buy_item', { p_item: r.id })));
+    show(head, body, actions);
+  }
+  function openKit(k) {
+    const o = ownedKits.get(k.id);
+    const head = `${icon(k.id, k.name)}<div><h2 style="margin:0;font-size:26px">${esc(k.name)}</h2><span class="muted">Cosmetic kit</span></div>`;
+    const body = `<p style="margin:0">Price <strong>${gp(k.price)}</strong> · sells back for ${gp(k.sell)}</p>
+      <p class="muted" style="margin:0">Changes the look of these, for any you own:</p>
+      <ul class="kitlist">${k.pairs.map(([b, v]) => `<li>${icon(v)}<span>${esc(byId.get(b)?.name || b)} <span class="muted">→</span> ${esc(byId.get(v)?.name || v)}</span>${owned.has(b) ? '<span class="own">Owned</span>' : ''}</li>`).join('')}</ul>`;
+    const actions = [];
+    if (!user) actions.push(act('Sign in to buy', 'primary', async () => { signIn(); }));
+    else if (o) actions.push(act(`Sell for ${gp(k.sell)}`, '', () => rpc('sell_kit', { p_kit: k.id })));
+    else actions.push(act(`Buy for ${gp(k.price)}`, 'primary', () => rpc('buy_kit', { p_kit: k.id })));
+    show(head, body, actions);
+  }
+}
+</script>
+</body>
+</html>

@@ -43,7 +43,7 @@ nav a:hover { color: var(--gold); }
 .btn.bad { border-color: var(--bad); background: var(--bad); color: #2b0606; }
 .btn.sm { padding: 6px 12px; min-height: 36px; font-size: 14px; }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
-input[type=text], input[type=number], select, textarea {
+input[type=text], input[type=search], input[type=number], select, textarea {
   font: inherit; font-size: 16px; color: var(--ink); background: var(--line); border: 2px solid #2b3aa8; border-radius: 8px; padding: 8px 10px; min-height: 44px; }
 label { font-weight: 600; }
 .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
@@ -567,3 +567,24 @@ body.bigboard .rows-2 .rcard { gap: .4vh; }
 .bank-gp { font-family: var(--game-font); font-size: 36px; color: var(--gold); text-shadow: var(--px) var(--px) 0 #000; }
 td.up { color: var(--ok); } td.down { color: var(--bad); }
 .flagrow td { background: rgba(255, 107, 107, .08); }
+
+/* ── store ── */
+.shopbar { display: flex; gap: 8px; flex-wrap: wrap; }
+.shopbar .grow { flex: 1 1 220px; }
+.shopbar input, .shopbar select { width: 100%; }
+.shopgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.shoptile { display: grid; grid-template-columns: 40px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 8px; align-items: center; text-align: left;
+  padding: 8px 10px; border-radius: 8px; border: 2px solid #3e3529; background: #4a4136; color: #ff981f; min-height: 56px; cursor: pointer; }
+.shoptile:hover { border-color: var(--gold); }
+.shoptile .inv { grid-row: 1 / 3; justify-self: center; }
+.shoptile .nm { font-size: 13px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+.shoptile .pr { font-size: 12px; color: #ffff00; }
+.shoptile.have { border-color: #5d8a3a; }
+.own { font-size: 11px; font-weight: 800; color: var(--ok); }
+.inv { image-rendering: pixelated; object-fit: contain; filter: drop-shadow(1px 1px 0 #000); flex: none; }
+.shopdlg { width: min(520px, calc(100vw - 32px)); color: var(--ink); }
+.shopdlg::backdrop { background: rgba(0, 0, 20, .6); }
+.kitlist { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; max-height: 300px; overflow: auto; }
+.kitlist li { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+.kitlist li > span:nth-child(2) { flex: 1; }
+.credit { font-size: 12px; padding-bottom: 24px; }

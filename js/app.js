@@ -1,6 +1,6 @@
 // Shared helpers: Supabase client, sign-in, header, formatting.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796529869';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796530064';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
@@ -78,7 +78,7 @@ export async function header() {
   const el = document.getElementById('top');
   if (!el) return;
   const p = await me();
-  const links = [`<a href="./">Home</a>`, `<a href="./#hiscores">Hiscores</a>`, `<a href="suggest.html">Suggest a clue</a>`];
+  const links = [`<a href="./">Home</a>`, `<a href="./#hiscores">Hiscores</a>`, `<a href="store.html">Store</a>`, `<a href="suggest.html">Suggest a clue</a>`];
   if (p && (p.role === 'host' || p.role === 'admin')) links.push(`<a href="host.html">Host a game</a>`);
   if (p && p.role === 'admin') links.push(`<a href="admin.html">Admin</a>`);
   el.innerHTML = `
