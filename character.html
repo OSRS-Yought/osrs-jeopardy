@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="img/favicon-64.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=1796569168">
+<title>OSRS Jeopardy · Your character</title>
+</head>
+<body>
+<header id="top"></header>
+<main class="wrap" style="padding-top:16px;padding-bottom:20px" id="main"><p class="muted">Loading…</p></main>
+<script type="module">
+// Your character: the worn equipment and bank on either side of your character (the game's slow turn), and the
+// Makeover Mage below for body type and features. Saving checks everything in the database (save_character).
+import { sb, header, me, esc, gp, toast, signIn, myBank } from './js/app.js?v=1796569168';
+import { CharView, loadAssets, DEFAULT_KITS } from './js/character.js?v=1796569168';
+await header();
+const main = document.getElementById('main');
+const user = await me();
+const $ = (id) => document.getElementById(id);
+const FEE = 25000;
+
+if (!user) {
+  main.innerHTML = '<h1>Your character</h1><p class="muted">Sign in to make your character.</p><button class="btn primary" id="si">Sign in with Discord</button>';
+  $('si').addEventListener('click', signIn);
+} else {
+  const probe = await sb.from('characters').select('user_id', { head: true, count: 'exact' });
+  if (probe.error) main.innerHTML = '<h1>Your character</h1><p class="muted">Characters aren\'t open yet.</p>';
+  else await run();
+}
+
+async function run() {
+  const [{ data: ch }, { data: oi }, { data: ok }, A] = await Promise.all([
+    sb.from('characters').select('*').eq('user_id', user.id).maybeSingle(),
+    sb.from('owned_items').select('item_id, how, store_items(id, name, slot, draw, wear, hides, kind, base)').eq('user_id', user.id),
+    sb.from('owned_kits').select('kit_id, store_kits(name, pairs)').eq('user_id', user.id),
+    loadAssets()]);
+  const owned = (oi || []).map((r) => r.store_items).filter(Boolean);
+  const byId = new Map(owned.map((r) => [r.id, r]));
+  // looks your kits unlock: base item id -> [variant ids]
+  const looksFor = new Map();
+  for (const k of ok || []) for (const [b, v] of k.store_kits?.pairs || []) (looksFor.get(b) || looksFor.set(b, []).get(b)).push(v);
+  const variantIds = [...new Set([...looksFor.values()].flat())];
+  const variants = new Map();
+  if (variantIds.length) {
+    const { data } = await sb.from('store_items').select('id, name, draw').in('id', variantIds);
+    for (const v of data || []) variants.set(v.id, v);
+  }
+  const saved = ch ? { body: ch.body, kits: ch.kits || {}, equipped: ch.equipped || {}, looks: ch.looks || {} } : null;
+  const st = saved ? JSON.parse(JSON.stringify(saved)) : { body: 0, kits: {}, equipped: {}, looks: {} };
+  let bank = await myBank();
+
+  const PARTS = [['Hair', 0], ['Jaw', 1], ['Torso', 2], ['Arms', 3], ['Hands', 4], ['Legs', 5], ['Feet', 6]];
+  const kitChoices = (body, part) => Object.entries(A.kits).filter(([, k]) => k.sel && k.part === part + 7 * body).map(([id]) => +id).sort((a, b) => a - b);
+  const kitOf = (part) => (part in st.kits ? st.kits[part] : DEFAULT_KITS[st.body][part]);
+  // the equipment screen's layout (ammo and ring aren't sold, so their spots stay empty)
+  const GRID = [[null, 0, null], [1, 2, null], [3, 4, 5], [null, 7, null], [9, 10, null]];
+  const SLOT_NAME = { 0: 'Head', 1: 'Cape', 2: 'Neck', 3: 'Weapon', 4: 'Body', 5: 'Shield', 7: 'Legs', 9: 'Hands', 10: 'Feet' };
+  const TABS = [['all', 'All'], ['0', 'Head'], ['1', 'Cape'], ['2', 'Neck'], ['3', 'Weapon'], ['4', 'Body'], ['5', 'Shield'], ['7', 'Legs'], ['9', 'Hands'], ['10', 'Feet']];
+  let tab = 'all', q = '';
+  const icon = (id, alt = '') => `<img class="inv" src="img/items/${esc(id)}.png" alt="${esc(alt)}" width="36" height="32" loading="lazy" onerror="this.style.visibility='hidden'">`;
+
+  main.innerHTML = `
+    <div class="row" style="justify-content:space-between;align-items:flex-end"><h1 style="margin:0">Your character</h1>
+      <div class="row" style="gap:10px"><span class="muted" id="savenote"></span><button class="btn primary" id="save">Save</button></div></div>
+    <div class="charpage">
+      <section class="panel stack eqpanel" aria-labelledby="eq-h"><h2 id="eq-h" class="ch-h">Worn equipment</h2>
+        <div class="eqgrid" id="eq"></div><div id="looks" class="stack" style="gap:6px"></div></section>
+      <section class="charstage" aria-label="Your character"><canvas id="cv" style="width:340px;height:520px"></canvas></section>
+      <div class="stack" style="gap:14px"><section class="panel stack bankpanel" aria-labelledby="bk-h"><h2 id="bk-h" class="ch-h">Bank</h2>
+        <div class="banktabs" role="tablist">${TABS.map(([v, t]) => `<button role="tab" data-tab="${v}" aria-selected="${v === 'all'}">${t}</button>`).join('')}</div>
+        <label><span class="sr-only">Search your bank</span><input type="search" id="bq" placeholder="Search your bank" autocomplete="off"></label>
+        <div class="bankgrid" id="bank"></div>
+        <p class="muted tiny" style="margin:0">Click an item to wear it; click a worn item to take it off. Get more in the <a href="store.html">store</a>.</p></section>
+    <section class="panel stack" aria-labelledby="mm-h"><h2 id="mm-h" class="ch-h">Makeover Mage</h2>
+      <div class="row" style="gap:8px"><span class="muted">Body type</span>
+        <button class="btn sm ${st.body ? 'ghost' : 'primary'}" data-body="0">A</button><button class="btn sm ${st.body ? 'primary' : 'ghost'}" data-body="1">B</button></div>
+      <div class="kitrows" id="kits"></div>
+      <p class="muted tiny" style="margin:0" id="feenote"></p></section></div>
+    </div>`;
+
+  const view = await CharView.create($('cv'), { width: 340, height: 520, turn: true, camY: 100, aimY: 92, camZ: 720 });
+  const drawLook = () => {
+    const equipped = {}, hides = {};
+    for (const [slot, id] of Object.entries(st.equipped)) {
+      const it = byId.get(id); if (!it) continue;
+      const v = st.looks[id] && variants.get(st.looks[id]);
+      equipped[slot] = v ? v.draw : it.draw; hides[slot] = it.hides || [];
+    }
+    return view.set({ body: st.body, kits: Object.fromEntries(PARTS.map(([, p]) => [p, kitOf(p)])), equipped, hides });
+  };
+  const changedLooks = () => saved && (saved.body !== st.body || JSON.stringify(saved.kits) !== JSON.stringify(st.kits));
+  function drawEq() {
+    $('eq').innerHTML = GRID.flat().map((slot) => {
+      if (slot == null) return '<span class="eqslot empty"></span>';
+      const id = st.equipped[slot], it = id && byId.get(id);
+      return it ? `<button class="eqslot on" data-off="${slot}" title="Take off ${esc(it.name)}">${icon(st.looks[id] && variants.has(st.looks[id]) ? st.looks[id] : id, it.name)}</button>`
+        : `<span class="eqslot" title="${SLOT_NAME[slot]}"><span class="eqlabel">${SLOT_NAME[slot]}</span></span>`;
+    }).join('');
+    // kit looks for what you're wearing
+    $('looks').innerHTML = Object.values(st.equipped).filter((id) => looksFor.has(id)).map((id) => {
+      const it = byId.get(id), opts = looksFor.get(id).filter((v) => variants.has(v));
+      return `<label class="lookrow"><span>${esc(it.name)}</span><select data-look="${esc(id)}"><option value="">Normal</option>${opts.map((v) => `<option value="${esc(v)}" ${st.looks[id] === v ? 'selected' : ''}>${esc(variants.get(v).name)}</option>`).join('')}</select></label>`;
+    }).join('');
+  }
+  function drawBank() {
+    const rows = owned.filter((r) => (tab === 'all' || String(r.wear) === tab) && (!q || r.name.toLowerCase().includes(q))).sort((a, b) => a.name.localeCompare(b.name));
+    $('bank').innerHTML = rows.map((r) => `<button class="bankslot${Object.values(st.equipped).includes(r.id) ? ' worn' : ''}" data-wear="${esc(r.id)}" title="${esc(r.name)}">${icon(r.id, r.name)}</button>`).join('')
+      || `<p class="muted" style="grid-column:1/-1;margin:0">${owned.length ? 'Nothing here.' : 'Your bank is empty. Buy gear in the store, or earn it in games.'}</p>`;
+  }
+  function drawKits() {
+    $('kits').innerHTML = PARTS.map(([name, p]) => {
+      const list = kitChoices(st.body, p), cur = kitOf(p), i = list.indexOf(cur);
+      if (!list.length) return '';
+      return `<div class="kitrow"><span>${name}</span><button class="btn ghost sm icon" data-kit="${p}" data-d="-1" aria-label="Previous ${name.toLowerCase()}">◀</button>
+        <span class="kitnum">${cur == null ? 'None' : `${i + 1} / ${list.length}`}</span><button class="btn ghost sm icon" data-kit="${p}" data-d="1" aria-label="Next ${name.toLowerCase()}">▶</button></div>`;
+    }).join('');
+    const fee = changedLooks();
+    $('feenote').textContent = !saved ? 'Your first look is free. After that the Makeover Mage charges 25k to change your body or features; changing gear is always free.'
+      : fee ? `Saving this new look costs 25k from your bank${bank != null ? ` (you have ${gp(bank)})` : ''}.` : 'Changing your body or features costs 25k. Gear changes are free.';
+    $('savenote').textContent = fee ? 'Costs 25k' : '';
+  }
+  const redraw = () => { drawEq(); drawBank(); drawKits(); drawLook(); };
+  redraw();
+
+  main.addEventListener('click', (e) => {
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.tab) { tab = t.dataset.tab; main.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b === t))); drawBank(); return; }
+    if (t.dataset.off) { const id = st.equipped[t.dataset.off]; delete st.equipped[t.dataset.off]; delete st.looks[id]; redraw(); return; }
+    if (t.dataset.wear) {
+      const it = byId.get(t.dataset.wear), slot = String(it.wear);
+      if (st.equipped[slot] === it.id) { delete st.equipped[slot]; redraw(); return; }
+      st.equipped[slot] = it.id;
+      // a two-handed weapon takes the shield off, and a shield takes a two-handed weapon off
+      if (it.slot === '2h') delete st.equipped[5];
+      if (slot === '5' && byId.get(st.equipped[3])?.slot === '2h') delete st.equipped[3];
+      redraw(); view.play(862 /* a little cheer for new gear */); return;
+    }
+    if (t.dataset.body) { st.body = +t.dataset.body; st.kits = {}; main.querySelectorAll('[data-body]').forEach((b) => b.className = `btn sm ${+b.dataset.body === st.body ? 'primary' : 'ghost'}`); redraw(); return; }
+    if (t.dataset.kit) {
+      const p = +t.dataset.kit, list = kitChoices(st.body, p);
+      const opts = p === 1 && st.body === 1 ? [null, ...list] : list;
+      const i = opts.indexOf(kitOf(p));
+      st.kits[p] = opts[(i + +t.dataset.d + opts.length) % opts.length];
+      drawKits(); drawLook(); return;
+    }
+  });
+  main.addEventListener('change', (e) => {
+    const s = e.target.closest('[data-look]'); if (!s) return;
+    if (s.value) st.looks[s.dataset.look] = s.value; else delete st.looks[s.dataset.look];
+    drawEq(); drawLook();
+  });
+  $('bq').addEventListener('input', () => { q = $('bq').value.trim().toLowerCase(); drawBank(); });
+  $('save').addEventListener('click', async () => {
+    if (changedLooks() && !confirm('The Makeover Mage charges 25k for a new look. Save it?')) return;
+    $('save').disabled = true;
+    const kits = Object.fromEntries(PARTS.map(([, p]) => [p, kitOf(p)]));
+    const { error } = await sb.rpc('save_character', { p_body: st.body, p_kits: kits, p_colors: [], p_equipped: st.equipped, p_looks: st.looks });
+    $('save').disabled = false;
+    if (error) return toast(error.message, 'bad');
+    Object.assign(st, { kits });
+    toast('Saved.'); bank = await myBank();
+    const w = document.getElementById('who-bank'); if (w && bank != null) w.innerHTML = `<span class="sr-only">Bank </span>${gp(bank)}`;
+    location.reload();
+  });
+}
+</script>
+</body>
+</html>

@@ -630,3 +630,34 @@ body.bigboard #clog-pops { top: 12px; bottom: auto; right: auto; left: 50%; tran
 .mine-panel .gamerow .g-title { font-size: 15px; }
 .mine-panel .gamerow .g-sub { font-size: 13px; }
 #paypreview .paytable td, #paypreview .paytable th { padding-top: 3px; padding-bottom: 3px; }
+
+/* ── your character: equipment | character | bank, OSRS colours ── */
+.charpage { display: grid; grid-template-columns: 250px minmax(300px, 1fr) minmax(0, 1.3fr); gap: 14px; align-items: start; margin-top: 12px; }
+@media (max-width: 1000px) { .charpage { grid-template-columns: 1fr; } }
+.ch-h { margin: 0; font-size: 22px; }
+.eqpanel, .bankpanel { background: #3e3529; border-color: #5a4c38; color: #ff981f; }
+.eqpanel .ch-h, .bankpanel .ch-h { color: #ff981f; }
+.eqgrid { display: grid; grid-template-columns: repeat(3, 54px); gap: 8px; justify-content: center; }
+.eqslot { width: 54px; height: 54px; border-radius: 6px; background: #2e271e; border: 2px solid #5a4c38; display: grid; place-items: center; padding: 0; }
+.eqslot.empty { background: transparent; border-color: transparent; }
+.eqslot.on { cursor: pointer; background: #4a4136; }
+.eqslot.on:hover { border-color: var(--gold); }
+.eqlabel { font-size: 10px; color: #8c7a5c; text-transform: uppercase; letter-spacing: .04em; }
+.lookrow { display: grid; gap: 2px; font-size: 13px; color: #ffb83f; }
+.lookrow select { width: 100%; }
+.charstage { display: grid; place-items: center; min-height: 520px; border-radius: 12px; border: 2px solid #22309e;
+  background: radial-gradient(ellipse 60% 18% at 50% 92%, rgba(120,160,255,.35), transparent 70%), linear-gradient(180deg, #0b1a7a, #07104f); }
+.banktabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.banktabs button { background: #2e271e; border: 1px solid #5a4c38; color: #ffb83f; border-radius: 4px; padding: 3px 8px; font: 600 12px Inter, system-ui, sans-serif; cursor: pointer; }
+.banktabs button[aria-selected="true"] { background: #6b5a3e; color: #fff; }
+.bankpanel input { width: 100%; }
+.bankgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 4px; max-height: 200px; overflow: auto; align-content: start; }
+.bankslot { height: 44px; background: transparent; border: 1px solid transparent; border-radius: 4px; display: grid; place-items: center; padding: 0; cursor: pointer; }
+.bankslot:hover { border-color: #ff981f; background: #4a4136; }
+.bankslot.worn { opacity: .45; }
+.kitrows { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 16px; }
+.kitrow { display: flex; align-items: center; gap: 6px; }
+.kitrow > span:first-child { width: 48px; font-weight: 600; }
+.kitnum { min-width: 56px; text-align: center; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+.charpage section, .charpage + section { margin: 0; }
+.prof-char { margin-left: auto; align-self: center; }

@@ -1,0 +1,256 @@
+// Characters: built in the browser from the game's own models (exported by tools/avatar/export_models.mjs into
+// models/), drawn with three.js: smooth shading, the game's draw order, and animation smoothing between keyframes.
+//   const view = await CharView.create(canvas, { width, height, turn: true });
+//   await view.set({ body: 0, kits: {}, equipped: { 4: drawId, ... }, hides: { 4: [6] } });
+//   view.play(864, () => view.play(808, null, true));
+// Credit: models and animations are Jagex's (see the site footer).
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js';
+
+const BASE = new URL('../models/', import.meta.url).href;
+const KIT_SLOT = { 0: 8, 1: 11, 2: 4, 3: 6, 4: 9, 5: 7, 6: 10 };          // body part -> equipment slot
+export const DEFAULT_KITS = [[0, 10, 18, 26, 33, 36, 42], [45, null, 56, 61, 67, 70, 79]];   // body A, body B (B starts with no jaw)
+export const SLOT_NAMES = ['Head', 'Cape', 'Neck', 'Weapon', 'Body', 'Shield', 'Arms', 'Legs', 'Hair', 'Hands', 'Feet', 'Jaw'];
+
+let assets = null;
+async function json(name) { const r = await fetch(BASE + name + '.json?v=1'); if (!r.ok) throw new Error('Missing ' + name); return r.json(); }
+export async function loadAssets() {
+  if (!assets) assets = Promise.all(['items', 'kits', 'textures', 'anims'].map(json)).then(([items, kits, textures, anims]) => {
+    for (const a of Object.values(anims)) a.maps = a.frames.map((fr) => { const m = new Map(); fr.ids.forEach((id, i) => m.set(id, [fr.x[i], fr.y[i], fr.z[i]])); return m; });
+    return { items, kits, textures, anims, models: new Map() };
+  });
+  return assets;
+}
+
+// ── one model file: see export_models.mjs for the layout ──
+async function model(id) {
+  const A = await loadAssets();
+  if (!A.models.has(id)) A.models.set(id, (async () => {
+    const r = await fetch(`${BASE}models/${id}.bin.gz`);
+    if (!r.ok) throw new Error('Missing model ' + id);
+    let buf = await r.arrayBuffer();
+    const head = new Uint8Array(buf, 0, 2);
+    if (head[0] === 0x1f && head[1] === 0x8b) buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    const v = new DataView(buf); let o = 4;
+    const nv = v.getUint16(o, true); o += 2; const nf = v.getUint16(o, true); o += 2; const flags = v.getUint8(o); o += 1;
+    const i16 = (n) => { const a = new Int16Array(n); for (let i = 0; i < n; i++, o += 2) a[i] = v.getInt16(o, true); return a; };
+    const u16 = (n) => { const a = new Uint16Array(n); for (let i = 0; i < n; i++, o += 2) a[i] = v.getUint16(o, true); return a; };
+    const u8 = (n) => { const a = new Uint8Array(buf.slice(o, o + n)); o += n; return a; };
+    const x = i16(nv), y = i16(nv), z = i16(nv), skin = u8(nv), a = u16(nf), b = u16(nf), c = u16(nf), color = u16(nf), pri = u8(nf), type = u8(nf);
+    const tex = flags & 1 ? i16(nf) : null;
+    return { nv, nf, x, y, z, skin, a, b, c, color, pri, type, tex };
+  })());
+  return A.models.get(id);
+}
+
+// game colour (HSL in 16 bits) -> sRGB, with the game's brightness curve
+function hsl2rgb(hsl, brightness = 0.7) {
+  const h = ((hsl >> 10) & 63) / 64 + 0.5 / 64, s = ((hsl >> 7) & 7) / 8 + 0.5 / 8, l = (hsl & 127) / 128;
+  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((h * 6) % 2) - 1)), m = l - c / 2;
+  const [r, g, b] = [[c, x, 0], [x, c, 0], [0, c, x], [0, x, c], [x, 0, c], [c, 0, x]][Math.floor(h * 6) % 6];
+  return [r + m, g + m, b + m].map((q) => Math.pow(Math.max(0, Math.min(1, q)), brightness));
+}
+const toLinear = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+
+/** Build one character's geometry: kits for every body part not covered, then worn items.
+ *  look = { body: 0|1, kits: { part: kitId }, equipped: { slot: drawId }, hides: { slot: [slots it covers] } } */
+export async function buildCharacter(look) {
+  const A = await loadAssets();
+  const body = look.body ? 1 : 0;
+  const slots = new Array(12).fill(null);
+  DEFAULT_KITS[body].forEach((def, part) => {
+    const want = look.kits && part in look.kits ? look.kits[part] : def;
+    const k = want == null ? null : A.kits[want];
+    if (k && Math.floor(k.part / 7) === body) slots[KIT_SLOT[k.part % 7]] = { kit: k };
+  });
+  for (const [slot, drawId] of Object.entries(look.equipped || {})) {
+    const it = A.items[drawId];
+    if (!it) continue;
+    slots[+slot] = { item: it, slot: +slot };
+    for (const h of look.hides?.[slot] || []) if (h !== +slot) slots[h] = null;
+  }
+  const parts = [];
+  for (const [slotNo, s] of slots.entries()) {
+    if (!s) continue;
+    if (s.kit) for (const id of s.kit.models) parts.push({ m: await model(id), rc: s.kit.rc, rt: [], off: 0, hand: false });
+    if (s.item) {
+      const ids = body && s.item.f.length ? s.item.f : s.item.m, off = body && s.item.f.length ? s.item.fo : s.item.mo;
+      for (const [i, id] of ids.entries()) parts.push({ m: await model(id), rc: s.item.rc, rt: s.item.rt, off: i === 0 ? off : 0, hand: slotNo === 3 || slotNo === 5 });
+    }
+  }
+  // merge: vertices, faces (offset), skins -> bone groups, colours after the item's recolours
+  let nv = 0, nf = 0;
+  for (const p of parts) { nv += p.m.nv; nf += p.m.nf; }
+  const base = new Float32Array(nv * 3), faces = new Uint32Array(nf * 3), cols = new Float32Array(nf * 3);
+  const pri = new Uint8Array(nf), flat = new Uint8Array(nf), hand = new Uint8Array(nf), groups = [];
+  let vo = 0, fo = 0;
+  for (const p of parts) {
+    const m = p.m, rc = new Map(p.rc), rt = new Map(p.rt);
+    for (let i = 0; i < m.nv; i++) {
+      base[3 * (vo + i)] = m.x[i]; base[3 * (vo + i) + 1] = m.y[i] + p.off; base[3 * (vo + i) + 2] = m.z[i];
+      (groups[m.skin[i]] ||= []).push(vo + i);
+    }
+    for (let f = 0; f < m.nf; f++) {
+      const F = fo + f;
+      faces[3 * F] = m.a[f] + vo; faces[3 * F + 1] = m.b[f] + vo; faces[3 * F + 2] = m.c[f] + vo;
+      let col = m.color[f];
+      if (m.tex && m.tex[f] >= 0) { const t = rt.get(m.tex[f]) ?? m.tex[f]; col = A.textures[t] ?? col; }
+      else if (rc.has(col)) col = rc.get(col);
+      const [r, g, b] = hsl2rgb(col);
+      cols[3 * F] = toLinear(r); cols[3 * F + 1] = toLinear(g); cols[3 * F + 2] = toLinear(b);
+      pri[F] = Math.min(11, m.pri[f]); flat[F] = m.type[f] === 1 || m.type[f] === 3 ? 1 : 0; hand[F] = p.hand ? 1 : 0;
+    }
+    vo += m.nv; fo += m.nf;
+  }
+  return { nv, nf, base, faces, cols, pri, flat, hand, groups };
+}
+
+// ── the game's bone transforms (origin / translate / rotate / scale) ──
+function applyTransform(V, groups, type, map, dx, dy, dz, o) {
+  if (type === 0) {
+    let n = 0, sx = 0, sy = 0, sz = 0;
+    for (const g of map) for (const v of groups[g] || []) { sx += V[3 * v]; sy += V[3 * v + 1]; sz += V[3 * v + 2]; n++; }
+    o.x = dx + (n ? sx / n : 0); o.y = dy + (n ? sy / n : 0); o.z = dz + (n ? sz / n : 0);
+  } else if (type === 1) {
+    for (const g of map) for (const v of groups[g] || []) { V[3 * v] += dx; V[3 * v + 1] += dy; V[3 * v + 2] += dz; }
+  } else if (type === 2) {
+    const ax = dx * 8 * Math.PI / 1024, ay = dy * 8 * Math.PI / 1024, az = dz * 8 * Math.PI / 1024;
+    const sX = Math.sin(ax), cX = Math.cos(ax), sY = Math.sin(ay), cY = Math.cos(ay), sZ = Math.sin(az), cZ = Math.cos(az);
+    for (const g of map) for (const v of groups[g] || []) {
+      let x = V[3 * v] - o.x, y = V[3 * v + 1] - o.y, z = V[3 * v + 2] - o.z, t;
+      if (dz) { t = sZ * y + cZ * x; y = cZ * y - sZ * x; x = t; }
+      if (dx) { t = cX * y - sX * z; z = sX * y + cX * z; y = t; }
+      if (dy) { t = sY * z + cY * x; z = cY * z - sY * x; x = t; }
+      V[3 * v] = x + o.x; V[3 * v + 1] = y + o.y; V[3 * v + 2] = z + o.z;
+    }
+  } else if (type === 3) {
+    for (const g of map) for (const v of groups[g] || []) {
+      V[3 * v] = (V[3 * v] - o.x) * dx / 128 + o.x; V[3 * v + 1] = (V[3 * v + 1] - o.y) * dy / 128 + o.y; V[3 * v + 2] = (V[3 * v + 2] - o.z) * dz / 128 + o.z;
+    }
+  }
+}
+// keyframe A blended toward B by t; rotations take the short way round
+function pose(c, anim, ia, ib, t, out) {
+  out.set(c.base);
+  const A = anim.maps[ia], B = anim.maps[ib], fm = anim.fm, o = { x: 0, y: 0, z: 0 };
+  const ids = t > 0 ? [...new Set([...A.keys(), ...B.keys()])].sort((p, q) => p - q) : [...A.keys()];
+  for (const id of ids) {
+    const type = fm.types[id], def = type === 3 ? [128, 128, 128] : [0, 0, 0];
+    const a = A.get(id) || def, b = B.get(id) || def;
+    const v = t > 0 ? (type === 2 ? a.map((p, k) => p + ((((b[k] - p) % 256) + 384) % 256 - 128) * t) : a.map((p, k) => p + (b[k] - p) * t)) : a;
+    applyTransform(out, c.groups, type, fm.maps[id], v[0], v[1], v[2], o);
+  }
+}
+
+/** A canvas showing one character. opts: width, height, turn (slow left-right turn), camY, camZ, aimY, fov */
+export class CharView {
+  static async create(canvas, opts = {}) { const v = new CharView(canvas, opts); v.anims = (await loadAssets()).anims; return v; }
+  constructor(canvas, opts) {
+    this.opts = { width: 300, height: 430, turn: false, camY: 112, camZ: 600, aimY: 112, fov: 24, ...opts };
+    const { width, height } = this.opts;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    this.renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1) * 1.5);
+    this.renderer.setSize(width, height, false);
+    this.scene = new THREE.Scene();
+    this.scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x3a3550, 1.5));
+    const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(-0.4, 1.0, 1.3); this.scene.add(sun);
+    const rim = new THREE.DirectionalLight(0x8fb0ff, 1.2); rim.position.set(0.6, 0.8, -1); this.scene.add(rim);
+    this.camera = new THREE.PerspectiveCamera(this.opts.fov, width / height, 10, 5000);
+    this.camera.position.set(0, this.opts.camY, this.opts.camZ); this.camera.lookAt(0, this.opts.aimY, 0);
+    this.material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide });
+    this.c = null; this.alive = true;
+    requestAnimationFrame((t) => this.tick(t));
+  }
+  async set(look) {
+    const c = await buildCharacter(look);
+    const geo = new THREE.BufferGeometry(), n = c.nf * 9;
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n), 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n), 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n), 3));
+    if (this.mesh) { this.scene.remove(this.mesh); this.mesh.geometry.dispose(); }
+    this.mesh = new THREE.Mesh(geo, this.material); this.scene.add(this.mesh);
+    Object.assign(this, { c, P: new Float32Array(c.base.length), VN: new Float32Array(c.base.length), fn: new Float32Array(c.nf * 3),
+      depth: new Float32Array(c.nf), order: new Int32Array(c.nf), buckets: [...Array(12)].map(() => []) });
+    if (this.seq == null) this.play(808, null, true);
+  }
+  play(seq, done, loop = false) { this.seq = seq; this.loop = loop; this.done = done; this.frame = 0; this.t = performance.now(); }
+  destroy() { this.alive = false; this.renderer.dispose(); }
+  tick(now) {
+    if (!this.alive) return;
+    requestAnimationFrame((t) => this.tick(t));
+    if (!this.c) return;
+    const anim = this.anims?.[this.seq];
+    if (!anim) return;
+    let len = anim.lengths[this.frame] * 20;                     // frame lengths are client cycles of 20 ms
+    while (now - this.t >= len) {
+      this.t += len; this.frame++;
+      if (this.frame >= anim.frames.length) {
+        if (this.loop) this.frame = 0;
+        else { this.frame = anim.frames.length - 1; this.t = now; const cb = this.done; this.done = null; if (cb) cb(); else this.play(808, null, true); return; }
+      }
+      len = anim.lengths[this.frame] * 20;
+    }
+    const last = this.frame === anim.frames.length - 1, next = last ? (this.loop ? 0 : this.frame) : this.frame + 1;
+    pose(this.c, anim, this.frame, next, next !== this.frame ? Math.min(1, (now - this.t) / len) : 0, this.P);
+    if (this.opts.turn) this.mesh.rotation.y = Math.sin(now / 1800) * 0.9;     // the appearance screen's slow turn
+    this.draw(this.seq !== 808);
+  }
+  // the game's face order: priorities 0-9 in turn, far to near; 10 and 11 slot in by depth before groups 0, 3, 5
+  draw(hideHands) {
+    const c = this.c, P = this.P, VN = this.VN, F = c.faces, fn = this.fn, d = this.depth, B = this.buckets, order = this.order;
+    const X = (v) => P[3 * v], Y = (v) => -P[3 * v + 1], Z = (v) => -P[3 * v + 2];
+    VN.fill(0);
+    for (let f = 0; f < c.nf; f++) {
+      const a = F[3 * f], b = F[3 * f + 1], e = F[3 * f + 2];
+      const ux = X(b) - X(a), uy = Y(b) - Y(a), uz = Z(b) - Z(a), vx = X(e) - X(a), vy = Y(e) - Y(a), vz = Z(e) - Z(a);
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1;
+      fn[3 * f] = nx / l; fn[3 * f + 1] = ny / l; fn[3 * f + 2] = nz / l;
+      if (!c.flat[f]) for (const v of [a, b, e]) { VN[3 * v] += fn[3 * f]; VN[3 * v + 1] += fn[3 * f + 1]; VN[3 * v + 2] += fn[3 * f + 2]; }
+    }
+    for (const b of B) b.length = 0;
+    for (let f = 0; f < c.nf; f++) {
+      if (hideHands && c.hand[f]) continue;                       // weapon and shield go away during emotes
+      d[f] = 1000 - (Z(F[3 * f]) + Z(F[3 * f + 1]) + Z(F[3 * f + 2])) / 3;
+      B[c.pri[f]].push(f);
+    }
+    for (const b of B) b.sort((p, q) => d[q] - d[p]);
+    const avg = (...gs) => { let n = 0, t = 0; for (const g of gs) for (const f of B[g]) { t += d[f]; n++; } return n ? t / n : 0; };
+    const a12 = avg(1, 2), a34 = avg(3, 4), a68 = avg(6, 8), tail = B[10].concat(B[11]);
+    let ti = 0, k = 0; const nextD = () => (ti < tail.length ? d[tail[ti]] : -1e9);
+    for (let p = 0; p < 10; p++) {
+      const lim = p === 0 ? a12 : p === 3 ? a34 : p === 5 ? a68 : null;
+      if (lim != null) while (nextD() > lim) order[k++] = tail[ti++];
+      for (const f of B[p]) order[k++] = f;
+    }
+    while (ti < tail.length) order[k++] = tail[ti++];
+    const geo = this.mesh.geometry, pos = geo.attributes.position.array, nor = geo.attributes.normal.array, col = geo.attributes.color.array;
+    for (let i = 0; i < k; i++) {
+      const f = order[i];
+      for (let j = 0; j < 3; j++) {
+        const v = F[3 * f + j], q = 9 * i + 3 * j;
+        pos[q] = X(v); pos[q + 1] = Y(v); pos[q + 2] = Z(v);
+        let nx = fn[3 * f], ny = fn[3 * f + 1], nz = fn[3 * f + 2];
+        if (!c.flat[f]) { const l = Math.hypot(VN[3 * v], VN[3 * v + 1], VN[3 * v + 2]) || 1; nx = VN[3 * v] / l; ny = VN[3 * v + 1] / l; nz = VN[3 * v + 2] / l; }
+        nor[q] = nx; nor[q + 1] = ny; nor[q + 2] = nz;
+        col[q] = c.cols[3 * f]; col[q + 1] = c.cols[3 * f + 1]; col[q + 2] = c.cols[3 * f + 2];
+      }
+    }
+    geo.setDrawRange(0, k * 3);
+    geo.attributes.position.needsUpdate = true; geo.attributes.normal.needsUpdate = true; geo.attributes.color.needsUpdate = true;
+    geo.computeBoundingSphere();
+    this.renderer.render(this.scene, this.camera);
+  }
+}
+
+/** A saved characters row -> what CharView.set() needs (item ids -> the game items to draw, and what they cover). */
+export async function lookFromRow(sb, row) {
+  const ids = [...new Set([...Object.values(row.equipped || {}), ...Object.values(row.looks || {})])];
+  const { data } = ids.length ? await sb.from('store_items').select('id, draw, hides').in('id', ids) : { data: [] };
+  const by = new Map((data || []).map((r) => [r.id, r]));
+  const equipped = {}, hides = {};
+  for (const [slot, id] of Object.entries(row.equipped || {})) {
+    const it = by.get(id); if (!it) continue;
+    const v = row.looks?.[id] && by.get(row.looks[id]);
+    equipped[slot] = (v || it).draw; hides[slot] = it.hides || [];
+  }
+  return { body: row.body || 0, kits: row.kits || {}, equipped, hides };
+}
