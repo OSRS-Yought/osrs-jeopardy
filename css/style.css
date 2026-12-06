@@ -588,3 +588,6 @@ td.up { color: var(--ok); } td.down { color: var(--bad); }
 .kitlist li { display: flex; gap: 8px; align-items: center; font-size: 14px; }
 .kitlist li > span:nth-child(2) { flex: 1; }
 .credit { font-size: 12px; padding-bottom: 24px; }
+/* host's play-clip button fills as the clip plays */
+.clipbtn { --p: 0; position: relative; overflow: hidden; font-variant-numeric: tabular-nums; }
+.clipbtn.playing { background: linear-gradient(90deg, rgba(245, 189, 31, .38) calc(var(--p) * 100%), transparent calc(var(--p) * 100%)); border-color: var(--gold); color: var(--gold-hi); }

@@ -1,9 +1,9 @@
 // Host console: create a game, seat players, build the board, then run it.
-import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy } from './app.js?v=1796530747';
-import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML } from './render.js?v=1796530747';
-import { info } from './categories.js?v=1796530747';
-import { loadPool, buildGame, fillable, forPlayers } from './builder.js?v=1796530747';
-import { createAudio, mountPanel } from './audio.js?v=1796530747';
+import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy } from './app.js?v=1796530836';
+import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML } from './render.js?v=1796530836';
+import { info } from './categories.js?v=1796530836';
+import { loadPool, buildGame, fillable, forPlayers } from './builder.js?v=1796530836';
+import { createAudio, mountPanel } from './audio.js?v=1796530836';
 
 await header();
 const user = await me();
@@ -326,7 +326,8 @@ function clueControls(c) {
   } else if (st.phase === 'clue' && cl.dd) {
     btns = `<button class="btn good" data-judge="1">${esc(ctl?.name)} is right (+${gp(cl.wager)})</button><button class="btn bad" data-judge="0">Wrong (−${gp(cl.wager)})</button>`;
   } else if (st.phase === 'clue') {
-    btns = `${cl.media_url ? '<button class="btn ghost" id="play">Play the clip on the big board</button>' : ''}
+    if (cl.media_url) clipLength(cl.media_url);   // read the clip's length ahead of the press
+    btns = `${cl.media_url ? `<button class="btn ghost clipbtn" id="play">${clipLabel(cl.media_url)}</button>` : ''}
       ${st.armed_seq ? '<button class="btn ghost" id="disarm">Close buzzers</button>' : `<button class="btn primary" id="arm">${cl.locked?.length ? 'Re-open buzzers' : 'Open buzzers'}</button>`}
       <button class="btn ghost" id="timeup">Nobody got it: show answer</button>`;
   } else if (st.phase === 'answer') {
@@ -514,7 +515,40 @@ async function startRound2() {
   note('Round two');
 }
 
+// The play button fills up as the clip plays on the big board (timed here from the press; the board starts it a moment later).
+let clipPlay = null;                 // { url, t0 } for the clip playing now
+const clipLen = new Map();           // url -> seconds (null while loading)
+function clipLength(url) {
+  if (clipLen.has(url)) return clipLen.get(url);
+  clipLen.set(url, null);
+  const a = new Audio(); a.preload = 'metadata';
+  a.addEventListener('loadedmetadata', () => { if (isFinite(a.duration)) clipLen.set(url, a.duration); }, { once: true });
+  a.src = url;
+  return null;
+}
+function clipProgress(url) {
+  if (!clipPlay || clipPlay.url !== url) return null;
+  const len = clipLen.get(url) || 10;
+  const p = Math.min(1, (performance.now() - clipPlay.t0) / 1000 / len);
+  return { p, left: Math.max(0, Math.ceil(len * (1 - p))) };
+}
+function clipLabel(url) {
+  const pr = clipProgress(url);
+  if (!pr) return 'Play the clip on the big board';
+  return pr.p < 1 ? `Playing on the big board · ${pr.left}s` : 'Play the clip again';
+}
+function clipTick() {
+  const b = $('play'), url = st.clue?.media_url, pr = url && clipProgress(url);
+  if (b && pr) {
+    b.style.setProperty('--p', pr.p);
+    b.classList.toggle('playing', pr.p < 1);
+    const t = clipLabel(url); if (b.textContent !== t) b.textContent = t;
+  }
+  if (pr && pr.p < 1) requestAnimationFrame(clipTick);
+}
 async function playClip() {
+  clipPlay = { url: st.clue?.media_url, t0: performance.now() };
+  requestAnimationFrame(clipTick);
   await save({ play_nonce: (st.play_nonce || 0) + 1 });
   channel?.send({ type: 'broadcast', event: 'play', payload: {} });
 }
