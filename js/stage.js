@@ -3,9 +3,9 @@
 // (read from score changes, so Daily Doubles and the Final reveal react too); the host nods Yes or shakes No.
 // Each character stands behind the prototype's 3D podium (js/podium.js) in its own canvas; the canvases persist
 // between updates, and only the podium screens and lights change.
-import { esc, gp, avatar, CROWN, tierOf } from './app.js?v=1796596847';
-import { CharView, lookFromRow } from './character.js?v=1796596847';
-import { buildPodium, PODIUM } from './podium.js?v=1796596847';
+import { esc, gp, avatar, CROWN, tierOf } from './app.js?v=1796598616';
+import { CharView, lookFromRow } from './character.js?v=1796598616';
+import { buildPodium, PODIUM } from './podium.js?v=1796598616';
 
 const EMOTE = { buzz: 864, right: 862, wrong: 860, yes: 855, no: 856, clap: 865, dance: 866, joy: 2109 };
 const PLACE = ['', '1st', '2nd', '3rd', '4th', '5th', '6th'], PLACE_COLOR = ['', '#ffd84a', '#e6ecf5', '#f0a868', '#fff', '#fff', '#fff'];
@@ -83,7 +83,9 @@ export function createStage(el, { sb, hostId }) {
     setTimeout(beat, 900); endTimer = setInterval(beat, 4600);
   }
 
+  const FLASH_MS = 2200, flash = new Map(); let flashTimer = null, lastArgs = null;   // green / red podiums after a judgement
   function update(players, st, { crownMap = null, ratings = null, show = true, ending = null } = {}) {
+    lastArgs = [players, st, { crownMap, ratings, show, ending }];
     el.hidden = !show;
     if (!show) return;
     const seated = players.filter((p) => p.seat).sort((a, b) => a.seat - b.seat);
@@ -105,8 +107,13 @@ export function createStage(el, { sb, hostId }) {
       if (p.resigned_at) cls.push('resigned');
       x.slot.className = cls.join(' ');
       const answering = buzz === p.seat && !locked.includes(p.seat);
-      x.slot.querySelector('.pod-tag').textContent = p.resigned_at ? 'Resigned' : answering ? 'Answering' : st.control_seat === p.seat && st.phase === 'board' ? 'Picking' : '';
-      x.podium.setName(p.name); x.podium.setScore(gp(p.score)); x.podium.light(answering || (done && p.seat === st.winner_seat));
+      // no floating tags over the characters' heads: the podium itself says it (Jeff, Dec 6). Yellow = picking the
+      // next clue, gold = answering, green / red for a moment after a right / wrong answer; resigned stays dark.
+      x.slot.querySelector('.pod-tag').textContent = '';
+      const f = flash.get(p.seat), flashing = f && f.until > Date.now() ? f.color : null;
+      x.podium.setName(p.name); x.podium.setScore(gp(p.score));
+      x.podium.light(p.resigned_at ? false : flashing || (answering || (done && p.seat === st.winner_seat) ? 'gold'
+        : st.control_seat === p.seat && st.phase === 'board' ? 'pick' : false));
       const card = done && ending?.get(p.user_id);
       const rk = crownMap?.get(p.user_id), rt = ratings?.get(p.user_id);
       x.podium.setLower(card ? { text: PLACE[card.place], color: PLACE_COLOR[card.place] }
@@ -129,6 +136,9 @@ export function createStage(el, { sb, hostId }) {
         const was = prevScores.get(p.user_id);
         if (was == null || was === p.score) continue;
         views.get(p.seat)?.view?.play(p.score > was ? EMOTE.right : EMOTE.wrong);
+        flash.set(p.seat, { color: p.score > was ? 'right' : 'wrong', until: Date.now() + FLASH_MS });
+        clearTimeout(flashTimer); flashTimer = setTimeout(() => update(...lastArgs), FLASH_MS + 50);
+        views.get(p.seat)?.podium.light(p.score > was ? 'right' : 'wrong');
         if (p.score > was) up = true; else down = true;
       }
       if (up || down) hostView?.play(up ? EMOTE.yes : EMOTE.no);

@@ -220,7 +220,14 @@ export class CharView {
   }
   /** Something else in the character's scene (the stage's podium); opts.charZ moves the character back behind it */
   add(obj) { this.scene.add(obj); }
-  play(seq, done, loop = false) { this.seq = seq; this.loop = loop; this.done = done; this.frame = 0; this.t = performance.now(); }
+  // Idle loops start at a random point and run at each character's own pace (0.88-1.12x), so a row of characters
+  // never breathes in step (Jeff, Dec 6). Emotes play from the start at the game's speed.
+  play(seq, done, loop = false) {
+    this.pace ??= 0.88 + Math.random() * 0.24; this.phase ??= Math.random() * 6.283;
+    this.seq = seq; this.loop = loop; this.done = done; this.frame = 0; this.t = performance.now();
+    const n = this.anims?.[seq]?.frames.length;
+    if (loop && n) this.frame = Math.floor(Math.random() * n);
+  }
   destroy() { this.alive = false; this.renderer.dispose(); }
   tick(now) {
     if (!this.alive) return;
@@ -228,18 +235,19 @@ export class CharView {
     if (!this.c) return;
     const anim = this.anims?.[this.seq];
     if (!anim) return;
-    let len = anim.lengths[this.frame] * 20;                     // frame lengths are client cycles of 20 ms
+    const k = this.loop ? this.pace || 1 : 1;
+    let len = anim.lengths[this.frame] * 20 * k;                 // frame lengths are client cycles of 20 ms
     while (now - this.t >= len) {
       this.t += len; this.frame++;
       if (this.frame >= anim.frames.length) {
         if (this.loop) this.frame = 0;
         else { this.frame = anim.frames.length - 1; this.t = now; const cb = this.done; this.done = null; if (cb) cb(); else this.play(this.idleSeq || 808, null, true); return; }
       }
-      len = anim.lengths[this.frame] * 20;
+      len = anim.lengths[this.frame] * 20 * k;
     }
     const last = this.frame === anim.frames.length - 1, next = last ? (this.loop ? 0 : this.frame) : this.frame + 1;
     pose(this.c, anim, this.frame, next, next !== this.frame ? Math.min(1, (now - this.t) / len) : 0, this.P);
-    if (this.opts.turn) this.mesh.rotation.y = Math.sin(now / 1800) * 0.9;     // the appearance screen's slow turn
+    if (this.opts.turn) this.mesh.rotation.y = Math.sin(now / 1800 + (this.phase || 0)) * 0.9;     // the appearance screen's slow turn
     this.draw(this.seq !== (this.idleSeq || 808));
   }
   // the game's face order: priorities 0-9 in turn, far to near; 10 and 11 slot in by depth before groups 0, 3, 5

@@ -98,7 +98,13 @@ export function buildPodium({ host = false } = {}) {
   G.traverse((o) => { o.renderOrder = 1; });     // after the character, with the depth test on, so it stands in front
   return {
     group: G,
-    light(on) { bar.color.set(on ? 0xffd24a : IDLE_BAR); glow.color.set(on ? 0xffc23a : IDLE_GLOW); warm.intensity = on ? 9000 : 0; },
+    // light(state): false (idle), true or 'gold' (answering / winner), 'pick' (choosing the next clue: yellow),
+    // 'right' (green) or 'wrong' (red) for a moment after the host judges
+    light(state) {
+      const L = { true: [0xffd24a, 0xffc23a, 0xffc93a, 9000], gold: [0xffd24a, 0xffc23a, 0xffc93a, 9000], pick: [0xfff06a, 0xffe14a, 0xfff2a0, 4500],
+        right: [0x4dff9a, 0x2fe07a, 0x5bffa8, 9000], wrong: [0xff5a5a, 0xff3b3b, 0xff6060, 9000] }[state];
+      bar.color.set(L ? L[0] : IDLE_BAR); glow.color.set(L ? L[1] : IDLE_GLOW); warm.color.set(L ? L[2] : 0xffc93a); warm.intensity = L ? L[3] : 0;
+    },
     setScore: (t) => score.redraw(t),
     setName: (t) => name.redraw(t),
     setLower: (what) => lower.redraw(what || {}),
