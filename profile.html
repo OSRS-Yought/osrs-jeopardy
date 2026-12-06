@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796534029">
+<link rel="stylesheet" href="css/style.css?v=1796568468">
 <title>OSRS Jeopardy · Profile</title>
 <style>
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
@@ -23,9 +23,9 @@
 <header id="top"></header>
 <main class="wrap" style="padding-top:28px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
 <script type="module">
-import { sb, header, me, esc, gp, qs, avatar, toast, signIn, crowns, crown, fmtDate, TIERS, tierOf, tierBadge, tierProgress, myBank } from './js/app.js?v=1796534029';
-import { computeAchievements, achievementsHTML } from './js/achievements.js?v=1796534029';
-import { collectionLogHTML } from './js/drops.js?v=1796534029';
+import { sb, header, me, esc, gp, qs, avatar, toast, signIn, crowns, crown, fmtDate, TIERS, tierOf, tierBadge, tierProgress, myBank } from './js/app.js?v=1796568468';
+import { computeAchievements, achievementsHTML } from './js/achievements.js?v=1796568468';
+import { collectionLogHTML } from './js/drops.js?v=1796568468';
 await header();
 const user = await me();
 const main = document.getElementById('main');
@@ -126,7 +126,7 @@ if (!pid) {
         <p class="muted" style="font-size:14px">Every answer is a contest with the clue: right on a hard one moves you up a lot, wrong on an easy one costs you. Where you finish against the other players counts too. Tiers go Easy, Medium, Hard, Elite, Master, Grandmaster, like Combat Achievements.</p></section>
       ${bankHTML}
       <section aria-labelledby="st-h"><h2 id="st-h">Stats</h2><div class="stats">
-        ${stat(gp(s.lifetime_gp), 'Lifetime winnings', s.lifetime_gp < 0)}
+        ${stat(gp(s.lifetime_gp), 'Board winnings, all games', s.lifetime_gp < 0)}
         ${stat(s.best_game_gp == null ? '–' : gp(s.best_game_gp), 'Best single game', s.best_game_gp < 0)}
         ${stat(s.wins, 'Games won')}${stat(s.games_played, 'Games played')}${stat(winRate, 'Win rate')}
         ${stat(s.correct, 'Correct answers')}${stat(s.wrong, 'Incorrect answers')}${stat(acc, 'Accuracy')}

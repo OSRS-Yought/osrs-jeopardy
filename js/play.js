@@ -1,8 +1,8 @@
 // Contestant page, spectator page and big-board view (?view=board) for one game.
-import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796534029';
-import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, gameLogStats, payoutNowHTML } from './render.js?v=1796534029';
-import { createAudio, mountPanel } from './audio.js?v=1796534029';
-import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796534029';
+import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796568468';
+import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, gameLogStats, payoutNowHTML } from './render.js?v=1796568468';
+import { createAudio, mountPanel } from './audio.js?v=1796568468';
+import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796568468';
 
 const id = qs('id');
 const bigBoard = qs('view') === 'board';
@@ -174,7 +174,7 @@ function lobbyMoneyHTML() {
   const lines = [];
   if (game.is_test) lines.push('Test game: nobody pays or banks anything.');
   else if (s) {
-    lines.push(`${s.name} table: ${gp(s.buy)} comes out of each player's bank when the host starts, and is refunded in full if the game is cancelled. Only 1st makes a profit: 2nd gets back half the buy-in (a quarter with only 2 players), 3rd a quarter, everyone else nothing.`);
+    lines.push(`The ${gp(s.buy)} buy-in comes out of your bank when the game starts, and is refunded if it's cancelled.`);
     if (bank != null) lines.push(bank >= s.buy ? `Your bank: ${gp(bank)}, ${gp(bank - s.buy)} after the buy-in.` : `Your bank: ${gp(bank)}. That isn't enough for this table, so you can watch but not play.`);
   } else lines.push('Unranked: free. The winner banks 100k and everyone else 25k.');
   return `<div class="lobby-pay">${modeChip(game)}
@@ -193,7 +193,7 @@ function renderLobby() {
   else if (!m) { msg = 'This lobby is open.'; action = `<button class="btn primary" id="join">Join this game</button>`; }
   else if (m.seat) msg = `You're picked to play. Waiting for the host to start<span class="dots" aria-hidden="true"></span>`;
   else { msg = `You're in. The host picks who plays<span class="dots" aria-hidden="true"></span>`; action = '<button class="btn ghost sm" id="leave">Leave the lobby</button>'; }
-  el.innerHTML = `<div class="panel lobby-card"><img src="img/emblem.svg" alt="" width="96" height="96">
+  el.innerHTML = `<div class="panel lobby-card"><img src="img/emblem.svg" alt="" width="64" height="64">
     <p class="lobby-msg">${msg}</p>${action}${lobbyMoneyHTML()}
     <p class="muted lobby-count">${players.length ? `${players.length} joined` : 'Nobody here yet.'}</p>${chips ? `<ul class="chips">${chips}</ul>` : ''}</div>`;
   $('join-si')?.addEventListener('click', signIn);

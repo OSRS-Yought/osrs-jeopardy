@@ -1,9 +1,9 @@
 // Host console: create a game, seat players, build the board, then run it.
-import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy } from './app.js?v=1796534029';
-import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML } from './render.js?v=1796534029';
-import { info } from './categories.js?v=1796534029';
-import { loadPool, buildGame, fillable, forPlayers } from './builder.js?v=1796534029';
-import { createAudio, mountPanel } from './audio.js?v=1796534029';
+import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy } from './app.js?v=1796568468';
+import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML } from './render.js?v=1796568468';
+import { info } from './categories.js?v=1796568468';
+import { loadPool, buildGame, fillable, forPlayers } from './builder.js?v=1796568468';
+import { createAudio, mountPanel } from './audio.js?v=1796568468';
 
 await header();
 const user = await me();
@@ -21,7 +21,7 @@ if (!id) {
   // Unranked or ranked (patch 009). Without the bank on the database, games are created the old way.
   const econ = (await myBank()) != null;
   main.innerHTML = `<h1>Host a game</h1>
-    <form id="new" class="newgame">
+    <div class="newgame"><form id="new" class="newgame-form">
       <div class="panel stack">
         <label for="t">Game name</label><input id="t" type="text" required maxlength="60" placeholder="Friday night trivia">
         ${econ ? `<fieldset class="modepick"><legend>Type of game</legend>
@@ -34,10 +34,10 @@ if (!id) {
             ${trophy(k.id, 40)}<span><strong>${k.name}</strong><span class="muted">${gp(k.buy)}</span></span></label>`).join('')}</fieldset>` : ''}
         <label class="check"><input type="checkbox" id="test"> <span>Test game: nothing counts, nobody pays, clues aren't used up</span></label>
         <button class="btn primary" style="align-self:flex-start">Open the lobby</button>
-      </div>
-      ${econ ? '<aside class="panel stack" id="paypreview"></aside>' : ''}
-    </form>
-    <h2 style="margin-top:30px">Your games</h2><div id="mine" class="stack"></div>`;
+      </div></form>
+      <div class="stack newgame-side">${econ ? '<aside class="panel stack" id="paypreview"></aside>' : ''}
+        <section class="panel stack mine-panel" aria-labelledby="mine-h"><h2 id="mine-h" style="margin:0;font-size:24px">Your games</h2><div id="mine" class="stack"></div></section></div>
+    </div>`;
   const pick = () => ({ mode: main.querySelector('[name=mode]:checked')?.value || 'unranked', stake: main.querySelector('[name=stake]:checked')?.value || null });
   const preview = () => {
     if (!econ) return;
@@ -45,9 +45,9 @@ if (!id) {
     $('stakes').hidden = mode !== 'ranked';
     $('paypreview').innerHTML = mode === 'ranked'
       ? `<h2 style="margin:0;display:flex;align-items:center;gap:12px">${trophy(s.id, 48)}${s.name} table · ${gp(s.buy)} buy-in</h2>
-        <p class="muted" style="margin:0">Players see exactly this before they sit down. 1st takes the pot. 2nd gets back half their buy-in (a quarter with only 2 players), 3rd a quarter, everyone else nothing.</p>
+        <p class="muted" style="margin:0">What each place takes home. Players see this in the lobby before the game starts.</p>
         ${payoutTableHTML(stake)}
-        <p class="muted tiny" style="margin:0">The house adds ${gp(Math.min(Math.floor(s.buy / 10), 25e3))} per player. Buy-ins are taken when you start and refunded in full if the game is cancelled. Players who can't cover it can only watch.</p>`
+        <p class="muted tiny" style="margin:0">The house adds ${gp(Math.min(Math.floor(s.buy / 10), 25e3))} per player. Buy-ins come out when you start and are refunded if the game is cancelled; players who can't cover it can only watch.</p>`
       : `<h2 style="margin:0">Unranked · free</h2><p class="muted" style="margin:0">Nobody pays. The winner banks 100k and everyone else 25k, whatever the scores (up to 3 paid unranked games per player a day).</p>${payoutTableHTML(null)}`;
   };
   main.querySelectorAll('[name=mode],[name=stake]').forEach((r) => r.addEventListener('change', preview));
@@ -167,7 +167,7 @@ async function checkCover() {
 function payPanelHTML() {
   if (!game.mode || game.mode === 'legacy') return '';
   const n = seated().length;
-  return `<div class="panel stack"><h2 style="margin:0">Payout</h2><div>${modeChip(game)}${game.is_test ? ' <span class="muted tiny">Test game: nobody pays or banks anything</span>' : ''}</div>
+  return `<div class="panel stack" style="gap:8px"><h2 style="margin:0;font-size:24px">Payout</h2><div>${modeChip(game)}${game.is_test ? ' <span class="muted tiny">Test game: nobody pays or banks anything</span>' : ''}</div>
     <p class="muted" style="margin:0">${n ? `If it starts now with ${n} player${n > 1 ? 's' : ''}:` : 'Pick players to see the payout.'}</p>${payoutNowHTML(game, n)}
     ${game.mode === 'ranked' ? '<p class="muted tiny" style="margin:0">Buy-ins come out when you start and are refunded in full if the game is cancelled.</p>' : ''}</div>`;
 }
@@ -176,7 +176,7 @@ function renderLobby() {
   const count = seated().length;
   checkCover();
   main.innerHTML = `<h1>${esc(game.title || 'Game')}${game.is_test ? ' <span class="testtag">TEST</span>' : ''}</h1>
-  <div class="console"><div class="stack">
+  <div class="console"><div class="stack steps">
     <div class="panel stack"><h2 style="margin:0">1 · Pick who plays</h2>
       <p class="muted" style="margin:0">Everyone who joins the lobby shows up here. Pick 1 to 6 contestants.</p>
       <ul class="plist">${players.map((p) => `<li>${avatar(p.avatar_url, p.name)}<span style="flex:1">${esc(p.name)}${short.has(p.user_id) ? ' <span class="short" title="Not enough in the bank for this table">Can\'t cover the buy-in</span>' : ''}</span>
@@ -186,8 +186,8 @@ function renderLobby() {
     <div class="panel stack"><h2 style="margin:0">2 · Build the board</h2>
       ${pool ? buildControls() : `<p class="muted" style="margin:0">Loads the clue bank (hosts only), then picks categories. Clues you've already seen as host are skipped.</p><button class="btn primary" id="loadpool" style="align-self:flex-start">Load clue bank</button>`}
       <div id="preview">${draft ? previewHTML() : ''}</div></div>
-    <div class="panel stack"><h2 style="margin:0">3 · Start</h2>
-      <button class="btn primary" id="start" ${draft && count ? '' : 'disabled'} style="align-self:flex-start">Start the game</button>
+    <div class="panel row step-start"><h2 style="margin:0">3 · Start</h2>
+      <button class="btn primary" id="start" ${draft && count ? '' : 'disabled'}>Start the game</button>
       <p class="muted" style="margin:0">${!draft ? 'Build a board first.' : !count ? 'Pick at least one contestant.' : 'Ready when you are.'}</p></div>
   </div><div class="stack">${payPanelHTML()}${linksHTML()}<div id="side-snd"></div>${dangerHTML()}</div></div>`;
   $('side-snd').appendChild(sndEl);

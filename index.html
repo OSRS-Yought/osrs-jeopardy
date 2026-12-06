@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796534029">
+<link rel="stylesheet" href="css/style.css?v=1796568468">
 <title>OSRS Jeopardy</title>
 <meta name="description" content="Jeopardy-style trivia about Old School RuneScape. Join a game, buzz in, climb the hiscores.">
 <meta property="og:title" content="OSRS Jeopardy">
@@ -54,19 +54,19 @@
   <section id="hiscores" aria-labelledby="hs-h">
     <h2 id="hs-h">Hiscores</h2>
     <div class="tabs" role="tablist">
-      <button role="tab" data-sort="lifetime_gp" aria-selected="true">Lifetime GP</button>
+      <button role="tab" data-sort="lifetime_gp" aria-selected="true">Board winnings</button>
       <button role="tab" data-sort="best_game_gp" aria-selected="false">Best game</button>
       <button role="tab" data-sort="wins" aria-selected="false">Wins</button>
       <button role="tab" data-sort="rating" aria-selected="false">Tier</button>
     </div>
     <div class="tablewrap panel" style="padding:0"><table>
-      <thead><tr><th class="num">#</th><th>Player</th><th>Tier</th><th class="num">Lifetime GP</th><th class="num opt">Best game</th><th class="num opt">Games</th><th class="num">Wins</th><th class="num opt">Right / wrong</th><th class="num opt">Finals right</th><th class="num opt">Fastest buzz</th></tr></thead>
+      <thead><tr><th class="num">#</th><th>Player</th><th>Tier</th><th class="num" title="Total of every game's board score (show money, not the bank)">Board winnings</th><th class="num opt">Best game</th><th class="num opt">Games</th><th class="num">Wins</th><th class="num opt">Right / wrong</th><th class="num opt">Finals right</th><th class="num opt">Fastest buzz</th></tr></thead>
       <tbody id="hs"><tr><td colspan="10" class="muted">Loading…</td></tr></tbody>
     </table></div>
   </section>
 </main>
 <script type="module">
-import { sb, header, me, esc, gp, avatar, signIn, toast, crowns, nameLink, statusChip, BIN, tierOf, tierBadge, modeChip } from './js/app.js?v=1796534029';
+import { sb, header, me, esc, gp, avatar, signIn, toast, crowns, nameLink, statusChip, BIN, tierOf, tierBadge, modeChip } from './js/app.js?v=1796568468';
 await header();
 const p = await me();
 const cta = document.getElementById('cta');

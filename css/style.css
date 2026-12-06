@@ -473,7 +473,7 @@ section[id^="a-"] { scroll-margin-top: 16px; }
 .ach-more[open] summary { margin-bottom: 10px; }
 
 /* player lobby */
-.lobby-card { max-width: 720px; margin: 10px auto 0; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding: 26px 22px; }
+.lobby-card { max-width: 720px; margin: 6px auto 0; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 18px 22px; }
 .lobby-msg { font-size: 20px; font-weight: 700; margin: 0; }
 .lobby-count { margin: 6px 0 0; font-size: 14px; }
 .lobby-card .chips { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
@@ -555,7 +555,7 @@ body.bigboard .rows-2 .rcard { gap: .4vh; }
 .paytable thead th { color: var(--muted); border-top: 0; }
 .paytable td.win { color: var(--ok); font-weight: 700; }
 .paynow { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.paynow li { display: flex; align-items: baseline; gap: 12px; padding: 6px 0; border-top: 1px solid #22309e; }
+.paynow li { display: flex; align-items: baseline; gap: 12px; padding: 4px 0; border-top: 1px solid #22309e; }
 .pn-place { width: 40px; font-weight: 700; }
 .pn-amt { flex: 1; font-family: var(--game-font); font-size: 22px; text-shadow: var(--px) var(--px) 0 #000; }
 .pn-amt.win { color: var(--ok); }
@@ -587,7 +587,7 @@ td.up { color: var(--ok); } td.down { color: var(--bad); }
 .kitlist { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; max-height: 300px; overflow: auto; }
 .kitlist li { display: flex; gap: 8px; align-items: center; font-size: 14px; }
 .kitlist li > span:nth-child(2) { flex: 1; }
-.credit { font-size: 12px; padding-bottom: 24px; }
+.credit { font-size: 11px; padding-bottom: 10px; margin-top: 0; line-height: 1.4; }
 /* host's play-clip button fills as the clip plays */
 .clipbtn { --p: 0; position: relative; overflow: hidden; font-variant-numeric: tabular-nums; }
 .clipbtn.playing { background: linear-gradient(90deg, rgba(245, 189, 31, .38) calc(var(--p) * 100%), transparent calc(var(--p) * 100%)); border-color: var(--gold); color: var(--gold-hi); }
@@ -616,3 +616,17 @@ body.bigboard #clog-pops { top: 12px; bottom: auto; right: auto; left: 50%; tran
 .res-tag { background: #555 !important; color: #ddd !important; }
 #me-resign { display: flex; justify-content: flex-end; flex-basis: 100%; width: 100%; margin-top: 4px; }
 #me-resign .btn { min-height: 32px; padding: 4px 12px; font-size: 13px; opacity: .8; }
+/* host pages fit one screen: smaller step headings, the new-game side column, games list inside it */
+.steps { gap: 10px; }
+.steps > .panel { padding: 14px 18px; gap: 10px; }
+.steps h2 { font-size: 26px; }
+.step-start { gap: 16px; }
+.newgame-form { display: contents; }
+.newgame-side { gap: 14px; }
+.mine-panel { gap: 10px; }
+.mine-panel #mine { max-height: 38vh; overflow: auto; gap: 8px; padding-right: 2px; }
+.mine-panel .gamerow { padding: 10px 12px; background: var(--line); border-radius: 10px; }
+.mine-panel .gamerow .g-main { flex-basis: 150px; }
+.mine-panel .gamerow .g-title { font-size: 15px; }
+.mine-panel .gamerow .g-sub { font-size: 13px; }
+#paypreview .paytable td, #paypreview .paytable th { padding-top: 3px; padding-bottom: 3px; }
