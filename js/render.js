@@ -1,5 +1,5 @@
 // Draws the public game state. Shared by the contestant page, the big board and the host console.
-import { esc, gp, avatar, timeLeft, crown, TIERS, tierBadge, tierOf, STAKES, stakeOf, rankedPayouts, UNRANKED_WIN, UNRANKED_PLAY } from './app.js?v=1796532210';
+import { esc, gp, avatar, timeLeft, crown, TIERS, tierBadge, tierOf, STAKES, stakeOf, rankedPayouts, UNRANKED_WIN, UNRANKED_PLAY } from './app.js?v=1796532504';
 
 export function boardHTML(st, { clickable = false, ddMarks = [] } = {}) {
   if (!st.categories) return '';
@@ -27,7 +27,8 @@ export function podiumsHTML(players, st, { crownMap = null, links = false, ratin
     if (st.control_seat === p.seat && (st.phase === 'board')) cls.push('control');
     if (st.clue?.buzz_seat === p.seat) cls.push('buzzed');
     if (locked.includes(p.seat)) cls.push('locked');
-    const tag = st.control_seat === p.seat && st.phase === 'board' ? '<span class="ctl-tag">Picking</span>' : st.clue?.buzz_seat === p.seat ? '<span class="ctl-tag" style="background:var(--ok)">Answering</span>' : '';
+    if (p.resigned_at) cls.push('resigned');
+    const tag = p.resigned_at ? '<span class="ctl-tag res-tag">Resigned</span>' : st.control_seat === p.seat && st.phase === 'board' ? '<span class="ctl-tag">Picking</span>' : st.clue?.buzz_seat === p.seat ? '<span class="ctl-tag" style="background:var(--ok)">Answering</span>' : '';
     const r = crownMap?.get(p.user_id);
     const rt = ratings?.get(p.user_id), t = rt != null ? tierOf(rt) : null;
     const nm = `${avatar(p.avatar_url, p.name, 24)}<span>${esc(p.name)}</span>${r ? crown(r, 20) : ''}${t ? tierBadge(t, { size: 15 }) : ''}`;

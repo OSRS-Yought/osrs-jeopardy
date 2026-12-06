@@ -611,3 +611,8 @@ td.up { color: var(--ok); } td.down { color: var(--bad); }
 .clog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
 .clog-slot { display: flex; gap: 8px; align-items: center; padding: 6px 8px; background: #3e3529; border: 1px solid #5a4c38; border-radius: 4px; color: #ff981f; font-size: 13px; font-weight: 600; }
 body.bigboard #clog-pops { top: 12px; bottom: auto; right: auto; left: 50%; transform: translateX(-50%); align-items: center; }
+/* a player who resigned: their podium goes dark */
+.podium.resigned { filter: grayscale(1) brightness(.4); }
+.res-tag { background: #555 !important; color: #ddd !important; }
+#me-resign { display: flex; justify-content: flex-end; flex-basis: 100%; width: 100%; margin-top: 4px; }
+#me-resign .btn { min-height: 32px; padding: 4px 12px; font-size: 13px; opacity: .8; }

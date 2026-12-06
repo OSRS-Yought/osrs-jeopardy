@@ -122,7 +122,7 @@ begin
   v_win := nullif(new.public_state->>'winner_seat', '')::int;
 
   -- below zero
-  for p in select user_id from public.game_players where game_id = new.id and seat is not null and score < 0 loop
+  for p in select user_id from public.game_players where game_id = new.id and seat is not null and resigned_at is null and score < 0 loop
     if public.drop_roll(0.2) then perform public.drop_award(p.user_id, new.id, 'below0', '^Mourner (top|trousers|gloves|boots|cloak)$'); end if;
   end loop;
 
@@ -147,7 +147,7 @@ begin
   -- holiday season: the winner always, everyone else 1 in 3
   v_season := public.current_season(coalesce(new.finished_at, now()));
   if v_season is not null then
-    for p in select user_id, seat from public.game_players where game_id = new.id and seat is not null loop
+    for p in select user_id, seat from public.game_players where game_id = new.id and seat is not null and resigned_at is null loop
       if p.seat = v_win or public.drop_roll(1.0 / 3) then perform public.drop_award(p.user_id, new.id, 'season', null, v_season); end if;
     end loop;
   end if;

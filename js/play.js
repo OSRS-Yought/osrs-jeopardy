@@ -1,8 +1,8 @@
 // Contestant page, spectator page and big-board view (?view=board) for one game.
-import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796532210';
-import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, gameLogStats, payoutNowHTML } from './render.js?v=1796532210';
-import { createAudio, mountPanel } from './audio.js?v=1796532210';
-import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796532210';
+import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796532504';
+import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, gameLogStats, payoutNowHTML } from './render.js?v=1796532504';
+import { createAudio, mountPanel } from './audio.js?v=1796532504';
+import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796532504';
 
 const id = qs('id');
 const bigBoard = qs('view') === 'board';
@@ -62,7 +62,7 @@ lastPlayNonce = st.play_nonce || 0;
 let prev = JSON.parse(JSON.stringify(st));
 
 const mine = () => players.find((p) => user && p.user_id === user.id);
-const mySeat = () => mine()?.seat || null;
+const mySeat = () => (mine()?.resigned_at ? null : mine()?.seat || null);   // a player who resigned just watches
 
 function noteArm() {
   const seq = st.armed_seq;
@@ -226,7 +226,8 @@ function renderMe() {
       lock: async (v) => { const { error } = await sb.rpc('submit_dd_wager', { p_game: id, p_wager: v }); if (error) { toast(error.message, 'bad'); return false; } return true; } });
   }
   // Buzzer, plus a text box once it's your turn to answer (for players not in voice chat)
-  if (el.dataset.mode !== 'play') { el.innerHTML = '<div id="me-buzz"></div><div id="me-type"></div>'; el.dataset.mode = 'play'; }
+  if (el.dataset.mode !== 'play') { el.innerHTML = '<div id="me-buzz"></div><div id="me-type"></div><div id="me-resign"></div>'; el.dataset.mode = 'play'; }
+  resignButton();
   const lockedOut = c?.locked?.includes(seat);
   const won = c?.buzz_seat === seat;
   const armed = !!st.armed_seq && !lockedOut && st.phase === 'clue';
@@ -254,6 +255,25 @@ function renderMe() {
     const t = $('ta1').value.trim(); if (!t) return;
     const { error } = await sb.rpc('submit_answer', { p_game: id, p_text: t });
     if (error) toast(error.message, 'bad'); else $('tsent').textContent = 'Sent: ' + t;
+  });
+}
+
+// Resign: for a player who has to leave mid-game. Their podium goes dark; in ranked they forfeit the whole buy-in.
+function resignButton() {
+  const slot = $('me-resign');
+  if (!slot || slot.dataset.ready) return;
+  slot.dataset.ready = '1';
+  slot.innerHTML = '<button class="btn ghost danger xs" id="resign">Resign from this game</button>';
+  $('resign').addEventListener('click', async () => {
+    const ranked = game.mode === 'ranked';
+    const msg = ranked
+      ? `Resign from this game? You forfeit your whole ${gp(game.buy_in || 0)} buy-in and can't come back.`
+      : 'Resign from this game? You leave the game for good and get nothing from it.';
+    if (!confirm(msg)) return;
+    const { error } = await sb.rpc('resign', { p_game: id });
+    if (error) return toast(error.message, 'bad');
+    toast('You resigned. You can keep watching.');
+    players = await loadPlayers(id); render();
   });
 }
 

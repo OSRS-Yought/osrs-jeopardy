@@ -1,9 +1,9 @@
 // Host console: create a game, seat players, build the board, then run it.
-import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy } from './app.js?v=1796532210';
-import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML } from './render.js?v=1796532210';
-import { info } from './categories.js?v=1796532210';
-import { loadPool, buildGame, fillable, forPlayers } from './builder.js?v=1796532210';
-import { createAudio, mountPanel } from './audio.js?v=1796532210';
+import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy } from './app.js?v=1796532504';
+import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML } from './render.js?v=1796532504';
+import { info } from './categories.js?v=1796532504';
+import { loadPool, buildGame, fillable, forPlayers } from './builder.js?v=1796532504';
+import { createAudio, mountPanel } from './audio.js?v=1796532504';
 
 await header();
 const user = await me();
@@ -122,6 +122,7 @@ async function save(patch = {}) {
   render();
 }
 const seated = () => players.filter((p) => p.seat).sort((a, b) => a.seat - b.seat);
+const active = () => seated().filter((p) => !p.resigned_at);     // still playing (not resigned)
 const bySeat = (s) => players.find((p) => p.seat === s);
 const roundVals = () => (st.round === 2 ? R2_VALUES : R1_VALUES);
 const event = (kind, data = {}, clue_id = null, user_id = null) =>
@@ -487,7 +488,7 @@ async function judge(right) {
   if (right) return reveal(null, { control_seat: seat });
   if (cl.dd) return reveal(null);
   const locked = [...cl.locked, seat];
-  if (locked.length >= seated().length) return reveal(null, {}, locked);
+  if (active().every((p) => locked.includes(p.seat))) return reveal(null, {}, locked);
   await save({ phase: 'clue', clue: { ...cl, locked, buzz_seat: null, said: null }, timer: null });
 }
 
@@ -508,7 +509,7 @@ async function backToBoard() {
 const endRound = () => save({ phase: 'round_end', clue: null, timer: null });
 
 async function startRound2() {
-  const low = seated().slice().sort((a, b) => a.score - b.score)[0];
+  const low = active().slice().sort((a, b) => a.score - b.score)[0];
   game.status = 'round2';
   await sb.from('games').update({ status: 'round2' }).eq('id', id);
   await save(roundState(2, low.seat));
@@ -563,7 +564,7 @@ async function flag() {
 // ───────────────────────── Final ─────────────────────────
 async function startFinal() {
   const fc = answers.get(secrets.board.final);
-  const eligible = seated().filter((p) => p.score > 0).map((p) => p.seat);
+  const eligible = active().filter((p) => p.score > 0).map((p) => p.seat);
   game.status = 'final';
   await sb.from('games').update({ status: 'final' }).eq('id', id);
   await save({ phase: 'final_category', clue: null, timer: null, final: { category: fc.category, tier: fc.tier, eligible, locked: false } });
@@ -585,7 +586,7 @@ async function pollFinal() {
 function finalControls() {
   const f = st.final || {};
   const fc = answers.get(secrets.board.final);
-  const elig = seated().filter((p) => f.eligible?.includes(p.seat));
+  const elig = active().filter((p) => f.eligible?.includes(p.seat));
   const row = (p) => finalAnswers.find((a) => a.user_id === p.user_id) || {};
   const ansLine = `<div class="bar-ans"><span class="muted">Answer</span> <span class="a">${esc(fc.answer)}</span>${creditNote(fc)}</div>`;
   if (st.phase === 'final_category') {
@@ -606,7 +607,7 @@ function finalControls() {
         <div class="clue-text">${esc(fc.clue)}</div>${timerHTML(st)}</div>${f.locked ? judgeList(elig, row) : ''}` };
   }
   if (st.phase === 'final_reveal' || st.phase === 'done' || st.phase === 'tiebreak') {
-    const ranked = seated().slice().sort((a, b) => b.score - a.score);
+    const ranked = active().slice().sort((a, b) => b.score - a.score);
     const tie = ranked.length > 1 && ranked[0].score === ranked[1].score && st.phase !== 'done';
     return {
       bar: `<div class="bar-info"><strong>${st.phase === 'done' ? 'Game over.' : 'Final results are up.'}</strong>
@@ -651,7 +652,7 @@ async function finalReveal() {
   clearInterval(finalTimer);
   const fc = answers.get(secrets.board.final);
   const reveal = [];
-  for (const p of seated().filter((x) => st.final.eligible.includes(x.seat))) {
+  for (const p of active().filter((x) => st.final.eligible.includes(x.seat))) {
     const a = finalAnswers.find((x) => x.user_id === p.user_id) || {};
     const right = st.final.judged[p.seat];
     const w = a.final_wager || 0;
@@ -677,7 +678,7 @@ async function tiebreak() {
 }
 
 async function finish() {
-  const ranked = seated().slice().sort((a, b) => b.score - a.score);
+  const ranked = active().slice().sort((a, b) => b.score - a.score);
   const winner = st.winner_seat || ranked[0]?.seat;
   const publicTb = st.tiebreak ? { text: st.tiebreak.text, category: st.tiebreak.category, answer: st.tiebreak.answer, by: st.tiebreak.by || null } : null;
   game.status = 'done';
@@ -714,8 +715,31 @@ main.addEventListener('click', async (e) => {
 });
 
 // ───────────────────────── live updates ─────────────────────────
+// A player resigned: play carries on without them; with one player left, the game ends and they win.
+const resignSeen = new Set();
+let endingByResign = false;
+async function onResigns() {
+  if (!['round1', 'round2', 'final'].includes(game.status)) return;
+  for (const p of seated()) if (p.resigned_at && !resignSeen.has(p.seat)) { resignSeen.add(p.seat); note(`${p.name} resigned`); }
+  const left = active();
+  if (left.length <= 1 && seated().length >= 2) {
+    if (endingByResign) return;
+    endingByResign = true;
+    st.winner_seat = left[0]?.seat ?? null;
+    note(left[0] ? `${left[0].name} is the last one standing` : 'Everyone resigned');
+    return finish();
+  }
+  const cl = st.clue;
+  if (st.phase === 'answer' && cl && bySeat(cl.buzz_seat)?.resigned_at) {          // they'd buzzed in: back to the buzzers
+    return save({ phase: 'clue', clue: { ...cl, locked: [...(cl.locked || []), cl.buzz_seat], buzz_seat: null, said: null }, timer: null });
+  }
+  if (bySeat(st.control_seat)?.resigned_at) {                                       // they had control: the leader picks
+    const top = left.slice().sort((a, b) => b.score - a.score)[0];
+    if (top) return save({ control_seat: top.seat });
+  }
+}
 watchGame(id, async (kind, row) => {
-  if (kind === 'players') { players = await loadPlayers(id); render(); }
+  if (kind === 'players') { players = await loadPlayers(id); render(); onResigns(); }
   // our own game updates come back here too; local state is already current
 });
 setInterval(() => { const bar = document.querySelector('.timerbar i'); if (bar && st.timer) {

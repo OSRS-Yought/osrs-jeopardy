@@ -1,6 +1,6 @@
 // Shared helpers: Supabase client, sign-in, header, formatting.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796532210';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796532504';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
@@ -98,7 +98,7 @@ export async function header() {
   el.querySelector('#signin')?.addEventListener('click', signIn);
   el.querySelector('#signout')?.addEventListener('click', signOut);
   // collection log pop-ups for your own drops (not on the stream view, which shows everyone's for its game)
-  if (p && !document.body.classList.contains('bigboard')) import('./drops.js?v=1796532210').then((m) => m.watchMyDrops(p.id)).catch(() => {});
+  if (p && !document.body.classList.contains('bigboard')) import('./drops.js?v=1796532504').then((m) => m.watchMyDrops(p.id)).catch(() => {});
   if (p) myBank().then((b) => { const w = el.querySelector('#who-bank'); if (w && b != null) { w.hidden = false; w.title = 'Your bank'; w.innerHTML = `<span class="sr-only">Bank </span>${gp(b)}`; } });
 }
 
@@ -145,9 +145,9 @@ export async function gameChannel(id, handlers = {}) {
 }
 
 export async function loadPlayers(gameId) {
-  const { data, error } = await sb.from('game_players')
-    .select('user_id, seat, score, correct_count, wrong_count, buzz_count, best_reaction_ms, final_correct, profiles(username, avatar_url)')
-    .eq('game_id', gameId).order('joined_at');
+  const cols = 'user_id, seat, score, correct_count, wrong_count, buzz_count, best_reaction_ms, final_correct, profiles(username, avatar_url)';
+  let { data, error } = await sb.from('game_players').select(cols + ', resigned_at').eq('game_id', gameId).order('joined_at');
+  if (error && /resigned_at/.test(error.message)) ({ data, error } = await sb.from('game_players').select(cols).eq('game_id', gameId).order('joined_at'));   // before patch 014
   if (error) throw error;
   return (data || []).map((r) => ({ ...r, name: r.profiles?.username || 'Player', avatar_url: r.profiles?.avatar_url }));
 }
