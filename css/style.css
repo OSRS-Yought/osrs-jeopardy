@@ -661,3 +661,9 @@ body.bigboard #clog-pops { top: 12px; bottom: auto; right: auto; left: 50%; tran
 .kitnum { min-width: 56px; text-align: center; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
 .charpage section, .charpage + section { margin: 0; }
 .prof-char { margin-left: auto; align-self: center; }
+.colorrows { display: grid; gap: 6px; }
+.colorrow { display: flex; align-items: center; gap: 10px; }
+.colorrow > span { width: 58px; flex: none; font-weight: 600; }
+.swatches { display: flex; flex-wrap: wrap; gap: 3px; }
+.swatch { width: 18px; height: 18px; border-radius: 3px; border: 1px solid #000; padding: 0; cursor: pointer; }
+.swatch.on { outline: 2px solid var(--gold); outline-offset: 1px; }

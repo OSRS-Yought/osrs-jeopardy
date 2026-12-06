@@ -8,7 +8,23 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.m
 
 const BASE = new URL('../models/', import.meta.url).href;
 const KIT_SLOT = { 0: 8, 1: 11, 2: 4, 3: 6, 4: 9, 5: 7, 6: 10 };          // body part -> equipment slot
-export const DEFAULT_KITS = [[0, 10, 18, 26, 33, 36, 42], [45, null, 56, 61, 67, 70, 79]];   // body A, body B (B starts with no jaw)
+export const DEFAULT_KITS = [[0, 10, 18, 26, 33, 36, 42], [46, 296, 56, 61, 67, 70, 79]];   // male, female (296: clean-shaven; heads need a jaw kit to close the chin)
+// Player colours, from the game client: each body colour slot (hair, torso, legs, feet, skin) replaces a placeholder
+// colour in the models with the chosen palette entry; hair and torso also have a second shade.
+const u16 = (a) => a.map((v) => v & 0xffff);
+export const COLOR_FIND = u16([6798, 8741, 25238, 4626, 4550]);
+export const COLOR_FIND2 = u16([-10304, 9104, -1, -1, -1]);
+export const PALETTES = [
+  [6798, 107, 10283, 16, 4797, 7744, 5799, 4634, -31839, 22433, 2983, -11343, 8, 5281, 10438, 3650, -27322, -21845, 200, 571, 908, 21830, 28946, -15701, -14010],
+  [8741, 12, -1506, -22374, 7735, 8404, 1701, -27106, 24094, 10153, -8915, 4783, 1341, 16578, -30533, 25239, 8, 5281, 10438, 3650, -27322, -21845, 200, 571, 908, 21830, 28946, -15701, -14010],
+  [25238, 8742, 12, -1506, -22374, 7735, 8404, 1701, -27106, 24094, 10153, -8915, 4783, 1341, 16578, -30533, 8, 5281, 10438, 3650, -27322, -21845, 200, 571, 908, 21830, 28946, -15701, -14010],
+  [4626, 11146, 6439, 12, 4758, 10270],
+  [4550, 4537, 5681, 5673, 5790, 6806, 8076, 4574, 17050, 0, 127, -31821, -17991]].map(u16);
+const PALETTES2 = [
+  [6554, 115, 10304, 28, 5702, 7756, 5681, 4510, -31835, 22437, 2859, -11339, 16, 5157, 10446, 3658, -27314, -21965, 472, 580, 784, 21966, 28950, -15697, -14002],
+  [9104, 10275, 7595, 3610, 7975, 8526, 918, -26734, 24466, 10145, -6882, 5027, 1457, 16565, -30545, 25486, 24, 5392, 10429, 3673, -27335, -21957, 192, 687, 412, 21821, 28835, -15460, -14019], [], [], []].map(u16);
+/** CSS colour for a palette entry (for the editor's swatches) */
+export function swatch(slot, i) { const [r, g, b] = hsl2rgb(PALETTES[slot][i]); return `rgb(${[r, g, b].map((v) => Math.round(v * 255)).join(',')})`; }
 export const SLOT_NAMES = ['Head', 'Cape', 'Neck', 'Weapon', 'Body', 'Shield', 'Arms', 'Legs', 'Hair', 'Hands', 'Feet', 'Jaw'];
 
 let assets = null;
@@ -77,6 +93,14 @@ export async function buildCharacter(look) {
       for (const [i, id] of ids.entries()) parts.push({ m: await model(id), rc: s.item.rc, rt: s.item.rt, off: i === 0 ? off : 0, hand: slotNo === 3 || slotNo === 5 });
     }
   }
+  // the player's colours: placeholder -> chosen palette entry (applied after the item's own recolours, like the game)
+  const body2 = new Map();
+  (look.colors || []).forEach((ci, slot) => {
+    if (ci == null || PALETTES[slot]?.[ci] == null) return;
+    body2.set(COLOR_FIND[slot], PALETTES[slot][ci]);
+    if (COLOR_FIND2[slot] !== 0xffff && PALETTES2[slot][ci] != null) body2.set(COLOR_FIND2[slot], PALETTES2[slot][ci]);
+  });
+  for (let slot = 0; slot < 2; slot++) if (!body2.has(COLOR_FIND2[slot])) body2.set(COLOR_FIND2[slot], PALETTES2[slot][0]);   // second shade follows colour 0 by default
   // merge: vertices, faces (offset), skins -> bone groups, colours after the item's recolours
   let nv = 0, nf = 0;
   for (const p of parts) { nv += p.m.nv; nf += p.m.nf; }
@@ -94,7 +118,7 @@ export async function buildCharacter(look) {
       faces[3 * F] = m.a[f] + vo; faces[3 * F + 1] = m.b[f] + vo; faces[3 * F + 2] = m.c[f] + vo;
       let col = m.color[f];
       if (m.tex && m.tex[f] >= 0) { const t = rt.get(m.tex[f]) ?? m.tex[f]; col = A.textures[t] ?? col; }
-      else if (rc.has(col)) col = rc.get(col);
+      else { if (rc.has(col)) col = rc.get(col); if (body2.has(col)) col = body2.get(col); }
       const [r, g, b] = hsl2rgb(col);
       cols[3 * F] = toLinear(r); cols[3 * F + 1] = toLinear(g); cols[3 * F + 2] = toLinear(b);
       pri[F] = Math.min(11, m.pri[f]); flat[F] = m.type[f] === 1 || m.type[f] === 3 ? 1 : 0; hand[F] = p.hand ? 1 : 0;
@@ -147,7 +171,7 @@ export class CharView {
   constructor(canvas, opts) {
     this.opts = { width: 300, height: 430, turn: false, camY: 112, camZ: 600, aimY: 112, fov: 24, ...opts };
     const { width, height } = this.opts;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: !!this.opts.preserve });
     this.renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1) * 1.5);
     this.renderer.setSize(width, height, false);
     this.scene = new THREE.Scene();
@@ -252,5 +276,5 @@ export async function lookFromRow(sb, row) {
     const v = row.looks?.[id] && by.get(row.looks[id]);
     equipped[slot] = (v || it).draw; hides[slot] = it.hides || [];
   }
-  return { body: row.body || 0, kits: row.kits || {}, equipped, hides };
+  return { body: row.body || 0, kits: row.kits || {}, colors: row.colors || [], equipped, hides };
 }

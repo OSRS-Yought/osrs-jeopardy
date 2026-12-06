@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796569932">
+<link rel="stylesheet" href="css/style.css?v=1796570231">
 <title>OSRS Jeopardy · Your character</title>
 </head>
 <body>
@@ -17,8 +17,8 @@
 <script type="module">
 // Your character: the worn equipment and bank on either side of your character (the game's slow turn), and the
 // Makeover Mage below for body type and features. Saving checks everything in the database (save_character).
-import { sb, header, me, esc, gp, toast, signIn, myBank } from './js/app.js?v=1796569932';
-import { CharView, loadAssets, DEFAULT_KITS } from './js/character.js?v=1796569932';
+import { sb, header, me, esc, gp, toast, signIn, myBank } from './js/app.js?v=1796570231';
+import { CharView, loadAssets, DEFAULT_KITS, PALETTES, swatch } from './js/character.js?v=1796570231';
 await header();
 const main = document.getElementById('main');
 const user = await me();
@@ -51,8 +51,10 @@ async function run() {
     const { data } = await sb.from('store_items').select('id, name, draw').in('id', variantIds);
     for (const v of data || []) variants.set(v.id, v);
   }
-  const saved = ch ? { body: ch.body, kits: ch.kits || {}, equipped: ch.equipped || {}, looks: ch.looks || {} } : null;
-  const st = saved ? JSON.parse(JSON.stringify(saved)) : { body: 0, kits: {}, equipped: {}, looks: {} };
+  const saved = ch ? { body: ch.body, kits: ch.kits || {}, colors: ch.colors || [], equipped: ch.equipped || {}, looks: ch.looks || {} } : null;
+  const st = saved ? JSON.parse(JSON.stringify(saved)) : { body: 0, kits: {}, colors: [], equipped: {}, looks: {} };
+  const COLOR_SLOTS = ['Hair', 'Torso', 'Legs', 'Feet', 'Skin'];
+  const colorsNow = () => COLOR_SLOTS.map((_, i) => st.colors[i] ?? 0);
   let bank = await myBank();
 
   const PARTS = [['Hair', 0], ['Jaw', 1], ['Torso', 2], ['Arms', 3], ['Hands', 4], ['Legs', 5], ['Feet', 6]];
@@ -81,6 +83,7 @@ async function run() {
       <div class="row" style="gap:8px"><span class="muted">Gender</span>
         <button class="btn sm ${st.body ? 'ghost' : 'primary'}" data-body="0">Male</button><button class="btn sm ${st.body ? 'primary' : 'ghost'}" data-body="1">Female</button></div>
       <div class="kitrows" id="kits"></div>
+      <div class="colorrows" id="colors"></div>
       <p class="muted tiny" style="margin:0" id="feenote"></p></section></div>
     </div>`;
 
@@ -92,9 +95,10 @@ async function run() {
       const v = st.looks[id] && variants.get(st.looks[id]);
       equipped[slot] = v ? v.draw : it.draw; hides[slot] = it.hides || [];
     }
-    return view.set({ body: st.body, kits: Object.fromEntries(PARTS.map(([, p]) => [p, kitOf(p)])), equipped, hides });
+    return view.set({ body: st.body, kits: Object.fromEntries(PARTS.map(([, p]) => [p, kitOf(p)])), colors: colorsNow(), equipped, hides });
   };
-  const changedLooks = () => saved && (saved.body !== st.body || JSON.stringify(saved.kits) !== JSON.stringify(st.kits));
+  const changedLooks = () => saved && (saved.body !== st.body || JSON.stringify(saved.kits) !== JSON.stringify(st.kits)
+    || JSON.stringify(saved.colors) !== JSON.stringify(st.colors));
   function drawEq() {
     $('eq').innerHTML = GRID.flat().map((slot) => {
       if (slot == null) return '<span class="eqslot empty"></span>';
@@ -118,14 +122,18 @@ async function run() {
       const list = kitChoices(st.body, p), cur = kitOf(p), i = list.indexOf(cur);
       if (!list.length) return '';
       return `<div class="kitrow"><span>${name}</span><button class="btn ghost sm icon" data-kit="${p}" data-d="-1" aria-label="Previous ${name.toLowerCase()}">◀</button>
-        <span class="kitnum">${cur == null ? 'None' : `${i + 1} / ${list.length}`}</span><button class="btn ghost sm icon" data-kit="${p}" data-d="1" aria-label="Next ${name.toLowerCase()}">▶</button></div>`;
+        <span class="kitnum">${i + 1} / ${list.length}</span><button class="btn ghost sm icon" data-kit="${p}" data-d="1" aria-label="Next ${name.toLowerCase()}">▶</button></div>`;
     }).join('');
     const fee = changedLooks();
     $('feenote').textContent = !saved ? 'Your first look is free. After that the Makeover Mage charges 25k to change your body or features; changing gear is always free.'
       : fee ? `Saving this new look costs 25k from your bank${bank != null ? ` (you have ${gp(bank)})` : ''}.` : 'Changing your body or features costs 25k. Gear changes are free.';
     $('savenote').textContent = fee ? 'Costs 25k' : '';
   }
-  const redraw = () => { drawEq(); drawBank(); drawKits(); drawLook(); };
+  function drawColors() {
+    $('colors').innerHTML = COLOR_SLOTS.map((name, slot) => `<div class="colorrow"><span>${name}</span><div class="swatches">${PALETTES[slot].map((_, i) =>
+      `<button class="swatch${colorsNow()[slot] === i ? ' on' : ''}" data-col="${slot}" data-i="${i}" style="background:${swatch(slot, i)}" aria-label="${name} colour ${i + 1}"></button>`).join('')}</div></div>`).join('');
+  }
+  const redraw = () => { drawEq(); drawBank(); drawKits(); drawColors(); drawLook(); };
   redraw();
 
   main.addEventListener('click', (e) => {
@@ -142,11 +150,11 @@ async function run() {
       redraw(); view.play(862 /* a little cheer for new gear */); return;
     }
     if (t.dataset.body) { st.body = +t.dataset.body; st.kits = {}; main.querySelectorAll('[data-body]').forEach((b) => b.className = `btn sm ${+b.dataset.body === st.body ? 'primary' : 'ghost'}`); redraw(); return; }
+    if (t.dataset.col) { const c = colorsNow(); c[+t.dataset.col] = +t.dataset.i; st.colors = c; drawColors(); drawKits(); drawLook(); return; }
     if (t.dataset.kit) {
       const p = +t.dataset.kit, list = kitChoices(st.body, p);
-      const opts = p === 1 && st.body === 1 ? [null, ...list] : list;
-      const i = opts.indexOf(kitOf(p));
-      st.kits[p] = opts[(i + +t.dataset.d + opts.length) % opts.length];
+      const i = list.indexOf(kitOf(p));
+      st.kits[p] = list[(i + +t.dataset.d + list.length) % list.length];
       drawKits(); drawLook(); return;
     }
   });
@@ -160,7 +168,7 @@ async function run() {
     if (changedLooks() && !confirm('The Makeover Mage charges 25k for a new look. Save it?')) return;
     $('save').disabled = true;
     const kits = Object.fromEntries(PARTS.map(([, p]) => [p, kitOf(p)]));
-    const { error } = await sb.rpc('save_character', { p_body: st.body, p_kits: kits, p_colors: [], p_equipped: st.equipped, p_looks: st.looks });
+    const { error } = await sb.rpc('save_character', { p_body: st.body, p_kits: kits, p_colors: colorsNow(), p_equipped: st.equipped, p_looks: st.looks });
     $('save').disabled = false;
     if (error) return toast(error.message, 'bad');
     Object.assign(st, { kits });
