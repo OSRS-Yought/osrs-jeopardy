@@ -113,7 +113,7 @@ button.cell:hover:not(:disabled) { background: var(--board-hi); }
 .podium .score { font-family: var(--game-font); font-size: 32px; text-shadow: var(--px) var(--px) 0 #000; font-weight: 700; color: var(--gold); }
 .podium .score.neg { color: var(--bad); }
 .podium .pname { font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px; }
-.pchar { width: 40px; height: 40px; flex: none; margin: -8px 0 -8px -4px; border-radius: 8px; background: radial-gradient(circle at 50% 40%, #2a3ad8, #0a1260 75%); }
+.pchar { width: 36px; height: 36px; flex: none; margin: 0; border-radius: 50%; object-fit: cover; background: radial-gradient(circle at 50% 40%, #2a3ad8, #0a1260 75%); box-shadow: 0 0 0 2px #ffffff22; }
 
 /* buzzer */
 .buzzer { width: min(340px, 80vw); aspect-ratio: 1; border-radius: 50%; border: 10px solid var(--line); background: #8a1b1b; color: #fff; font-family: var(--game-font); font-size: 48px; font-weight: 700; box-shadow: 0 10px 0 #3c0909; margin: 20px auto; display: block; }
@@ -1096,3 +1096,8 @@ body.contestant .podium { flex: 0 1 260px; min-width: 150px; }
 .prof-tier .rating-panel .tier-badge, .prof-tier .rating-panel > svg:first-child { width: 52px; height: 52px; }
 .prof-charbox { height: clamp(170px, 30vh, 280px); }
 .prof-tier .rating-spark { height: 36px; }
+
+.shoptry .trystage { flex: 1 1 260px; min-height: 260px; }
+.shoptry .kitlist { max-height: 110px; }
+
+.clue-also { margin-top: 6px; font-family: Inter, system-ui, sans-serif; font-weight: 700; font-size: clamp(14px, 2.4vh, 26px); color: var(--gold); opacity: .85; text-transform: none; }

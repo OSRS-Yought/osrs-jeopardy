@@ -1,5 +1,5 @@
 // Draws the public game state. Shared by the contestant page, the big board and the host console.
-import { esc, gp, avatar, timeLeft, crown, TIERS, tierBadge, tierOf, STAKES, stakeOf, rankedPayouts, UNRANKED_WIN, UNRANKED_PLAY } from './app.js?v=1796584028';
+import { esc, gp, avatar, timeLeft, crown, TIERS, tierBadge, tierOf, STAKES, stakeOf, rankedPayouts, UNRANKED_WIN, UNRANKED_PLAY } from './app.js?v=1796585088';
 
 // pick: the square the player in control locked in ({ col, row }, from games.board_pick); pickable: this is that
 // player's own board, so squares are buttons (data-pcol); pending: their first click, waiting for the second.
@@ -68,7 +68,7 @@ export function clueHTML(st, players, { showAnswer = false, answer = '' } = {}) 
   const status = st.armed_seq ? `<p style="margin-top:14px"><span class="armed-dot"></span>Buzzers open</p>`
     : buzzer ? `<p style="margin-top:14px;font-weight:700">${esc(buzzer.name)} buzzed in</p>` : '';
   const said = c.said && who ? `<p class="said"><span>${esc(who.name)}:</span> ${esc(c.said)}</p>` : '';
-  const ans = (c.answer || (showAnswer && answer)) ? `<div class="clue-answer">${esc(c.answer || answer)}</div>${creditHTML(c.answer && c.by)}` : '';
+  const ans = (c.answer || (showAnswer && answer)) ? `<div class="clue-answer">${esc(c.answer || answer)}</div>${c.answer && c.also ? `<div class="clue-also">Also right: ${esc(c.also)}</div>` : ''}${creditHTML(c.answer && c.by)}` : '';
   return `<div class="clue-screen"><div class="clue-meta"><span>${esc(c.category)}</span><span>${tierChip(c.tier)}${c.dd ? 'Daily Double · ' + gp(c.wager) : gp(c.value)}</span></div>
     <div class="clue-text">${esc(c.text)}</div>${media}${said}${ans}${status}${timerHTML(st)}</div>`;
 }
@@ -102,7 +102,7 @@ export function finalHTML(st, players) {
   if (st.phase === 'final_reveal' || st.phase === 'done') {
     const rev = f.reveal || [];
     return `<div class="panel"><h2>${esc(f.category)}</h2><p class="clue-text" style="font-size:22px">${esc(f.text || '')}</p>
-      ${f.answer ? `<p class="clue-answer" style="font-size:26px">${esc(f.answer)}</p>${creditHTML(f.by)}` : ''}
+      ${f.answer ? `<p class="clue-answer" style="font-size:26px">${esc(f.answer)}</p>${f.also ? `<p class="clue-also">Also right: ${esc(f.also)}</p>` : ''}${creditHTML(f.by)}` : ''}
       <div class="final-grid">${rev.map((r) => {
         const p = players.find((x) => x.seat === r.seat);
         return `<div class="final-card"><div class="pname" style="font-weight:700">${esc(p?.name || 'Seat ' + r.seat)}</div>

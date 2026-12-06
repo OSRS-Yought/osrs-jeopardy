@@ -1,9 +1,9 @@
 // Host console: create a game, seat players, build the board, then run it.
-import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy } from './app.js?v=1796584028';
-import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML } from './render.js?v=1796584028';
-import { info } from './categories.js?v=1796584028';
-import { loadPool, buildGame, buildCustom, fillable, forPlayers } from './builder.js?v=1796584028';
-import { createAudio, mountPanel } from './audio.js?v=1796584028';
+import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy } from './app.js?v=1796585088';
+import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML } from './render.js?v=1796585088';
+import { info } from './categories.js?v=1796585088';
+import { loadPool, buildGame, buildCustom, fillable, forPlayers } from './builder.js?v=1796585088';
+import { createAudio, mountPanel } from './audio.js?v=1796585088';
 
 await header();
 const user = await me();
@@ -116,6 +116,8 @@ async function loadWriters() {
   const { data } = await sb.from('profiles').select('id,username').in('id', ids);
   (data || []).forEach((p) => writers.set(p.id, p.username));
 }
+// the other right answers, from the host note's "Accept ..." sentence, shown under the answer on the reveal
+const alsoOf = (c) => { const m = /\bAccept(?:s|ed)?\s+([^.]+)\.?/i.exec(c?.host_notes || ''); return m ? m[1].trim() : null; };
 const byOf = (c) => (c?.suggested_by ? { id: c.suggested_by, name: writers.get(c.suggested_by) || 'a player' } : null);
 await loadAll();
 channel = await gameChannel(id).catch(() => null);
@@ -556,7 +558,7 @@ async function reveal(why, extra = {}, locked) {
   clearTimeout(buzzTimer);
   const c = current();
   if (why) { note(why); audio.fx('timeUp'); st.last = { kind: 'timeup', n: (st.last?.n || 0) + 1 }; }
-  await save({ phase: 'reveal', armed_seq: 0, timer: null, clue: { ...st.clue, answer: c.answer, by: byOf(c), locked: locked || st.clue.locked }, ...extra });
+  await save({ phase: 'reveal', armed_seq: 0, timer: null, clue: { ...st.clue, answer: c.answer, also: alsoOf(c), by: byOf(c), locked: locked || st.clue.locked }, ...extra });
 }
 
 async function backToBoard() {
@@ -722,7 +724,7 @@ async function finalReveal() {
     reveal.push({ seat: p.seat, answer: a.final_answer, drawing: a.final_drawing, wager: w, correct: right });
   }
   audio.fx('reveal');
-  await save({ phase: 'final_reveal', final: { ...st.final, reveal, answer: fc.answer, by: byOf(fc) } });
+  await save({ phase: 'final_reveal', final: { ...st.final, reveal, answer: fc.answer, also: alsoOf(fc), by: byOf(fc) } });
 }
 
 async function tiebreak() {

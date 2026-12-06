@@ -7,7 +7,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js';
 
 const BASE = new URL('../models/', import.meta.url).href;
-const MV = 4;   // bump when the models are re-exported, so browsers fetch the new files
+const MV = 5;   // bump when the models are re-exported, so browsers fetch the new files
 const KIT_SLOT = { 0: 8, 1: 11, 2: 4, 3: 6, 4: 9, 5: 7, 6: 10 };          // body part -> equipment slot
 export const DEFAULT_KITS = [[0, 10, 18, 26, 33, 36, 42], [46, 296, 56, 61, 67, 70, 79]];   // male, female (296: clean-shaven; heads need a jaw kit to close the chin)
 // Player colours, from the game client: each body colour slot (hair, torso, legs, feet, skin) replaces a placeholder
@@ -31,9 +31,9 @@ export const SLOT_NAMES = ['Head', 'Cape', 'Neck', 'Weapon', 'Body', 'Shield', '
 let assets = null;
 async function json(name) { const r = await fetch(BASE + name + '.json?v=' + MV); if (!r.ok) throw new Error('Missing ' + name); return r.json(); }
 export async function loadAssets() {
-  if (!assets) assets = Promise.all(['items', 'kits', 'textures', 'anims'].map(json)).then(([items, kits, textures, anims]) => {
+  if (!assets) assets = Promise.all([...['items', 'kits', 'textures', 'anims'].map(json), json('stances').catch(() => ({}))]).then(([items, kits, textures, anims, stances]) => {
     for (const a of Object.values(anims)) a.maps = a.frames.map((fr) => { const m = new Map(); fr.ids.forEach((id, i) => m.set(id, [fr.x[i], fr.y[i], fr.z[i]])); return m; });
-    return { items, kits, textures, anims, models: new Map() };
+    return { items, kits, textures, anims, stances, models: new Map() };
   });
   return assets;
 }
@@ -199,7 +199,11 @@ export class CharView {
     this.mesh = new THREE.Mesh(geo, this.material); this.mesh.renderOrder = 0; this.mesh.position.z = this.opts.charZ || 0; this.scene.add(this.mesh);
     Object.assign(this, { c, P: new Float32Array(c.base.length), VN: new Float32Array(c.base.length), fn: new Float32Array(c.nf * 3),
       depth: new Float32Array(c.nf), order: new Int32Array(c.nf), buckets: [...Array(12)].map(() => []) });
-    if (this.seq == null) this.play(808, null, true);
+    // the weapon's stance (two-handed swords, banners, staves...: stances.json from export_stances.mjs) is the idle pose
+    const was = this.idleSeq;
+    this.idleSeq = (await loadAssets()).stances?.[look.equipped?.[3]] || 808;
+    if (!this.anims?.[this.idleSeq]) this.idleSeq = 808;
+    if (this.seq == null || this.seq === was) this.play(this.idleSeq, null, true);
   }
   resize(width, height) {
     if (width < 2 || height < 2 || (width === this.opts.width && height === this.opts.height)) return;
@@ -229,14 +233,14 @@ export class CharView {
       this.t += len; this.frame++;
       if (this.frame >= anim.frames.length) {
         if (this.loop) this.frame = 0;
-        else { this.frame = anim.frames.length - 1; this.t = now; const cb = this.done; this.done = null; if (cb) cb(); else this.play(808, null, true); return; }
+        else { this.frame = anim.frames.length - 1; this.t = now; const cb = this.done; this.done = null; if (cb) cb(); else this.play(this.idleSeq || 808, null, true); return; }
       }
       len = anim.lengths[this.frame] * 20;
     }
     const last = this.frame === anim.frames.length - 1, next = last ? (this.loop ? 0 : this.frame) : this.frame + 1;
     pose(this.c, anim, this.frame, next, next !== this.frame ? Math.min(1, (now - this.t) / len) : 0, this.P);
     if (this.opts.turn) this.mesh.rotation.y = Math.sin(now / 1800) * 0.9;     // the appearance screen's slow turn
-    this.draw(this.seq !== 808);
+    this.draw(this.seq !== (this.idleSeq || 808));
   }
   // the game's face order: priorities 0-9 in turn, far to near; 10 and 11 slot in by depth before groups 0, 3, 5
   draw(hideHands) {
@@ -251,9 +255,20 @@ export class CharView {
       if (!c.flat[f]) for (const v of [a, b, e]) { VN[3 * v] += fn[3 * f]; VN[3 * v + 1] += fn[3 * f + 1]; VN[3 * v + 2] += fn[3 * f + 2]; }
     }
     for (const b of B) b.length = 0;
+    // depth as the camera sees it: the turn (mesh rotation) and the camera's own position count, as in the game,
+    // which sorts after turning the model. Sorting in the model's own space put side-on parts (shoulder pads,
+    // capes) in the wrong order whenever the character turned.
+    this.camera.updateMatrixWorld();
+    const th = this.mesh.rotation.y, cs = Math.cos(th), sn = Math.sin(th), mz = this.mesh.position.z;
+    const cp = this.camera.position, cd = this.camera.getWorldDirection(this._dir ||= new THREE.Vector3());
+    const VD = this._vd && this._vd.length >= c.nv ? this._vd : (this._vd = new Float32Array(c.nv));
+    for (let v = 0; v < c.nv; v++) {
+      const x = X(v), z = Z(v), wx = x * cs + z * sn, wz = -x * sn + z * cs + mz;
+      VD[v] = (wx - cp.x) * cd.x + (Y(v) - cp.y) * cd.y + (wz - cp.z) * cd.z;
+    }
     for (let f = 0; f < c.nf; f++) {
       if (hideHands && c.hand[f]) continue;                       // weapon and shield go away during emotes
-      d[f] = 1000 - (Z(F[3 * f]) + Z(F[3 * f + 1]) + Z(F[3 * f + 2])) / 3;
+      d[f] = (VD[F[3 * f]] + VD[F[3 * f + 1]] + VD[F[3 * f + 2]]) / 3;
       B[c.pri[f]].push(f);
     }
     for (const b of B) b.sort((p, q) => d[q] - d[p]);
@@ -328,7 +343,7 @@ export async function portrait(sb, userId) {
   if (!data) return null;
   bustSnap ||= Snapper.create(80, 80);
   const snap = await bustSnap, look = await lookFromRow(sb, data);
-  return snap.shot(look, { c: [0, 178, 0], r: 46 }, -0.35);
+  return snap.shot(look, { c: [0, 184, 0], r: 32 }, -0.3);   // the head, filling the frame
 }
 
 /** The Makeover's categories: the game's own style names, each with its male and female kit
