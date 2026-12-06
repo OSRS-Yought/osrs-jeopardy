@@ -833,7 +833,7 @@ $$;
 
 -- Payouts by place (1st, 2nd, ...) for a ranked game with p_n players. The site shows the same numbers.
 create or replace function public.ranked_payouts(p_buy bigint, p_n int) returns bigint[] language plpgsql immutable as $$
-declare back numeric[] := array[0.5, 0.05, 0, 0, 0]; pot bigint; rest bigint := 0; out bigint[] := array[0::bigint]; i int;
+declare back numeric[] := array[0.5, 0.25, 0, 0, 0]; pot bigint; rest bigint := 0; out bigint[] := array[0::bigint]; i int;
 begin
   if p_n < 1 then return '{}'; end if;
   pot := p_n * (p_buy + least(p_buy / 10, 25000));

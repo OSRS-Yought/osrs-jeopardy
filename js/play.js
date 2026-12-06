@@ -1,8 +1,8 @@
 // Contestant page, spectator page and big-board view (?view=board) for one game.
-import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796533800';
-import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, gameLogStats, payoutNowHTML } from './render.js?v=1796533800';
-import { createAudio, mountPanel } from './audio.js?v=1796533800';
-import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796533800';
+import { sb, header, me, esc, gp, qs, toast, signIn, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796533857';
+import { boardHTML, podiumsHTML, clueHTML, finalHTML, statusLine, introHTML, fitClues, resultsHTML, gameLogStats, payoutNowHTML } from './render.js?v=1796533857';
+import { createAudio, mountPanel } from './audio.js?v=1796533857';
+import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796533857';
 
 const id = qs('id');
 const bigBoard = qs('view') === 'board';
@@ -174,7 +174,7 @@ function lobbyMoneyHTML() {
   const lines = [];
   if (game.is_test) lines.push('Test game: nobody pays or banks anything.');
   else if (s) {
-    lines.push(`${s.name} table: ${gp(s.buy)} comes out of each player's bank when the host starts, and is refunded in full if the game is cancelled. Only 1st makes a profit: 2nd gets back half the buy-in, 3rd a little, everyone else nothing.`);
+    lines.push(`${s.name} table: ${gp(s.buy)} comes out of each player's bank when the host starts, and is refunded in full if the game is cancelled. Only 1st makes a profit: 2nd gets back half the buy-in, 3rd a quarter, everyone else nothing.`);
     if (bank != null) lines.push(bank >= s.buy ? `Your bank: ${gp(bank)}, ${gp(bank - s.buy)} after the buy-in.` : `Your bank: ${gp(bank)}. That isn't enough for this table, so you can watch but not play.`);
   } else lines.push('Unranked: free. The winner banks 100k and everyone else 25k.');
   return `<div class="lobby-pay">${modeChip(game)}
