@@ -182,6 +182,7 @@ export class CharView {
     const rim = new THREE.DirectionalLight(0x8fb0ff, 1.2); rim.position.set(0.6, 0.8, -1); this.scene.add(rim);
     this.camera = new THREE.PerspectiveCamera(this.opts.fov, width / height, 10, 5000);
     this.camera.position.set(0, this.opts.camY, this.opts.camZ); this.camera.lookAt(0, this.opts.aimY, 0);
+    this.applyFrame();
     // no depth test inside the character: the game draws faces in its own order (painter's), so decals and
     // overlapping pieces (shirt details, amulets over armour) come out right
     this.material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide, depthTest: false, depthWrite: true });
@@ -195,7 +196,7 @@ export class CharView {
     geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n), 3));
     geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n), 3));
     if (this.mesh) { this.scene.remove(this.mesh); this.mesh.geometry.dispose(); }
-    this.mesh = new THREE.Mesh(geo, this.material); this.scene.add(this.mesh);
+    this.mesh = new THREE.Mesh(geo, this.material); this.mesh.renderOrder = 0; this.mesh.position.z = this.opts.charZ || 0; this.scene.add(this.mesh);
     Object.assign(this, { c, P: new Float32Array(c.base.length), VN: new Float32Array(c.base.length), fn: new Float32Array(c.nf * 3),
       depth: new Float32Array(c.nf), order: new Int32Array(c.nf), buckets: [...Array(12)].map(() => []) });
     if (this.seq == null) this.play(808, null, true);
@@ -205,7 +206,16 @@ export class CharView {
     Object.assign(this.opts, { width, height });
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height; this.camera.updateProjectionMatrix();
+    this.applyFrame();
   }
+  // opts.frame(width, height) -> { fov, camY, camZ, aimY }: a camera worked out from the canvas size (the stage's podiums)
+  applyFrame() {
+    if (!this.opts.frame) return;
+    const f = this.opts.frame(this.opts.width, this.opts.height);
+    this.camera.fov = f.fov; this.camera.position.set(0, f.camY, f.camZ); this.camera.lookAt(0, f.aimY, 0); this.camera.updateProjectionMatrix();
+  }
+  /** Something else in the character's scene (the stage's podium); opts.charZ moves the character back behind it */
+  add(obj) { this.scene.add(obj); }
   play(seq, done, loop = false) { this.seq = seq; this.loop = loop; this.done = done; this.frame = 0; this.t = performance.now(); }
   destroy() { this.alive = false; this.renderer.dispose(); }
   tick(now) {

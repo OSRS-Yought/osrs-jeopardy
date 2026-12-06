@@ -1,7 +1,7 @@
 // Board builder: picks categories and clues for a game.
 // Rules: every answer appears once per board; a host never gets a clue they've already seen as host;
 // less-served clues are more likely; music only in round two; Daily Doubles 1 (round one) and 2 (round two).
-import { sb, R1_VALUES, R2_VALUES } from './app.js?v=1796572556';
+import { sb, R1_VALUES, R2_VALUES } from './app.js?v=1796573039';
 
 const NO_R1 = new Set();   // every category can go in either round (Name That Track was round two only until Dec 5)
 const NO_FINAL = new Set(['Name That Track', 'Anagrams', 'Abbreviations', 'Abbrev. & Slang', 'Fairy Rings', 'Rhyme Time', 'Before & After']);

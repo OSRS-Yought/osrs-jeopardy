@@ -1,9 +1,11 @@
 // The stream view's stage: the host at a lectern on the left, each seated player's character standing behind their
 // podium, idling with the game's animation. Buzzing in plays Beckon; a right answer Cheer and a wrong one Cry
 // (read from score changes, so Daily Doubles and the Final reveal react too); the host nods Yes or shakes No.
-// The canvases persist between updates: only the podium text and lights are redrawn.
-import { esc, gp, avatar, crown, tierBadge, tierOf } from './app.js?v=1796572556';
-import { CharView, lookFromRow } from './character.js?v=1796572556';
+// Each character stands behind the prototype's 3D podium (js/podium.js) in its own canvas; the canvases persist
+// between updates, and only the podium screens and lights change.
+import { esc, gp, avatar } from './app.js?v=1796573039';
+import { CharView, lookFromRow } from './character.js?v=1796573039';
+import { buildPodium, PODIUM } from './podium.js?v=1796573039';
 
 const EMOTE = { buzz: 864, right: 862, wrong: 860, yes: 855, no: 856 };
 const DEFAULT_LOOK = { body: 0, kits: {}, colors: [], equipped: {}, hides: {} };
@@ -16,24 +18,32 @@ export function createStage(el, { sb, hostId }) {
       .then(({ data }) => (data ? lookFromRow(sb, data) : DEFAULT_LOOK)).catch(() => DEFAULT_LOOK));
     return looks.get(uid);
   };
+  let hostPodium = null;
   if (hostId) sb.from('profiles').select('username').eq('id', hostId).maybeSingle().then(({ data }) => {
-    hostName = data?.username || ''; const n = el.querySelector('.lectern .lname'); if (n) n.textContent = hostName;
+    hostName = data?.username || ''; hostPodium?.setName(hostName);
   });
 
   // a character in a slot; falls back to the Discord picture where WebGL isn't available
-  async function mount(slot, uid, fallback) {
+  async function mount(slot, uid, fallback, podium) {
     const canvas = slot.querySelector('canvas');
     try {
       const r = canvas.getBoundingClientRect();
-      const v = await CharView.create(canvas, { ...camera(r.width, r.height) });
+      const v = await CharView.create(canvas, { width: Math.max(60, Math.round(r.width)), height: Math.max(80, Math.round(r.height)), frame, charZ: -40 });
+      v.add(podium.group);
       v.set(await lookOf(uid));
       return v;
     } catch (e) { canvas.replaceWith(Object.assign(document.createElement('div'), { className: 'char-fallback', innerHTML: fallback })); return null; }
   }
-  // a low camera looking up, the feet at the bottom (the podium hides the legs). The canvas is wider than the podium
-  // and reaches a little above the stage (see .pod canvas) so big emotes like Cheer aren't cut off.
-  const camera = (w, h) => ({ width: Math.max(60, Math.round(w)), height: Math.max(80, Math.round(h)), camY: 64, aimY: 149, camZ: 425, fov: 27.2 });
+  // A level camera framed on the podium: the podium (with its counter) fills the slot's width and stands on the bottom
+  // edge. The canvas is 1.5x the slot's width and reaches a little above the stage (see .pod canvas), so big emotes
+  // like Cheer aren't cut off.
+  const frame = (w, h) => {
+    const d = 600 - (PODIUM.D / 2 + 5), vw = (PODIUM.W + 8) * 1.5, vh = vw * h / w;
+    return { fov: 2 * Math.atan(vh / 2 / d) * 180 / Math.PI, camY: vh / 2, aimY: vh / 2, camZ: 600 };
+  };
   const fit = () => {
+    const pw = el.querySelector('.pod')?.getBoundingClientRect().width;      // the lectern never outsizes the podiums
+    if (pw) el.style.setProperty('--podw', pw + 'px');
     for (const [slot, v] of [...[...views.values()].map((x) => [x.slot, x.view]), [el.querySelector('.lectern'), hostView]]) {
       if (!slot || !v) continue;
       const r = slot.querySelector('canvas')?.getBoundingClientRect(); if (r) v.resize(Math.round(r.width), Math.round(r.height));
@@ -45,14 +55,15 @@ export function createStage(el, { sb, hostId }) {
     for (const x of views.values()) x.view?.destroy();
     hostView?.destroy(); views = new Map(); hostView = null;
     el.innerHTML = `<div class="rsstage">
-      <div class="lectern"><canvas aria-hidden="true"></canvas><div class="lfront"><span class="lhost">Host</span><span class="lname">${esc(hostName)}</span></div></div>
-      <div class="pods">${seated.map((p) => `<div class="pod" data-seat="${p.seat}"><span class="pod-tag"></span><canvas role="img" aria-label="${esc(p.name)}"></canvas><div class="pfront"></div></div>`).join('')}</div></div>`;
+      <div class="lectern"><canvas role="img" aria-label="The host"></canvas></div>
+      <div class="pods">${seated.map((p) => `<div class="pod" data-seat="${p.seat}"><span class="pod-tag"></span><canvas role="img" aria-label="${esc(p.name)}"></canvas><span class="sr-only pod-text"></span></div>`).join('')}</div></div>`;
     for (const p of seated) {
-      const slot = el.querySelector(`.pod[data-seat="${p.seat}"]`), x = { slot, view: null };
+      const slot = el.querySelector(`.pod[data-seat="${p.seat}"]`), x = { slot, view: null, podium: buildPodium() };
       views.set(p.seat, x);
-      mount(slot, p.user_id, avatar(p.avatar_url, p.name, 96)).then((v) => { x.view = v; fit(); });
+      mount(slot, p.user_id, `${avatar(p.avatar_url, p.name, 96)}<span class="pod-fb-name">${esc(p.name)}</span><span class="pod-fb-score"></span>`, x.podium).then((v) => { x.view = v; fit(); });
     }
-    if (hostId) mount(el.querySelector('.lectern'), hostId, '').then((v) => { hostView = v; fit(); });
+    hostPodium = buildPodium({ host: true }); hostPodium.setScore('HOST'); hostPodium.setName(hostName);
+    if (hostId) mount(el.querySelector('.lectern'), hostId, '', hostPodium).then((v) => { hostView = v; fit(); });
   }
 
   function update(players, st, { crownMap = null, ratings = null, show = true } = {}) {
@@ -62,19 +73,20 @@ export function createStage(el, { sb, hostId }) {
     const key = seated.map((p) => p.seat + ':' + p.user_id).join(',');
     if (key !== built) { build(seated); built = key; }
     const buzz = st.clue?.buzz_seat || null, locked = st.clue?.locked || [];
-    el.querySelector('.rsstage').classList.toggle('someone-buzzed', !!buzz && ['clue', 'answer'].includes(st.phase));
+    el.querySelector('.rsstage').classList.toggle('someone-buzzed', !!buzz && !locked.includes(buzz) && ['clue', 'answer'].includes(st.phase));
     for (const p of seated) {
       const x = views.get(p.seat); if (!x) continue;
       const cls = ['pod'];
       if (st.control_seat === p.seat && st.phase === 'board') cls.push('control');
       if (buzz === p.seat) cls.push('buzzed');
-      if (locked.includes(p.seat)) cls.push('locked');
+      if (locked.includes(p.seat)) cls.push('locked');      // darkens after a delay (CSS), once their Cry has played
       if (p.resigned_at) cls.push('resigned');
       x.slot.className = cls.join(' ');
-      x.slot.querySelector('.pod-tag').textContent = p.resigned_at ? 'Resigned' : buzz === p.seat ? 'Answering' : st.control_seat === p.seat && st.phase === 'board' ? 'Picking' : '';
-      const r = crownMap?.get(p.user_id), rt = ratings?.get(p.user_id), t = rt != null ? tierOf(rt) : null;
-      x.slot.querySelector('.pfront').innerHTML = `<div class="pname"><span>${esc(p.name)}</span>${r ? crown(r, 22) : ''}${t ? tierBadge(t, { size: 18 }) : ''}</div>
-        <div class="score${p.score < 0 ? ' neg' : ''}">${gp(p.score)}</div>`;
+      const answering = buzz === p.seat && !locked.includes(p.seat);
+      x.slot.querySelector('.pod-tag').textContent = p.resigned_at ? 'Resigned' : answering ? 'Answering' : st.control_seat === p.seat && st.phase === 'board' ? 'Picking' : '';
+      x.podium.setName(p.name); x.podium.setScore(gp(p.score)); x.podium.light(answering);
+      x.slot.querySelector('.pod-text').textContent = `${p.name}: ${gp(p.score)}`;
+      const fb = x.slot.querySelector('.pod-fb-score'); if (fb) fb.textContent = gp(p.score);
     }
     // emotes: a new buzz, then score changes (right / wrong) with the host's nod or head shake
     const bk = buzz ? `${st.clue?.id}|${buzz}` : '';
