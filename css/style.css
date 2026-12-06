@@ -645,7 +645,7 @@ body.bigboard #clog-pops { top: 12px; bottom: auto; right: auto; left: 50%; tran
 .eqlabel { font-size: 10px; color: #8c7a5c; text-transform: uppercase; letter-spacing: .04em; }
 .lookrow { display: grid; gap: 2px; font-size: 13px; color: #ffb83f; }
 .lookrow select { width: 100%; }
-.charstage { display: grid; place-items: center; min-height: 520px; border-radius: 12px; border: 2px solid #22309e;
+.charstage { display: grid; place-items: center; min-height: 490px; border-radius: 12px; border: 2px solid #22309e;
   background: radial-gradient(ellipse 60% 18% at 50% 92%, rgba(120,160,255,.35), transparent 70%), linear-gradient(180deg, #0b1a7a, #07104f); }
 .banktabs { display: flex; flex-wrap: wrap; gap: 4px; }
 .banktabs button { background: #2e271e; border: 1px solid #5a4c38; color: #ffb83f; border-radius: 4px; padding: 3px 8px; font: 600 12px Inter, system-ui, sans-serif; cursor: pointer; }
@@ -667,3 +667,6 @@ body.bigboard #clog-pops { top: 12px; bottom: auto; right: auto; left: 50%; tran
 .swatches { display: flex; flex-wrap: wrap; gap: 3px; }
 .swatch { width: 18px; height: 18px; border-radius: 3px; border: 1px solid #000; padding: 0; cursor: pointer; }
 .swatch.on { outline: 2px solid var(--gold); outline-offset: 1px; }
+.mmtabs button { background: var(--line); border-color: #22309e; color: var(--ink); }
+.mmtabs button[aria-selected="true"] { background: var(--gold); color: #1b1400; }
+.kitrows[hidden], .colorrows[hidden] { display: none; }

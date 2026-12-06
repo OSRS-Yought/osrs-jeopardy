@@ -7,6 +7,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js';
 
 const BASE = new URL('../models/', import.meta.url).href;
+const MV = 2;   // bump when the models are re-exported, so browsers fetch the new files
 const KIT_SLOT = { 0: 8, 1: 11, 2: 4, 3: 6, 4: 9, 5: 7, 6: 10 };          // body part -> equipment slot
 export const DEFAULT_KITS = [[0, 10, 18, 26, 33, 36, 42], [46, 296, 56, 61, 67, 70, 79]];   // male, female (296: clean-shaven; heads need a jaw kit to close the chin)
 // Player colours, from the game client: each body colour slot (hair, torso, legs, feet, skin) replaces a placeholder
@@ -28,7 +29,7 @@ export function swatch(slot, i) { const [r, g, b] = hsl2rgb(PALETTES[slot][i]); 
 export const SLOT_NAMES = ['Head', 'Cape', 'Neck', 'Weapon', 'Body', 'Shield', 'Arms', 'Legs', 'Hair', 'Hands', 'Feet', 'Jaw'];
 
 let assets = null;
-async function json(name) { const r = await fetch(BASE + name + '.json?v=1'); if (!r.ok) throw new Error('Missing ' + name); return r.json(); }
+async function json(name) { const r = await fetch(BASE + name + '.json?v=' + MV); if (!r.ok) throw new Error('Missing ' + name); return r.json(); }
 export async function loadAssets() {
   if (!assets) assets = Promise.all(['items', 'kits', 'textures', 'anims'].map(json)).then(([items, kits, textures, anims]) => {
     for (const a of Object.values(anims)) a.maps = a.frames.map((fr) => { const m = new Map(); fr.ids.forEach((id, i) => m.set(id, [fr.x[i], fr.y[i], fr.z[i]])); return m; });
@@ -41,7 +42,7 @@ export async function loadAssets() {
 async function model(id) {
   const A = await loadAssets();
   if (!A.models.has(id)) A.models.set(id, (async () => {
-    const r = await fetch(`${BASE}models/${id}.bin.gz`);
+    const r = await fetch(`${BASE}models/${id}.bin.gz?v=${MV}`);
     if (!r.ok) throw new Error('Missing model ' + id);
     let buf = await r.arrayBuffer();
     const head = new Uint8Array(buf, 0, 2);
@@ -180,7 +181,9 @@ export class CharView {
     const rim = new THREE.DirectionalLight(0x8fb0ff, 1.2); rim.position.set(0.6, 0.8, -1); this.scene.add(rim);
     this.camera = new THREE.PerspectiveCamera(this.opts.fov, width / height, 10, 5000);
     this.camera.position.set(0, this.opts.camY, this.opts.camZ); this.camera.lookAt(0, this.opts.aimY, 0);
-    this.material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide });
+    // no depth test inside the character: the game draws faces in its own order (painter's), so decals and
+    // overlapping pieces (shirt details, amulets over armour) come out right
+    this.material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide, depthTest: false, depthWrite: true });
     this.c = null; this.alive = true;
     requestAnimationFrame((t) => this.tick(t));
   }

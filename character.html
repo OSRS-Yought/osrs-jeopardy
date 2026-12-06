@@ -8,17 +8,17 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796570231">
+<link rel="stylesheet" href="css/style.css?v=1796570459">
 <title>OSRS Jeopardy · Your character</title>
 </head>
 <body>
 <header id="top"></header>
-<main class="wrap" style="padding-top:16px;padding-bottom:20px" id="main"><p class="muted">Loading…</p></main>
+<main class="wrap" style="padding-top:8px;padding-bottom:4px" id="main"><p class="muted">Loading…</p></main>
 <script type="module">
 // Your character: the worn equipment and bank on either side of your character (the game's slow turn), and the
 // Makeover Mage below for body type and features. Saving checks everything in the database (save_character).
-import { sb, header, me, esc, gp, toast, signIn, myBank } from './js/app.js?v=1796570231';
-import { CharView, loadAssets, DEFAULT_KITS, PALETTES, swatch } from './js/character.js?v=1796570231';
+import { sb, header, me, esc, gp, toast, signIn, myBank } from './js/app.js?v=1796570459';
+import { CharView, loadAssets, DEFAULT_KITS, PALETTES, swatch } from './js/character.js?v=1796570459';
 await header();
 const main = document.getElementById('main');
 const user = await me();
@@ -73,21 +73,22 @@ async function run() {
     <div class="charpage">
       <section class="panel stack eqpanel" aria-labelledby="eq-h"><h2 id="eq-h" class="ch-h">Worn equipment</h2>
         <div class="eqgrid" id="eq"></div><div id="looks" class="stack" style="gap:6px"></div></section>
-      <section class="charstage" aria-label="Your character"><canvas id="cv" style="width:340px;height:520px"></canvas></section>
+      <section class="charstage" aria-label="Your character"><canvas id="cv" style="width:340px;height:490px"></canvas></section>
       <div class="stack" style="gap:14px"><section class="panel stack bankpanel" aria-labelledby="bk-h"><h2 id="bk-h" class="ch-h">Bank</h2>
         <div class="banktabs" role="tablist">${TABS.map(([v, t]) => `<button role="tab" data-tab="${v}" aria-selected="${v === 'all'}">${t}</button>`).join('')}</div>
         <label><span class="sr-only">Search your bank</span><input type="search" id="bq" placeholder="Search your bank" autocomplete="off"></label>
         <div class="bankgrid" id="bank"></div>
-        <p class="muted tiny" style="margin:0">Click an item to wear it; click a worn item to take it off. Get more in the <a href="store.html">store</a>.</p></section>
+        <p class="muted tiny" style="margin:0">Click to wear; click worn gear to take it off. More in the <a href="store.html">store</a>.</p></section>
     <section class="panel stack" aria-labelledby="mm-h"><h2 id="mm-h" class="ch-h">Makeover Mage</h2>
       <div class="row" style="gap:8px"><span class="muted">Gender</span>
         <button class="btn sm ${st.body ? 'ghost' : 'primary'}" data-body="0">Male</button><button class="btn sm ${st.body ? 'primary' : 'ghost'}" data-body="1">Female</button></div>
+      <div class="banktabs mmtabs" role="tablist" aria-label="Makeover Mage"><button role="tab" data-mm="kits" aria-selected="true">Features</button><button role="tab" data-mm="colors" aria-selected="false">Colours</button></div>
       <div class="kitrows" id="kits"></div>
-      <div class="colorrows" id="colors"></div>
+      <div class="colorrows" id="colors" hidden></div>
       <p class="muted tiny" style="margin:0" id="feenote"></p></section></div>
     </div>`;
 
-  const view = await CharView.create($('cv'), { width: 340, height: 520, turn: true, camY: 100, aimY: 92, camZ: 720 });
+  const view = await CharView.create($('cv'), { width: 340, height: 490, turn: true, camY: 100, aimY: 92, camZ: 700 });
   const drawLook = () => {
     const equipped = {}, hides = {};
     for (const [slot, id] of Object.entries(st.equipped)) {
@@ -125,8 +126,8 @@ async function run() {
         <span class="kitnum">${i + 1} / ${list.length}</span><button class="btn ghost sm icon" data-kit="${p}" data-d="1" aria-label="Next ${name.toLowerCase()}">▶</button></div>`;
     }).join('');
     const fee = changedLooks();
-    $('feenote').textContent = !saved ? 'Your first look is free. After that the Makeover Mage charges 25k to change your body or features; changing gear is always free.'
-      : fee ? `Saving this new look costs 25k from your bank${bank != null ? ` (you have ${gp(bank)})` : ''}.` : 'Changing your body or features costs 25k. Gear changes are free.';
+    $('feenote').textContent = !saved ? 'Your first look is free; after that a new look costs 25k. Gear is always free.'
+      : fee ? `Saving this new look costs 25k${bank != null ? ` (bank: ${gp(bank)})` : ''}.` : 'A new look costs 25k. Gear is always free.';
     $('savenote').textContent = fee ? 'Costs 25k' : '';
   }
   function drawColors() {
@@ -150,6 +151,10 @@ async function run() {
       redraw(); view.play(862 /* a little cheer for new gear */); return;
     }
     if (t.dataset.body) { st.body = +t.dataset.body; st.kits = {}; main.querySelectorAll('[data-body]').forEach((b) => b.className = `btn sm ${+b.dataset.body === st.body ? 'primary' : 'ghost'}`); redraw(); return; }
+    if (t.dataset.mm) {   // Features / Colours, one at a time so the page fits one screen
+      main.querySelectorAll('[data-mm]').forEach((b) => b.setAttribute('aria-selected', String(b === t)));
+      $('kits').hidden = t.dataset.mm !== 'kits'; $('colors').hidden = t.dataset.mm !== 'colors'; return;
+    }
     if (t.dataset.col) { const c = colorsNow(); c[+t.dataset.col] = +t.dataset.i; st.colors = c; drawColors(); drawKits(); drawLook(); return; }
     if (t.dataset.kit) {
       const p = +t.dataset.kit, list = kitChoices(st.body, p);
