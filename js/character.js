@@ -88,6 +88,7 @@ export async function buildCharacter(look) {
   const parts = [];
   for (const [slotNo, s] of slots.entries()) {
     if (!s) continue;
+    if (look.only && !(s.kit && look.only.includes(s.kit.part % 7))) continue;   // only these body parts (the Makeover's tiles)
     if (s.kit) for (const id of s.kit.models) parts.push({ m: await model(id), rc: s.kit.rc, rt: [], off: 0, hand: false });
     if (s.item) {
       const ids = body && s.item.f.length ? s.item.f : s.item.m, off = body && s.item.f.length ? s.item.fo : s.item.mo;
@@ -185,7 +186,7 @@ export class CharView {
     // overlapping pieces (shirt details, amulets over armour) come out right
     this.material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide, depthTest: false, depthWrite: true });
     this.c = null; this.alive = true;
-    requestAnimationFrame((t) => this.tick(t));
+    if (!this.opts.still) requestAnimationFrame((t) => this.tick(t));
   }
   async set(look) {
     const c = await buildCharacter(look);
@@ -267,6 +268,45 @@ export class CharView {
     this.renderer.render(this.scene, this.camera);
   }
 }
+
+/** Still pictures of looks for the Makeover's tiles: the idle pose's first frame, turned three-quarters like the game's
+ *  tiles. Every picture in a set shares one camera (fitted round all their shapes) so the styles keep the same scale. */
+export class Snapper {
+  static async create(w = 96, h = 72) {
+    const s = new Snapper();
+    s.view = await CharView.create(document.createElement('canvas'), { width: w, height: h, still: true, preserve: true, fov: 20 });
+    return s;
+  }
+  // the space a look takes up, as a sphere (so the turn doesn't matter)
+  async sphere(looks) {
+    const A = await loadAssets(), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    for (const look of looks) {
+      const c = await buildCharacter(look), P = new Float32Array(c.base.length);
+      pose(c, A.anims[808], 0, 0, 0, P);
+      for (let i = 0; i < c.nv; i++) {
+        const q = [P[3 * i], -P[3 * i + 1], -P[3 * i + 2]];
+        for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], q[k]); hi[k] = Math.max(hi[k], q[k]); }
+      }
+    }
+    const c = lo.map((v, k) => (v + hi[k]) / 2);
+    return { c, r: Math.max(8, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2) };
+  }
+  async shot(look, sph, rot = -0.6) {
+    const v = this.view;
+    await v.set(look);
+    pose(v.c, v.anims[808], 0, 0, 0, v.P);
+    v.mesh.rotation.y = rot;
+    const [x, y, z] = sph.c, cx = x * Math.cos(rot) + z * Math.sin(rot), cz = -x * Math.sin(rot) + z * Math.cos(rot);
+    const d = (sph.r / Math.sin((v.opts.fov / 2) * Math.PI / 180)) * 0.92;
+    v.camera.position.set(cx, y + d * 0.18, cz + d); v.camera.lookAt(cx, y, cz);
+    v.draw(false);
+    return v.renderer.domElement.toDataURL();
+  }
+}
+
+/** The Makeover's categories: the game's own style names, each with its male and female kit
+ *  [{ key, name, part, color, rows: [[name, maleKit, femaleKit]] }] */
+export const loadMakeover = () => json('makeover');
 
 /** A saved characters row -> what CharView.set() needs (item ids -> the game items to draw, and what they cover). */
 export async function lookFromRow(sb, row) {

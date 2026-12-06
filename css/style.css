@@ -632,41 +632,69 @@ body.bigboard #clog-pops { top: 12px; bottom: auto; right: auto; left: 50%; tran
 #paypreview .paytable td, #paypreview .paytable th { padding-top: 3px; padding-bottom: 3px; }
 
 /* ── your character: equipment | character | bank, OSRS colours ── */
-.charpage { display: grid; grid-template-columns: 250px minmax(300px, 1fr) minmax(0, 1.3fr); gap: 14px; align-items: start; margin-top: 0; }
-@media (max-width: 1000px) { .charpage { grid-template-columns: 1fr; } }
-.ch-h { margin: 0; font-size: 22px; }
-.eqpanel, .bankpanel { background: #3e3529; border-color: #5a4c38; color: #ff981f; }
-.eqpanel .ch-h, .bankpanel .ch-h { color: #ff981f; }
-.eqgrid { display: grid; grid-template-columns: repeat(3, 54px); gap: 8px; justify-content: center; }
-.eqslot { width: 54px; height: 54px; border-radius: 6px; background: #2e271e; border: 2px solid #5a4c38; display: grid; place-items: center; padding: 0; }
-.eqslot.empty { background: transparent; border-color: transparent; }
-.eqslot.on { cursor: pointer; background: #4a4136; }
-.eqslot.on:hover { border-color: var(--gold); }
-.eqlabel { font-size: 10px; color: #8c7a5c; text-transform: uppercase; letter-spacing: .04em; }
-.lookrow { display: grid; gap: 2px; font-size: 13px; color: #ffb83f; }
+/* Character page: an OSRS interface window (colours sampled from the game's equipment and Makeover screens) */
+.rswin { --rs-frame: #463e44; --rs-bg: #373035; --rs-inset: #2b2629; --rs-tile: #3f383d; --rs-edge: #1c171b; --rs-orange: #ff981f; --rs-yellow: #ffff00;
+  background: var(--rs-bg); border: 3px solid var(--rs-edge); box-shadow: inset 0 0 0 3px var(--rs-frame), 0 6px 24px rgba(0,0,0,.4); border-radius: 6px; padding: 6px 12px 12px; color: var(--rs-orange); }
+.rswin-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 4px 8px; border-bottom: 2px solid var(--rs-edge); box-shadow: 0 1px 0 var(--rs-frame); margin-bottom: 10px; }
+.rswin h1 { margin: 0; font-family: var(--game-font); font-weight: 400; font-size: 28px; color: var(--rs-orange); text-shadow: 2px 2px 0 #000; letter-spacing: .02em; }
+.rsnote { font-family: "RuneScape Plain", var(--game-font); font-size: 16px; color: #c8b89b; text-shadow: 1px 1px 0 #000; }
+.rsnote a { color: var(--rs-orange); }
+.rsbtn { font-family: var(--game-font); font-size: 20px; color: var(--rs-orange); text-shadow: 1px 1px 0 #000; background: linear-gradient(#423a40, #332c31); border: 2px solid var(--rs-edge);
+  box-shadow: inset 0 0 0 2px #514850; border-radius: 8px; padding: 6px 22px; cursor: pointer; }
+.rsbtn:hover { color: #fff; } .rsbtn:disabled { opacity: .5; cursor: default; }
+.rsinset { background: var(--rs-inset); border: 2px solid var(--rs-edge); box-shadow: inset 0 0 0 1px #3a3337; border-radius: 4px; padding: 10px; }
+.charpage { display: grid; grid-template-columns: auto 300px minmax(0, 1fr); gap: 12px; align-items: start; }
+.charpage section { margin: 0; }
+/* worn equipment: the game's slot layout, joined by lines, empty slots showing the slot's icon */
+.eqpanel { display: grid; gap: 10px; justify-items: center; }
+.eqmap { position: relative; }
+.eqlines { position: absolute; inset: 0; width: 100%; height: 100%; }
+.eqlines line { stroke: var(--rs-edge); stroke-width: 6; } 
+.eqslot { position: absolute; width: 46px; height: 46px; border-radius: 9px; background: var(--rs-tile); border: 2px solid var(--rs-edge); box-shadow: inset 0 0 0 2px #4a4248;
+  display: grid; place-items: center; padding: 0; }
+.sloticon { width: 40px; height: 40px; image-rendering: pixelated; object-fit: none; opacity: .9; }
+.eqslot.shut { opacity: .5; }
+.eqslot.on { cursor: pointer; } .eqslot.on:hover, .bankslot:hover { box-shadow: inset 0 0 0 2px var(--rs-orange); }
+.lookrow { display: grid; gap: 2px; font-family: "RuneScape Plain", var(--game-font); font-size: 16px; color: var(--rs-orange); width: 100%; }
 .lookrow select { width: 100%; }
-.charstage { display: grid; place-items: center; min-height: 490px; border-radius: 12px; border: 2px solid #22309e;
-  background: radial-gradient(ellipse 60% 18% at 50% 92%, rgba(120,160,255,.35), transparent 70%), linear-gradient(180deg, #0b1a7a, #07104f); }
-.banktabs { display: flex; flex-wrap: wrap; gap: 4px; }
-.banktabs button { background: #2e271e; border: 1px solid #5a4c38; color: #ffb83f; border-radius: 4px; padding: 3px 8px; font: 600 12px Inter, system-ui, sans-serif; cursor: pointer; }
-.banktabs button[aria-selected="true"] { background: #6b5a3e; color: #fff; }
-.bankpanel input { width: 100%; }
-.bankgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 4px; max-height: 200px; overflow: auto; align-content: start; }
-.bankslot { height: 44px; background: transparent; border: 1px solid transparent; border-radius: 4px; display: grid; place-items: center; padding: 0; cursor: pointer; }
-.bankslot:hover { border-color: #ff981f; background: #4a4136; }
-.bankslot.worn { opacity: .45; }
-.kitrows { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 16px; }
-.kitrow { display: flex; align-items: center; gap: 6px; }
-.kitrow > span:first-child { width: 48px; font-weight: 600; }
-.kitnum { min-width: 56px; text-align: center; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
-.charpage section, .charpage + section { margin: 0; }
-.prof-char { margin-left: auto; align-self: center; }
-.colorrows { display: grid; gap: 6px; }
-.colorrow { display: flex; align-items: center; gap: 10px; }
-.colorrow > span { width: 58px; flex: none; font-weight: 600; }
-.swatches { display: flex; flex-wrap: wrap; gap: 3px; }
-.swatch { width: 18px; height: 18px; border-radius: 3px; border: 1px solid #000; padding: 0; cursor: pointer; }
-.swatch.on { outline: 2px solid var(--gold); outline-offset: 1px; }
-.mmtabs button { background: var(--line); border-color: #22309e; color: var(--ink); }
-.mmtabs button[aria-selected="true"] { background: var(--gold); color: #1b1400; }
-.kitrows[hidden], .colorrows[hidden] { display: none; }
+.charstage { display: grid; place-items: center; height: 470px; }
+.charstage canvas { filter: drop-shadow(0 8px 10px rgba(0,0,0,.35)); }
+/* bank / makeover */
+.sidepanel { display: grid; gap: 10px; align-content: start; min-height: 470px; }
+.rstabs { display: flex; gap: 4px; border-bottom: 2px solid var(--rs-edge); }
+.rstabs button, .banktabs button, .mmcats button { font-family: var(--game-font); font-size: 17px; color: var(--rs-orange); text-shadow: 1px 1px 0 #000; cursor: pointer; }
+.rstabs button { background: var(--rs-tile); border: 2px solid var(--rs-edge); border-bottom: 0; border-radius: 6px 6px 0 0; padding: 4px 16px; margin-bottom: -2px; }
+.rstabs button[aria-selected="true"] { background: #4d444b; color: #fff; }
+.banktabs { display: flex; flex-wrap: wrap; gap: 3px; }
+.banktabs button { min-width: 40px; height: 38px; background: var(--rs-tile); border: 2px solid var(--rs-edge); border-radius: 6px; padding: 0 6px; display: grid; place-items: center; }
+.banktabs button .sloticon { width: 30px; height: 30px; object-fit: contain; }
+.banktabs button[aria-selected="true"] { background: #5a4f57; box-shadow: inset 0 0 0 1px var(--rs-orange); }
+.sidepanel .rsinput { width: 100%; background: #1f1a1e; color: #ffcf8a; border: 2px solid var(--rs-edge); border-radius: 4px; padding: 6px 8px; font: 16px "RuneScape Plain", var(--game-font); }
+.bankgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 4px; height: 300px; overflow: auto; align-content: start; }
+.bankslot { height: 44px; background: transparent; border: 0; border-radius: 4px; display: grid; place-items: center; padding: 0; cursor: pointer; }
+.bankslot.worn { opacity: .4; }
+.mm[hidden], #pane-bank[hidden] { display: none; }
+.mm { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 10px; }
+.mmcats { display: grid; gap: 2px; align-content: start; background: #2f292d; border: 2px solid var(--rs-edge); border-radius: 4px; padding: 4px; }
+.mmcats button { background: none; border: 0; text-align: left; padding: 5px 6px; border-radius: 3px; font-size: 16px; }
+.mmcats button:hover { background: #3f383d; }
+.mmcats button[aria-pressed="true"] { background: #4d444b; color: #fff; }
+.mmmain { display: grid; gap: 8px; align-content: start; }
+.mmtiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 5px; height: 300px; overflow: auto; align-content: start; padding-right: 2px; }
+.mmtile { background: #221d21; border: 2px solid #191418; box-shadow: inset 0 0 0 1px #352e33; border-radius: 3px; padding: 4px 2px 0; display: grid; justify-items: center; gap: 0; cursor: pointer; }
+.mmtile span { font-family: "RuneScape Plain", var(--game-font); font-size: 15px; line-height: 1.1; color: var(--rs-orange); text-shadow: 1px 1px 0 #000; min-height: 17px; text-align: center; }
+.mmtile img { width: 96px; height: 72px; }
+.mmtile img:not([src]) { visibility: hidden; }
+.mmtiles.tall .mmtile img { height: 160px; }
+.mmtile:hover { box-shadow: inset 0 0 0 1px #6b5d66; }
+.mmtile[aria-pressed="true"] { background: #4a4048; border-color: var(--rs-orange); }
+.rsswatches { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+.rsswatches > span { width: 100%; font-family: var(--game-font); font-size: 16px; color: var(--rs-orange); text-shadow: 1px 1px 0 #000; }
+.swatch { width: 24px; height: 24px; border-radius: 2px; border: 2px solid var(--rs-edge); padding: 0; cursor: pointer; }
+.swatch.on { border-color: var(--rs-orange); box-shadow: 0 0 0 1px #000; }
+@media (max-width: 1100px) { .charpage { grid-template-columns: auto 1fr; } .sidepanel { grid-column: 1 / -1; } }
+@media (max-width: 640px) {
+  .rswin { padding: 6px; } .rswin h1 { font-size: 22px; }
+  .charpage { grid-template-columns: 1fr; justify-items: center; } .charpage > section { width: 100%; }
+  .charstage { height: 400px; } .charstage canvas { width: 260px !important; height: 400px !important; }
+  .mm { grid-template-columns: 1fr; } .mmcats { display: flex; flex-wrap: wrap; } .mmtiles { height: 260px; } }

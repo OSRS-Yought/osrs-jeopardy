@@ -8,17 +8,17 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796570481">
+<link rel="stylesheet" href="css/style.css?v=1796571625">
 <title>OSRS Jeopardy · Your character</title>
 </head>
 <body>
 <header id="top"></header>
 <main class="wrap" style="padding-top:8px;padding-bottom:4px" id="main"><p class="muted">Loading…</p></main>
 <script type="module">
-// Your character: the worn equipment and bank on either side of your character (the game's slow turn), and the
-// Makeover Mage below for body type and features. Saving checks everything in the database (save_character).
-import { sb, header, me, esc, gp, toast, signIn, myBank } from './js/app.js?v=1796570481';
-import { CharView, loadAssets, DEFAULT_KITS, PALETTES, swatch } from './js/character.js?v=1796570481';
+// Your character, laid out like the game's equipment screen: worn equipment (slot icons), your character (the game's
+// slow turn), and the bank or the Makeover (the game's categories and style names, each tile a picture of the style). Saving checks everything in the database (save_character).
+import { sb, header, me, esc, gp, toast, signIn, myBank } from './js/app.js?v=1796571625';
+import { CharView, Snapper, loadAssets, loadMakeover, DEFAULT_KITS, PALETTES, swatch } from './js/character.js?v=1796571625';
 await header();
 const main = document.getElementById('main');
 const user = await me();
@@ -35,11 +35,11 @@ if (!user) {
 }
 
 async function run() {
-  const [{ data: ch }, { data: oi }, { data: ok }, A] = await Promise.all([
+  const [{ data: ch }, { data: oi }, { data: ok }, A, MK] = await Promise.all([
     sb.from('characters').select('*').eq('user_id', user.id).maybeSingle(),
     sb.from('owned_items').select('item_id, how, store_items(id, name, slot, draw, wear, hides, kind, base)').eq('user_id', user.id),
     sb.from('owned_kits').select('kit_id, store_kits(name, pairs)').eq('user_id', user.id),
-    loadAssets()]);
+    loadAssets(), loadMakeover()]);
   const owned = (oi || []).map((r) => r.store_items).filter(Boolean);
   const byId = new Map(owned.map((r) => [r.id, r]));
   // looks your kits unlock: base item id -> [variant ids]
@@ -57,38 +57,47 @@ async function run() {
   const colorsNow = () => COLOR_SLOTS.map((_, i) => st.colors[i] ?? 0);
   let bank = await myBank();
 
-  const PARTS = [['Hair', 0], ['Jaw', 1], ['Torso', 2], ['Arms', 3], ['Hands', 4], ['Legs', 5], ['Feet', 6]];
-  const kitChoices = (body, part) => Object.entries(A.kits).filter(([, k]) => k.sel && k.part === part + 7 * body).map(([id]) => +id).sort((a, b) => a - b);
+  const PARTS = [0, 1, 2, 3, 4, 5, 6];
   const kitOf = (part) => (part in st.kits ? st.kits[part] : DEFAULT_KITS[st.body][part]);
-  // the equipment screen's layout (ammo and ring aren't sold, so their spots stay empty)
-  const GRID = [[null, 0, null], [1, 2, null], [3, 4, 5], [null, 7, null], [9, 10, null]];
-  const SLOT_NAME = { 0: 'Head', 1: 'Cape', 2: 'Neck', 3: 'Weapon', 4: 'Body', 5: 'Shield', 7: 'Legs', 9: 'Hands', 10: 'Feet' };
-  const TABS = [['all', 'All'], ['0', 'Head'], ['1', 'Cape'], ['2', 'Neck'], ['3', 'Weapon'], ['4', 'Body'], ['5', 'Shield'], ['7', 'Legs'], ['9', 'Hands'], ['10', 'Feet']];
-  let tab = 'all', q = '';
+  const allKits = () => Object.fromEntries(PARTS.map((p) => [p, kitOf(p)]));
+  const rowOf = (cat, body = st.body) => cat.rows.findIndex((r) => r[1 + body] === kitOf(cat.part));
+  // the equipment screen: slot -> [x, y] (the weapon and shield sit a little wider, like the game's)
+  const T = 46, SLOTS = { 0: [1, 0], 1: [0, 1], 2: [1, 1], 13: [2, 1], 3: [-0.12, 2], 4: [1, 2], 5: [2.12, 2], 7: [1, 3], 9: [-0.12, 4], 10: [1, 4], 12: [2.12, 4] };
+  const pos = ([x, y]) => [12 + x * 64, 6 + y * 62];
+  const LINES = [[0, 10], [1, 13], [3, 5], [3, 9], [5, 12]];   // centre column, the cape row, the weapon row, and down to the hands and ring
+  const SLOT_NAME = { 0: 'Head', 1: 'Cape', 2: 'Neck', 3: 'Weapon', 4: 'Body', 5: 'Shield', 7: 'Legs', 9: 'Hands', 10: 'Feet', 12: 'Ring', 13: 'Ammo' };
+  const TABS = ['all', 0, 1, 2, 3, 4, 5, 7, 9, 10];
+  const slotImg = (n) => `<img class="sloticon" src="img/slots/${n}.png" alt="" width="40" height="40">`;
+  let tab = 'all', q = '', pane = 'bank', cat = 'hair';
   const icon = (id, alt = '') => `<img class="inv" src="img/items/${esc(id)}.png" alt="${esc(alt)}" width="36" height="32" loading="lazy" onerror="this.style.visibility='hidden'">`;
+  const CATS = [{ key: 'body', name: 'Body types', color: 4 }, ...MK];
+  const catOf = (k) => CATS.find((c) => c.key === k);
 
   main.innerHTML = `
-    <div class="row" style="justify-content:space-between;align-items:flex-end"><h1 style="margin:0">Your character</h1>
-      <div class="row" style="gap:10px"><span class="muted" id="savenote"></span><button class="btn primary" id="save">Save</button></div></div>
-    <div class="charpage">
-      <section class="panel stack eqpanel" aria-labelledby="eq-h"><h2 id="eq-h" class="ch-h">Worn equipment</h2>
-        <div class="eqgrid" id="eq"></div><div id="looks" class="stack" style="gap:6px"></div></section>
-      <section class="charstage" aria-label="Your character"><canvas id="cv" style="width:340px;height:490px"></canvas></section>
-      <div class="stack" style="gap:14px"><section class="panel stack bankpanel" aria-labelledby="bk-h"><h2 id="bk-h" class="ch-h">Bank</h2>
-        <div class="banktabs" role="tablist">${TABS.map(([v, t]) => `<button role="tab" data-tab="${v}" aria-selected="${v === 'all'}">${t}</button>`).join('')}</div>
-        <label><span class="sr-only">Search your bank</span><input type="search" id="bq" placeholder="Search your bank" autocomplete="off"></label>
-        <div class="bankgrid" id="bank"></div>
-        <p class="muted tiny" style="margin:0">Click to wear; click worn gear to take it off. More in the <a href="store.html">store</a>.</p></section>
-    <section class="panel stack" aria-labelledby="mm-h"><h2 id="mm-h" class="ch-h">Makeover Mage</h2>
-      <div class="row" style="gap:8px"><span class="muted">Gender</span>
-        <button class="btn sm ${st.body ? 'ghost' : 'primary'}" data-body="0">Male</button><button class="btn sm ${st.body ? 'primary' : 'ghost'}" data-body="1">Female</button></div>
-      <div class="banktabs mmtabs" role="tablist" aria-label="Makeover Mage"><button role="tab" data-mm="kits" aria-selected="true">Features</button><button role="tab" data-mm="colors" aria-selected="false">Colours</button></div>
-      <div class="kitrows" id="kits"></div>
-      <div class="colorrows" id="colors" hidden></div>
-      <p class="muted tiny" style="margin:0" id="feenote"></p></section></div>
+    <div class="rswin">
+      <div class="rswin-title"><h1>Your character</h1>
+        <div class="row" style="gap:10px"><span class="rsnote" id="savenote"></span><button class="rsbtn" id="save">Save</button></div></div>
+      <div class="charpage">
+        <section class="rsinset eqpanel" aria-label="Worn equipment">
+          <div class="eqmap" id="eq" style="width:${pos([2.12, 0])[0] + T + 12}px;height:${pos([0, 4])[1] + T + 6}px"></div>
+          <div id="looks" class="stack" style="gap:6px"></div></section>
+        <section class="charstage" aria-label="Your character"><canvas id="cv" style="width:300px;height:470px"></canvas></section>
+        <section class="rsinset sidepanel">
+          <div class="rstabs" role="tablist"><button role="tab" data-pane="bank" aria-selected="true">Bank</button><button role="tab" data-pane="makeover" aria-selected="false">Makeover</button></div>
+          <div id="pane-bank" class="stack" style="gap:8px">
+            <div class="banktabs" role="tablist" aria-label="Bank tabs">${TABS.map((v) => `<button role="tab" data-tab="${v}" aria-selected="${v === 'all'}" title="${v === 'all' ? 'Everything' : SLOT_NAME[v]}">${v === 'all' ? 'All' : slotImg(v)}<span class="sr-only">${v === 'all' ? '' : SLOT_NAME[v]}</span></button>`).join('')}</div>
+            <label><span class="sr-only">Search your bank</span><input type="search" id="bq" placeholder="Search your bank" autocomplete="off" class="rsinput"></label>
+            <div class="bankgrid" id="bank"></div>
+            <p class="rsnote" style="margin:0">Click to wear; click worn gear to take it off. More in the <a href="store.html">store</a>.</p></div>
+          <div id="pane-makeover" class="mm" hidden>
+            <nav class="mmcats" aria-label="Makeover">${CATS.map((c) => `<button data-cat="${c.key}" aria-pressed="${c.key === cat}">${c.name}</button>`).join('')}</nav>
+            <div class="mmmain"><div class="mmtiles" id="tiles"></div><div class="swatches rsswatches" id="colors"></div>
+              <p class="rsnote" style="margin:0" id="feenote"></p></div></div>
+        </section>
+      </div>
     </div>`;
 
-  const view = await CharView.create($('cv'), { width: 340, height: 490, turn: true, camY: 100, aimY: 92, camZ: 700 });
+  const view = await CharView.create($('cv'), { width: 300, height: 470, turn: true, camY: 100, aimY: 92, camZ: 720 });
   const drawLook = () => {
     const equipped = {}, hides = {};
     for (const [slot, id] of Object.entries(st.equipped)) {
@@ -96,16 +105,19 @@ async function run() {
       const v = st.looks[id] && variants.get(st.looks[id]);
       equipped[slot] = v ? v.draw : it.draw; hides[slot] = it.hides || [];
     }
-    return view.set({ body: st.body, kits: Object.fromEntries(PARTS.map(([, p]) => [p, kitOf(p)])), colors: colorsNow(), equipped, hides });
+    return view.set({ body: st.body, kits: allKits(), colors: colorsNow(), equipped, hides });
   };
-  const changedLooks = () => saved && (saved.body !== st.body || JSON.stringify(saved.kits) !== JSON.stringify(st.kits)
+  const changedLooks = () => saved && (saved.body !== st.body || JSON.stringify(saved.kits) !== JSON.stringify(allKits())
     || JSON.stringify(saved.colors) !== JSON.stringify(st.colors));
   function drawEq() {
-    $('eq').innerHTML = GRID.flat().map((slot) => {
-      if (slot == null) return '<span class="eqslot empty"></span>';
+    const ctr = (n) => pos(SLOTS[n]).map((v) => v + T / 2);
+    const lines = LINES.map(([a, b]) => { const [x1, y1] = ctr(a), [x2, y2] = ctr(b); return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`; }).join('');
+    $('eq').innerHTML = `<svg class="eqlines" aria-hidden="true">${lines}</svg>` + Object.entries(SLOTS).map(([slot, xy]) => {
+      const [x, y] = pos(xy), at = `style="left:${x}px;top:${y}px"`;
       const id = st.equipped[slot], it = id && byId.get(id);
-      return it ? `<button class="eqslot on" data-off="${slot}" title="Take off ${esc(it.name)}">${icon(st.looks[id] && variants.has(st.looks[id]) ? st.looks[id] : id, it.name)}</button>`
-        : `<span class="eqslot" title="${SLOT_NAME[slot]}"><span class="eqlabel">${SLOT_NAME[slot]}</span></span>`;
+      if (it) return `<button class="eqslot on" ${at} data-off="${slot}" title="Take off ${esc(it.name)}">${icon(st.looks[id] && variants.has(st.looks[id]) ? st.looks[id] : id, it.name)}</button>`;
+      const shut = slot === '12' || slot === '13';
+      return `<span class="eqslot${shut ? ' shut' : ''}" ${at} title="${SLOT_NAME[slot]}${shut ? ' (nothing to wear here yet)' : ''}">${slotImg(slot)}<span class="sr-only">${SLOT_NAME[slot]}: empty</span></span>`;
     }).join('');
     // kit looks for what you're wearing
     $('looks').innerHTML = Object.values(st.equipped).filter((id) => looksFor.has(id)).map((id) => {
@@ -116,29 +128,61 @@ async function run() {
   function drawBank() {
     const rows = owned.filter((r) => (tab === 'all' || String(r.wear) === tab) && (!q || r.name.toLowerCase().includes(q))).sort((a, b) => a.name.localeCompare(b.name));
     $('bank').innerHTML = rows.map((r) => `<button class="bankslot${Object.values(st.equipped).includes(r.id) ? ' worn' : ''}" data-wear="${esc(r.id)}" title="${esc(r.name)}">${icon(r.id, r.name)}</button>`).join('')
-      || `<p class="muted" style="grid-column:1/-1;margin:0">${owned.length ? 'Nothing here.' : 'Your bank is empty. Buy gear in the store, or earn it in games.'}</p>`;
+      || `<p class="rsnote" style="grid-column:1/-1;margin:0">${owned.length ? 'Nothing here.' : 'Your bank is empty. Buy gear in the store, or earn it in games.'}</p>`;
   }
-  function drawKits() {
-    $('kits').innerHTML = PARTS.map(([name, p]) => {
-      const list = kitChoices(st.body, p), cur = kitOf(p), i = list.indexOf(cur);
-      if (!list.length) return '';
-      return `<div class="kitrow"><span>${name}</span><button class="btn ghost sm icon" data-kit="${p}" data-d="-1" aria-label="Previous ${name.toLowerCase()}">◀</button>
-        <span class="kitnum">${i + 1} / ${list.length}</span><button class="btn ghost sm icon" data-kit="${p}" data-d="1" aria-label="Next ${name.toLowerCase()}">▶</button></div>`;
-    }).join('');
+
+  // ── Makeover: the game's categories and style names, each tile a little picture of that style ──
+  const snaps = {}, getSnap = (tall) => (snaps[tall] ||= Snapper.create(96, tall ? 160 : 72));
+  let gen = 0;
+  const shots = new Map();
+  const tileLooks = (c) => {
+    const base = { colors: colorsNow() };
+    if (c.key === 'body') return [0, 1].map((b) => ({ ...base, body: b, kits: Object.fromEntries(MK.map((m) => { const i = rowOf(m); return [m.part, i < 0 ? DEFAULT_KITS[b][m.part] : m.rows[i][1 + b]]; })) }));
+    const head = catOf('hair').rows.find((r) => r[0] === 'Bald');
+    return c.rows.map((r) => ({ ...base, body: st.body, only: c.key === 'jaw' ? [0, 1] : [c.part],
+      kits: c.key === 'jaw' ? { 0: head[1 + st.body], 1: r[1 + st.body] } : { [c.part]: r[1 + st.body] } }));
+  };
+  function drawTiles() {
+    const c = catOf(cat), cur = c.key === 'body' ? st.body : rowOf(c);
+    const names = c.key === 'body' ? ['Male', 'Female'] : c.rows.map((r) => r[0]);
+    const key = (i) => `${cat}|${st.body}|${colorsNow().join(',')}|${c.key === 'body' ? JSON.stringify(allKits()) : ''}|${i}`;   // body tiles show your whole look
+    $('tiles').className = `mmtiles${c.key === 'body' ? ' tall' : ''}`;
+    $('tiles').innerHTML = names.map((n, i) => `<button class="mmtile" data-row="${i}" aria-pressed="${i === cur}"><span>${esc(n)}</span><img alt="" data-shot="${i}" ${shots.has(key(i)) ? `src="${shots.get(key(i))}"` : ''}></button>`).join('');
+    $('colors').innerHTML = `<span>${COLOR_SLOTS[c.color]} colour</span>` + PALETTES[c.color].map((_, i) =>
+      `<button class="swatch${colorsNow()[c.color] === i ? ' on' : ''}" data-col="${c.color}" data-i="${i}" style="background:${swatch(c.color, i)}" aria-label="${COLOR_SLOTS[c.color]} colour ${i + 1}"></button>`).join('');
     const fee = changedLooks();
     $('feenote').textContent = !saved ? 'Your first look is free; after that a new look costs 25k. Gear is always free.'
       : fee ? `Saving this new look costs 25k${bank != null ? ` (bank: ${gp(bank)})` : ''}.` : 'A new look costs 25k. Gear is always free.';
     $('savenote').textContent = fee ? 'Costs 25k' : '';
+    if (pane === 'makeover') fillShots(c, key);
   }
-  function drawColors() {
-    $('colors').innerHTML = COLOR_SLOTS.map((name, slot) => `<div class="colorrow"><span>${name}</span><div class="swatches">${PALETTES[slot].map((_, i) =>
-      `<button class="swatch${colorsNow()[slot] === i ? ' on' : ''}" data-col="${slot}" data-i="${i}" style="background:${swatch(slot, i)}" aria-label="${name} colour ${i + 1}"></button>`).join('')}</div></div>`).join('');
+  async function fillShots(c, key) {
+    const my = ++gen, looks = tileLooks(c);
+    if (looks.every((_, i) => shots.has(key(i)))) return;
+    const snap = await getSnap(c.key === 'body');
+    // hair and beards frame on the bare head (long styles run out of the tile, as in the game); the rest fit together
+    let sph;
+    if (c.key === 'hair' || c.key === 'jaw') {
+      const bald = catOf('hair').rows.find((r) => r[0] === 'Bald'), none = catOf('jaw').rows.find((r) => r[0] === 'None');
+      sph = await snap.sphere([{ body: st.body, only: [0, 1], kits: { 0: bald[1 + st.body], 1: none[1 + st.body] } }]);
+      sph = { c: [sph.c[0], sph.c[1] - sph.r * 0.2, sph.c[2]], r: sph.r * 1.22 };
+    } else sph = await snap.sphere(looks);
+    for (const [i, look] of looks.entries()) {
+      if (my !== gen) return;                                   // the category or colours changed: start again
+      if (!shots.has(key(i))) shots.set(key(i), await snap.shot(look, sph));
+      const img = $('tiles').querySelector(`[data-shot="${i}"]`); if (img) img.src = shots.get(key(i));
+    }
   }
-  const redraw = () => { drawEq(); drawBank(); drawKits(); drawColors(); drawLook(); };
+  const redraw = () => { drawEq(); drawBank(); drawTiles(); drawLook(); };
   redraw();
 
   main.addEventListener('click', (e) => {
     const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.pane) {
+      pane = t.dataset.pane;
+      main.querySelectorAll('[data-pane]').forEach((b) => b.setAttribute('aria-selected', String(b === t)));
+      $('pane-bank').hidden = pane !== 'bank'; $('pane-makeover').hidden = pane !== 'makeover'; drawTiles(); return;
+    }
     if (t.dataset.tab) { tab = t.dataset.tab; main.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b === t))); drawBank(); return; }
     if (t.dataset.off) { const id = st.equipped[t.dataset.off]; delete st.equipped[t.dataset.off]; delete st.looks[id]; redraw(); return; }
     if (t.dataset.wear) {
@@ -150,18 +194,17 @@ async function run() {
       if (slot === '5' && byId.get(st.equipped[3])?.slot === '2h') delete st.equipped[3];
       redraw(); view.play(862 /* a little cheer for new gear */); return;
     }
-    if (t.dataset.body) { st.body = +t.dataset.body; st.kits = {}; main.querySelectorAll('[data-body]').forEach((b) => b.className = `btn sm ${+b.dataset.body === st.body ? 'primary' : 'ghost'}`); redraw(); return; }
-    if (t.dataset.mm) {   // Features / Colours, one at a time so the page fits one screen
-      main.querySelectorAll('[data-mm]').forEach((b) => b.setAttribute('aria-selected', String(b === t)));
-      $('kits').hidden = t.dataset.mm !== 'kits'; $('colors').hidden = t.dataset.mm !== 'colors'; return;
+    if (t.dataset.cat) { cat = t.dataset.cat; main.querySelectorAll('[data-cat]').forEach((b) => b.setAttribute('aria-pressed', String(b === t))); drawTiles(); return; }
+    if (t.dataset.row) {
+      const c = catOf(cat), i = +t.dataset.row;
+      if (c.key === 'body') {   // the same styles on the other body
+        const kits = {};
+        for (const m of MK) { const r = rowOf(m); if (r >= 0) kits[m.part] = m.rows[r][1 + i]; }
+        st.body = i; st.kits = kits;
+      } else st.kits[c.part] = c.rows[i][1 + st.body];
+      drawTiles(); drawLook(); return;
     }
-    if (t.dataset.col) { const c = colorsNow(); c[+t.dataset.col] = +t.dataset.i; st.colors = c; drawColors(); drawKits(); drawLook(); return; }
-    if (t.dataset.kit) {
-      const p = +t.dataset.kit, list = kitChoices(st.body, p);
-      const i = list.indexOf(kitOf(p));
-      st.kits[p] = list[(i + +t.dataset.d + list.length) % list.length];
-      drawKits(); drawLook(); return;
-    }
+    if (t.dataset.col) { const c = colorsNow(); c[+t.dataset.col] = +t.dataset.i; st.colors = c; drawTiles(); drawLook(); return; }
   });
   main.addEventListener('change', (e) => {
     const s = e.target.closest('[data-look]'); if (!s) return;
@@ -172,7 +215,7 @@ async function run() {
   $('save').addEventListener('click', async () => {
     if (changedLooks() && !confirm('The Makeover Mage charges 25k for a new look. Save it?')) return;
     $('save').disabled = true;
-    const kits = Object.fromEntries(PARTS.map(([, p]) => [p, kitOf(p)]));
+    const kits = allKits();
     const { error } = await sb.rpc('save_character', { p_body: st.body, p_kits: kits, p_colors: colorsNow(), p_equipped: st.equipped, p_looks: st.looks });
     $('save').disabled = false;
     if (error) return toast(error.message, 'bad');
