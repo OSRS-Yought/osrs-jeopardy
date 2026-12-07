@@ -1,9 +1,9 @@
 // The daily board (patch 027): one solo board a day, typed answers judged by the database.
 // The database holds the clock: this page only mirrors it (reading delay, 8 s to buzz, 15 s to type, 20 s Daily Double,
 // 30 s Final) and asks the database for every step, so leaving or refreshing picks up where it stands.
-import { sb, header, me, esc, gp, parseGP, toast, signIn, avatar } from './app.js?v=1796610334';
-import { fitClues } from './render.js?v=1796610334';
-import { createAudio, mountPanel } from './audio.js?v=1796610334';
+import { sb, header, me, esc, gp, parseGP, toast, signIn, avatar, myBank } from './app.js?v=1796610661';
+import { fitClues } from './render.js?v=1796610661';
+import { createAudio, mountPanel } from './audio.js?v=1796610661';
 
 await header();
 const user = await me();
@@ -99,8 +99,19 @@ function summaryHTML() {
   return `<div class="dsum"><div><span class="muted">Today's score</span><b class="${S.score < 0 ? 'neg' : ''}">${gp(S.score)}</b></div>
     <div id="myrank"><span class="muted">Rank</span><b>…</b></div>
     <div><span class="muted">Final</span><b>${f ? (f.result === 'right' ? '✓ ' : '✗ ') + gp(f.delta) : '–'}</b></div>
+    ${S.paid ? `<div><span class="muted">Paid to your bank</span><b>${gp(S.paid.finish + S.paid.score + S.paid.streak + (S.paid.place_gp || 0))}</b></div>` : ''}
     <div><span class="muted">Next board in</span><b>${left(S.next_ms)}</b></div>
+    ${S.paid ? `<p class="muted">${payLine(S.paid)}</p>` : ''}
     <p class="muted">Click a square to see its clue and answer${f ? `, or <button class="linkbtn" data-rev="6:0">the Final</button>` : ''}.</p></div>`;
+}
+
+// "25k for finishing, 120k score bonus, 30k for a 3-day streak"
+function payLine(p) {
+  const bits = [`${gp(p.finish)} for finishing`];
+  if (p.score) bits.push(`${gp(p.score)} score bonus`);
+  if (p.streak) bits.push(`${gp(p.streak)} for a ${p.streak_days}-day streak`);
+  if (p.place_gp) bits.push(`${gp(p.place_gp)} for ${['', '1st', '2nd', '3rd'][p.place]} place`);
+  return bits.join(', ') + (p.place_gp ? '' : '. The top three of the day win 200k / 100k / 50k once the day is over.');
 }
 
 function clueStage() {
@@ -119,7 +130,8 @@ function clueStage() {
     return `<div class="clue-screen dres ${r.result}">${meta}<div class="clue-text">${esc(r.clue || c.clue)}</div>
       ${c.review ? '' : `<div class="dverdict">${verdict}</div>`}
       <div class="clue-answer">${esc(r.answer)}</div>${r.also ? `<div class="clue-also">Also right: ${esc(r.also)}</div>` : ''}
-      ${r.given ? `<p class="said"><span>You typed:</span> ${esc(r.given)}</p>` : ''}${disp}</div>`;
+      ${r.given ? `<p class="said"><span>You typed:</span> ${esc(r.given)}</p>` : ''}${disp}
+      ${c.final && !c.review && r.paid ? `<p class="dpaid">+${gp(r.paid.finish + r.paid.score + r.paid.streak)} to your bank</p>` : ''}</div>`;
   }
   const bar = `<div class="timerbar dtimer${c.phase === 'read' ? ' reading' : ''}" aria-hidden="true"><i id="tbar"></i></div>`;
   const note = c.phase === 'read' ? '<p class="dnote">Reading…</p>' : c.phase === 'buzz' ? '<p class="dnote"><span class="armed-dot"></span>Buzzer open</p>' : '';
@@ -257,6 +269,7 @@ function answer() {
     audio.fx(o.result === 'right' ? 'right' : 'wrong');
     cur.res = o; cur.phase = 'result';
     if (o.score != null) S.score = o.score;
+    if (o.paid) myBank().then((b) => { const w = $('who-bank'); if (w && b != null) { w.hidden = false; w.innerHTML = `<span class="sr-only">Bank </span>${gp(b)}`; } });
     render();
   });
 }
@@ -306,7 +319,7 @@ async function leaderboard() {
   if (!lbDay && $('myrank')) $('myrank').querySelector('b').textContent = mine ? `#${mine.rank} of ${data.length}` : '–';
   $('lb').innerHTML = data.map((r) => `<li class="${r.user_id === user?.id ? 'me' : ''}"><span class="rk">${r.rank}</span>${avatar(r.avatar_url, r.name, 24)}
       <a href="profile.html?id=${esc(r.user_id)}">${esc(r.name)}</a><b class="${r.score < 0 ? 'neg' : ''}">${gp(r.score)}</b>
-      <small class="muted">${r.n_right} right${r.avg_ms ? ` · ${(r.avg_ms / 1000).toFixed(2)}s buzz` : ''}</small></li>`).join('')
+      <small class="muted">${r.n_right} right${r.avg_ms ? ` · ${(r.avg_ms / 1000).toFixed(2)}s buzz` : ''}${r.prize ? ` · <span class="dprize">won ${gp(r.prize)}</span>` : ''}</small></li>`).join('')
     || `<li class="muted">${lbDay ? 'Nobody played yesterday.' : 'Nobody has finished today\'s board yet.'}</li>`;
 }
 

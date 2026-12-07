@@ -1383,3 +1383,5 @@ body.bigboard .fr-strip .final-card img { max-height: 8vh; }
   .dstage .clue-screen { min-height: 34vh; }
   .daily .buzzbar.answering #me-buzz { display: none; }
 }
+.dpaid { margin: 10px 0 0; font-family: var(--game-font); font-size: clamp(20px, 2.2vw, 30px); color: var(--gold); text-shadow: var(--px) var(--px) 0 #000; }
+.dprize { color: var(--gold); font-weight: 700; }

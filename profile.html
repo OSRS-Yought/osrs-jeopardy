@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796610334">
+<link rel="stylesheet" href="css/style.css?v=1796610661">
 <title>OSRS Jeopardy · Profile</title>
 <style>
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
@@ -23,10 +23,10 @@
 <header id="top"></header>
 <main class="wrap" style="padding-top:28px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
 <script type="module">
-import { sb, header, me, esc, gp, qs, avatar, toast, signIn, crowns, crown, fmtDate, TIERS, tierOf, tierBadge, tierProgress, myBank, levelFor, xpForLevel, SKILLS, isWinner } from './js/app.js?v=1796610334';
-import { computeAchievements, achievementsHTML } from './js/achievements.js?v=1796610334';
-import { CharView, lookFromRow } from './js/character.js?v=1796610334';
-import { collectionLogHTML } from './js/drops.js?v=1796610334';
+import { sb, header, me, esc, gp, qs, avatar, toast, signIn, crowns, crown, fmtDate, TIERS, tierOf, tierBadge, tierProgress, myBank, levelFor, xpForLevel, SKILLS, isWinner } from './js/app.js?v=1796610661';
+import { computeAchievements, achievementsHTML } from './js/achievements.js?v=1796610661';
+import { CharView, lookFromRow } from './js/character.js?v=1796610661';
+import { collectionLogHTML } from './js/drops.js?v=1796610661';
 await header();
 const user = await me();
 const main = document.getElementById('main');
@@ -98,7 +98,7 @@ if (!pid) {
       const bal = await myBank();
       if (bal == null) return '';
       const { data: led } = await sb.from('bank_ledger').select('amount,kind,note,created_at,games(title)').eq('user_id', pid).order('created_at', { ascending: false }).limit(25);
-      const KIND = { grant: 'Starter grant', backfill: 'Earlier games', payout: 'Payout', buy_in: 'Buy-in', refund: 'Refund', purchase: 'Bought', sale: 'Sold', admin: 'Adjusted by the admin', correction: 'Correction', prize: 'Championship prize', skilling: 'Skilling while watching' };
+      const KIND = { grant: 'Starter grant', backfill: 'Earlier games', payout: 'Payout', buy_in: 'Buy-in', refund: 'Refund', purchase: 'Bought', sale: 'Sold', admin: 'Adjusted by the admin', correction: 'Correction', prize: 'Championship prize', skilling: 'Skilling while watching', daily: 'Daily board' };
       const rows = (led || []).map((r) => `<tr><td>${fmtDate(r.created_at)}</td><td>${esc(KIND[r.kind] || r.kind)}${r.games?.title ? ' · ' + esc(r.games.title) : ''}${r.note && r.kind !== 'grant' ? `<span class="muted"> · ${esc(r.note)}</span>` : ''}</td>
         <td class="num ${r.amount >= 0 ? 'up' : 'down'}">${r.amount >= 0 ? '+' : '−'}${gp(Math.abs(r.amount))}</td></tr>`).join('');
       return `<section aria-label="Bank"><div class="stack">
