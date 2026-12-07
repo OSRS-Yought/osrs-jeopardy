@@ -1,6 +1,6 @@
 // Sound: per-person settings, music clues, the Final song (uploaded by the admin), and synthesized sound effects.
 // Settings live in this browser only.
-import { clipUrl } from './app.js?v=1796604701';
+import { clipUrl } from './app.js?v=1796606233';
 
 const KEY = 'osrsj-audio-v2';
 export const FINAL_SONG = 'site/final-song.mp3';     // storage path the admin page uploads to
@@ -30,6 +30,7 @@ function load(where) {
 const FX = {
   click:   [[1800, 0, 0.03, 'square', 0.05]],
   tick:    [[1320, 0, .035, 'square', .07]],
+  levelUp: [[523, 0, .12, 'triangle', .2], [659, .12, .12, 'triangle', .2], [784, .24, .12, 'triangle', .2], [1047, .36, .45, 'triangle', .22], [784, .36, .45, 'sine', .1]],
   landed:  [[523, 0, .09, 'triangle', .2], [784, .08, .09, 'triangle', .2], [1047, .16, .35, 'triangle', .22]],
   join:    [[523, 0, .09, 'triangle', .2], [659, .08, .09, 'triangle', .2], [784, .16, .16, 'triangle', .2]],
   pick:    [[740, 0, .07, 'square', .08], [988, .06, .12, 'square', .08]],

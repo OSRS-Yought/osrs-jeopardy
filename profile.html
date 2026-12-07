@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796604701">
+<link rel="stylesheet" href="css/style.css?v=1796606233">
 <title>OSRS Jeopardy · Profile</title>
 <style>
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
@@ -23,10 +23,10 @@
 <header id="top"></header>
 <main class="wrap" style="padding-top:28px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
 <script type="module">
-import { sb, header, me, esc, gp, qs, avatar, toast, signIn, crowns, crown, fmtDate, TIERS, tierOf, tierBadge, tierProgress, myBank } from './js/app.js?v=1796604701';
-import { computeAchievements, achievementsHTML } from './js/achievements.js?v=1796604701';
-import { CharView, lookFromRow } from './js/character.js?v=1796604701';
-import { collectionLogHTML } from './js/drops.js?v=1796604701';
+import { sb, header, me, esc, gp, qs, avatar, toast, signIn, crowns, crown, fmtDate, TIERS, tierOf, tierBadge, tierProgress, myBank, levelFor, xpForLevel, SKILLS, isWinner } from './js/app.js?v=1796606233';
+import { computeAchievements, achievementsHTML } from './js/achievements.js?v=1796606233';
+import { CharView, lookFromRow } from './js/character.js?v=1796606233';
+import { collectionLogHTML } from './js/drops.js?v=1796606233';
 await header();
 const user = await me();
 const main = document.getElementById('main');
@@ -111,10 +111,36 @@ if (!pid) {
     const acc = s.correct + s.wrong ? Math.round(100 * s.correct / (s.correct + s.wrong)) + '%' : '–';
     const winRate = s.games_played ? Math.round(100 * s.wins / s.games_played) + '%' : '–';
     const stat = (v, k, neg) => `<div class="stat"><div class="v${neg ? ' neg' : ''}">${v}</div><div class="k">${k}</div></div>`;
-    const clog = await collectionLogHTML(pid);
+    const clog0 = await collectionLogHTML(pid);
+    // viewer skilling (patch 025): levels in Woodcutting, Mining and Fishing, what they've gathered, pets
+    const { data: sk, error: skErr } = await sb.rpc('skill_stats', { p_user: pid });
+    const PETNAME = { beaver: 'Beaver', rock_golem: 'Rock golem', heron: 'Heron' };
+    const petsHTML = (pets) => `<div class="pet-row">${pets.map((p) => `<figure class="pet"><img src="img/skill/pet_${p}.webp" alt=""><figcaption>${PETNAME[p] || p}</figcaption></figure>`).join('')}</div>`;
+    const clog = (clog0 != null || sk?.pets?.length) ? `${sk?.pets?.length ? `<h3 class="clog-h">Skilling pets</h3>${petsHTML(sk.pets)}` : ''}${clog0 ?? ''}` : null;
+    const skillsHTML = (() => {
+      if (skErr || !sk) return null;
+      const xp = sk.xp || {}, counts = sk.counts || {}, keys = Object.keys(SKILLS);
+      const lv = (k) => levelFor(Number(xp[k]) || 0), total = keys.reduce((t, k) => t + lv(k), 0), txp = keys.reduce((t, k) => t + (Number(xp[k]) || 0), 0);
+      const tile = (k) => { const x = Number(xp[k]) || 0, l = lv(k), lo = xpForLevel(l), hi = l >= 99 ? lo : xpForLevel(l + 1), pct = l >= 99 ? 100 : Math.round(100 * (x - lo) / (hi - lo));
+        return `<div class="skill-tile"><img src="img/skill/icon_${k}.png" alt=""><div class="skill-lvl">${l}<span>/99</span></div><div class="skill-nm">${SKILLS[k]}</div>
+          <div class="xpbar" title="${pct}% to level ${Math.min(99, l + 1)}"><i style="width:${pct}%"></i></div>
+          <div class="tiny muted">${x.toLocaleString()} xp${l < 99 ? ` · ${(hi - x).toLocaleString()} to ${l + 1}` : ''}</div></div>`; };
+      const ORDER = ['tree', 'oak', 'willow', 'maple', 'yew', 'magic', 'copper', 'tin', 'iron', 'coal', 'mithril', 'adamantite', 'runite', 'star',
+                     'shrimps', 'sardine', 'trout', 'salmon', 'lobster', 'swordfish', 'shark', 'anglerfish'];
+      const LABEL = { tree: 'Logs', oak: 'Oak logs', willow: 'Willow logs', maple: 'Maple logs', yew: 'Yew logs', magic: 'Magic logs', copper: 'Copper ore', tin: 'Tin ore',
+        iron: 'Iron ore', coal: 'Coal', mithril: 'Mithril ore', adamantite: 'Adamantite ore', runite: 'Runite ore', star: 'Stars mined' };
+      const pic = (k) => (k === 'star' ? 'img/skill/stardust.png' : ['shrimps', 'sardine', 'trout', 'salmon', 'lobster', 'swordfish', 'shark', 'anglerfish'].includes(k) ? `img/skill/raw_${k}.png` : `img/skill/${k}.webp`);
+      const got = ORDER.filter((k) => counts[k]);
+      const nodes = Object.values(counts).reduce((a, b) => a + Number(b), 0);
+      return `<p class="muted" style="margin:0 0 10px;font-size:14px">Earned while watching games: trees, rocks, fishing spots and shooting stars that turn up on your screen.</p>
+        <div class="skills-grid">${keys.map(tile).join('')}</div>
+        <div class="stats" style="margin-top:12px">${stat(total, 'Total level')}${stat(txp.toLocaleString(), 'Total XP')}${stat(nodes, 'Things gathered')}${stat(gp(Number(sk.gp) || 0), 'GP from skilling')}</div>
+        ${got.length ? `<h3 class="clog-h">Gathered</h3><div class="gathered">${got.map((k) => `<span class="gch" title="${LABEL[k] || k[0].toUpperCase() + k.slice(1)}"><img src="${pic(k)}" alt="">${(LABEL[k] || 'Raw ' + k)}<b>${Number(counts[k]).toLocaleString()}</b></span>`).join('')}</div>` : '<p class="muted">Nothing gathered yet. Watch a live game and keep an eye on the edges of the screen.</p>'}
+        ${sk.pets?.length ? `<h3 class="clog-h">Pets</h3>${petsHTML(sk.pets)}` : ''}`;
+    })();
     const { data: charRow, error: charErr } = await sb.from('characters').select('*').eq('user_id', pid).maybeSingle();
     const canRename = own || user?.role === 'admin';
-    const panes = [['stats', 'Stats'], ['ach', 'Achievements'], ...(clog == null ? [] : [['clog', 'Collection log']]), ['games', 'Games'], ...(bankHTML ? [['bank', 'Bank']] : [])];
+    const panes = [['stats', 'Stats'], ['ach', 'Achievements'], ...(skillsHTML == null ? [] : [['skills', 'Skills']]), ...(clog == null ? [] : [['clog', 'Collection log']]), ['games', 'Games'], ...(bankHTML ? [['bank', 'Bank']] : [])];
     main.innerHTML = `<div class="prof">
       <aside class="panel prof-card">
         <div class="prof-charbox" id="pchar"></div>
@@ -142,10 +168,11 @@ if (!pid) {
         ${lf?.written?.played ? stat(lf.written.played, 'Times a clue you wrote was played') : ''}`}
         </div><p class="muted" style="font-size:14px;margin:10px 0 0">Test games don't count.</p></div>
         <div class="prof-pane" data-pane="ach" hidden>${achievementsHTML(ach)}</div>
+        ${skillsHTML == null ? '' : `<div class="prof-pane" data-pane="skills" hidden>${skillsHTML}</div>`}
         ${clog == null ? '' : `<div class="prof-pane" data-pane="clog" hidden>${clog}</div>`}
         <div class="prof-pane" data-pane="games" hidden>
           <div class="tablewrap"><table><thead><tr><th>Game</th><th>Finished</th><th>Place</th><th class="num">Winnings</th><th class="num">Right / wrong</th><th>Final</th><th class="num opt">Rating</th></tr></thead>
-          <tbody>${(mine || []).slice(0, 50).map((g) => { const won = g.games.public_state?.winner_seat === g.seat; return `<tr>
+          <tbody>${(mine || []).slice(0, 50).map((g) => { const won = isWinner(g.games.public_state, g.seat); return `<tr>
           <td><a href="game.html?id=${g.game_id}">${esc(g.games.title || 'Game')}</a></td>
           <td>${g.games.finished_at ? fmtDate(g.games.finished_at) : ''}</td>
           <td class="place" style="color:${won ? 'var(--gold)' : 'var(--ink)'}">${won ? 'Won' : ord(placeOf(g))}</td>
