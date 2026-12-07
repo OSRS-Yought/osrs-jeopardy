@@ -3,7 +3,7 @@
 // (score, the name in handwriting, a blank lower screen), a glass counter with a silver edge and a lit base.
 // Buzzing in turns the bars and base gold and brings a warm light up on the front.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js';
-import { handScale, loadHand } from './app.js?v=1796664673';
+import { handScale, loadHand } from './app.js?v=1796664783';
 
 export const PODIUM = { W: 150, H: 84, D: 54, B: 8, TOP: 8 + 84 + 3.5 };   // game units, like the character
 

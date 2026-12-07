@@ -1,11 +1,11 @@
 // Contestant page, spectator page and big-board view (?view=board) for one game.
-import { sb, header, me, esc, gp, qs, toast, signIn, spinState, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796664673';
-import { boardHTML, podiumsHTML, clueHTML, finalHTML, spinHTML, statusLine, introHTML, fitClues, resultsHTML, resultCards, gameLogStats, payoutNowHTML } from './render.js?v=1796664673';
-import { createSkilling } from './skilling.js?v=1796664673';
-import { createAudio, mountPanel } from './audio.js?v=1796664673';
-import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796664673';
-import { createStage } from './stage.js?v=1796664673';
-import { portrait } from './character.js?v=1796664673';
+import { sb, header, me, esc, gp, qs, toast, signIn, spinState, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796664783';
+import { boardHTML, podiumsHTML, clueHTML, finalHTML, spinHTML, statusLine, introHTML, fitClues, resultsHTML, resultCards, gameLogStats, payoutNowHTML } from './render.js?v=1796664783';
+import { createSkilling } from './skilling.js?v=1796664783';
+import { createAudio, mountPanel } from './audio.js?v=1796664783';
+import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796664783';
+import { createStage } from './stage.js?v=1796664783';
+import { portrait } from './character.js?v=1796664783';
 
 const id = qs('id');
 const bigBoard = qs('view') === 'board';
@@ -185,7 +185,7 @@ function render() {
 let tourStarted = false;
 function gameTour() {
   if (tourStarted) return; tourStarted = true;
-  import('./tour.js?v=1796664673').then(({ runTour }) => runTour('game', [
+  import('./tour.js?v=1796664783').then(({ runTour }) => runTour('game', [
     { el: '#stage', title: 'The board', text: 'Six categories, five clues each, worth more further down. Whoever is in control picks the next square. When it\'s you, click a square, then click it again to lock it in.' },
     { el: '#me', title: 'Buzz in', text: 'When a clue is read, the buzzer appears down here and lights up when it\'s open. Tap it or press Space. Buzzing too early locks you out for a quarter of a second.' },
     { el: '#podiums', title: 'Answer and score', text: 'The first to buzz answers, out loud in voice or in the box that appears if you\'re not in voice. A right answer adds the clue\'s value; a wrong one takes it away.' },
