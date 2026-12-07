@@ -7,7 +7,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js';
 
 const BASE = new URL('../models/', import.meta.url).href;
-const MV = 7;   // bump when the models are re-exported, so browsers fetch the new files
+const MV = 8;   // bump when the models are re-exported, so browsers fetch the new files
 const KIT_SLOT = { 0: 8, 1: 11, 2: 4, 3: 6, 4: 9, 5: 7, 6: 10 };          // body part -> equipment slot
 export const DEFAULT_KITS = [[0, 10, 18, 26, 33, 36, 42], [46, 296, 56, 61, 67, 70, 79]];   // male, female (296: clean-shaven; heads need a jaw kit to close the chin)
 // Player colours, from the game client: each body colour slot (hair, torso, legs, feet, skin) replaces a placeholder
@@ -31,9 +31,9 @@ export const SLOT_NAMES = ['Head', 'Cape', 'Neck', 'Weapon', 'Body', 'Shield', '
 let assets = null;
 async function json(name) { const r = await fetch(BASE + name + '.json?v=' + MV); if (!r.ok) throw new Error('Missing ' + name); return r.json(); }
 export async function loadAssets() {
-  if (!assets) assets = Promise.all([...['items', 'kits', 'textures', 'anims'].map(json), json('stances').catch(() => ({}))]).then(([items, kits, textures, anims, stances]) => {
+  if (!assets) assets = Promise.all([...['items', 'kits', 'textures', 'anims'].map(json), json('stances').catch(() => ({})), json('npcs').catch(() => ({}))]).then(([items, kits, textures, anims, stances, npcs]) => {
     for (const a of Object.values(anims)) a.maps = a.frames.map((fr) => { const m = new Map(); fr.ids.forEach((id, i) => m.set(id, [fr.x[i], fr.y[i], fr.z[i]])); return m; });
-    return { items, kits, textures, anims, stances, models: new Map() };
+    return { items, kits, textures, anims, stances, npcs, models: new Map() };
   });
   return assets;
 }
@@ -86,6 +86,9 @@ export async function buildCharacter(look) {
     for (const h of look.hides?.[slot] || []) if (h !== +slot) slots[h] = null;
   }
   const parts = [];
+  // an NPC (look.npc = 'quizmaster'; models/npcs.json from tools/avatar/export_npc.mjs): its own models and recolours, no kits
+  const npc = look.npc && A.npcs[look.npc];
+  if (npc) { for (const id of npc.models) parts.push({ m: await model(id), rc: npc.rc, rt: npc.rt || [], off: 0, hand: false }); slots.fill(null); }
   for (const [slotNo, s] of slots.entries()) {
     if (!s) continue;
     if (look.only && !(s.kit && look.only.includes(s.kit.part % 7))) continue;   // only these body parts (the Makeover's tiles)

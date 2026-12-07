@@ -1,6 +1,6 @@
 // Shared helpers: Supabase client, sign-in, header, formatting.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796613767';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796614448';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
@@ -98,7 +98,8 @@ export async function header() {
     <div class="top-in">
       <a class="brand" href="./"><img src="img/emblem.svg" alt="" width="40" height="40"><span>OSRS Jeopardy</span></a>
       <nav aria-label="Main">${links.join('')}${hostMenu}</nav>
-      <div class="who">${p
+      <div class="who">${menu('m-find', `<svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l5 5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span class="sr-only">Find a player</span>`,
+          `<label class="find-l" for="pfind">Find a player</label><input id="pfind" type="search" autocomplete="off" placeholder="Name" maxlength="32"><div id="pfind-res" class="find-res" role="list"></div>`, 'find-menu')}${p
         ? menu('m-me', `${avatar(p.avatar_url, p.username)}<span class="who-name">${esc(p.username)}</span><span class="who-bank" id="who-bank" hidden></span><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2"/></svg>`,
             `<a href="profile.html"><strong>Your profile</strong><span>Stats, bank history, collection log</span></a><a href="suggest.html"><strong>Suggest a clue</strong><span>For the clue bank</span></a><button type="button" id="signout"><strong>Sign out</strong></button>`,
             'me-menu')
@@ -124,11 +125,27 @@ export async function header() {
     f.textContent = 'Created using intellectual property belonging to Jagex Limited under the terms of Jagex\'s Fan Content Policy. This content is not endorsed by or affiliated with Jagex.';
     document.body.appendChild(f);
   }
+  // player search (any page): profiles whose name contains what's typed
+  const findIn = el.querySelector('#pfind'), findRes = el.querySelector('#pfind-res');
+  el.querySelector('.find-menu .menu-btn')?.addEventListener('click', () => setTimeout(() => findIn.focus(), 30));
+  let findT = null, findN = 0;
+  findIn?.addEventListener('input', () => {
+    clearTimeout(findT);
+    findT = setTimeout(async () => {
+      const q = findIn.value.trim(), n = ++findN;
+      if (q.length < 2) { findRes.innerHTML = q ? '<p class="muted tiny">Keep typing…</p>' : ''; return; }
+      const { data } = await sb.from('profiles').select('id, username, avatar_url').ilike('username', '%' + q.replace(/[\\%_]/g, (c) => '\\' + c) + '%').order('username').limit(10);
+      if (n !== findN) return;
+      findRes.innerHTML = (data || []).map((r) => `<a role="listitem" href="profile.html?id=${esc(r.id)}">${avatar(r.avatar_url, r.username, 24)}<span>${esc(r.username)}</span></a>`).join('')
+        || '<p class="muted tiny">Nobody by that name.</p>';
+    }, 200);
+  });
+  findIn?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const a = findRes.querySelector('a'); if (a) location.href = a.href; } });
   el.querySelector('#signin')?.addEventListener('click', signIn);
   el.querySelector('#signout')?.addEventListener('click', signOut);
   // collection log pop-ups for your own drops (not on the stream view, which shows everyone's for its game)
   // started a moment after the page loads, so its live connection never competes with the page's own first requests
-  if (p && !document.body.classList.contains('bigboard')) setTimeout(() => import('./drops.js?v=1796613767').then((m) => m.watchMyDrops(p.id)).catch(() => {}), 2500);
+  if (p && !document.body.classList.contains('bigboard')) setTimeout(() => import('./drops.js?v=1796614448').then((m) => m.watchMyDrops(p.id)).catch(() => {}), 2500);
   if (p) myBank().then((b) => { const w = el.querySelector('#who-bank'); if (w && b != null) { w.hidden = false; w.title = 'Your bank'; w.innerHTML = `<span class="sr-only">Bank </span>${gp(b)}`; } });
 }
 

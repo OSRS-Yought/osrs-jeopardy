@@ -1411,3 +1411,19 @@ body.bigboard .fr-strip .final-card img { max-height: 8vh; }
 @media (max-width: 700px) { .skill-node.imp img { height: 60px; } .skill-node.stall img { height: 74px; } }
 @media (prefers-reduced-motion: reduce) { .skill-node.imp img { animation: none !important; } }
 .dsnd label.row { flex-wrap: nowrap; align-items: center; }
+.qm-head { image-rendering: pixelated; height: 81px; width: auto; }
+.qm-title { height: 1.3em; width: auto; vertical-align: -0.25em; margin-right: 8px; image-rendering: pixelated; }
+.qm-by { font-family: Inter, system-ui, sans-serif; font-size: 14px; text-shadow: none; font-weight: 600; }
+@media (max-width: 700px) { .qm-by { display: none; } }
+#title.qm-row { display: flex; align-items: center; gap: 0 8px; flex-wrap: wrap; } #title.qm-row .qm-title { margin: 0; }
+/* player search in the header */
+.find-menu { margin-right: 8px; }
+.find-menu > .menu-btn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; padding: 0; }
+.find-menu .menu-pop { left: auto; right: 0; min-width: 280px; padding: 10px; }
+.find-l { display: block; font-weight: 700; font-size: 13px; margin-bottom: 6px; color: var(--muted); }
+.find-menu #pfind { width: 100%; background: var(--night); }
+.find-res { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; max-height: 320px; overflow: auto; }
+.find-res a { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; color: var(--ink); text-decoration: none; font-weight: 600; }
+.find-res a:hover, .find-res a:focus-visible { background: var(--board); }
+.find-res p { margin: 4px 2px; }
+@media (max-width: 700px) { .find-menu .menu-pop { position: fixed; left: 8px; right: 8px; top: 58px; min-width: 0; } }

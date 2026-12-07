@@ -1,11 +1,11 @@
 // Contestant page, spectator page and big-board view (?view=board) for one game.
-import { sb, header, me, esc, gp, qs, toast, signIn, spinState, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796613767';
-import { boardHTML, podiumsHTML, clueHTML, finalHTML, spinHTML, statusLine, introHTML, fitClues, resultsHTML, resultCards, gameLogStats, payoutNowHTML } from './render.js?v=1796613767';
-import { createSkilling } from './skilling.js?v=1796613767';
-import { createAudio, mountPanel } from './audio.js?v=1796613767';
-import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796613767';
-import { createStage } from './stage.js?v=1796613767';
-import { portrait } from './character.js?v=1796613767';
+import { sb, header, me, esc, gp, qs, toast, signIn, spinState, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796614448';
+import { boardHTML, podiumsHTML, clueHTML, finalHTML, spinHTML, statusLine, introHTML, fitClues, resultsHTML, resultCards, gameLogStats, payoutNowHTML } from './render.js?v=1796614448';
+import { createSkilling } from './skilling.js?v=1796614448';
+import { createAudio, mountPanel } from './audio.js?v=1796614448';
+import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796614448';
+import { createStage } from './stage.js?v=1796614448';
+import { portrait } from './character.js?v=1796614448';
 
 const id = qs('id');
 const bigBoard = qs('view') === 'board';
@@ -37,7 +37,9 @@ players = await loadPlayers(id);
 const crownMap = await crowns();
 const ratings = await ratingsMap();
 const bank = user ? await myBank() : null;   // null: not signed in, or no bank on the database yet
-$('title').innerHTML = esc(game.title || 'Game') + (game.is_test ? ' <span class="testtag">TEST</span>' : '');
+$('title').innerHTML = (game.house ? '<img src="img/quizmaster.png" alt="" class="qm-title" title="Hosted by the Quiz Master">' : '') + esc(game.title || 'Game') + (game.is_test ? ' <span class="testtag">TEST</span>' : '')
+  + (game.house ? ' <span class="muted qm-by">hosted by the Quiz Master</span>' : '');
+$('title').classList.toggle('qm-row', !!game.house);
 const where = bigBoard ? 'board' : (user && players.some((x) => x.user_id === user.id) ? 'player' : 'spectator');
 const audio = createAudio(where);
 // Browsers keep a page silent until someone clicks it once. Pages that play music (the stream view, spectators)
@@ -169,7 +171,7 @@ function render() {
   }
   resultsCycle(st.phase === 'done');
   if (!bigBoard && mySeat() && st.phase === 'board' && ['round1', 'round2'].includes(game.status)) gameTour();
-  if (bigBoard) (stage3d ||= createStage($('podiums'), { sb, hostId: game.host_id, gameId: game.id })).update(players, st, { crownMap, ratings,
+  if (bigBoard) (stage3d ||= createStage($('podiums'), { sb, hostId: game.host_id, gameId: game.id, hostNpc: game.house ? 'quizmaster' : null })).update(players, st, { crownMap, ratings,
     show: game.status !== 'lobby' && players.some((p) => p.seat), ending: st.phase === 'done' && results ? resultCards(st, players, results) : null });
   else { $('podiums').innerHTML = game.status === 'lobby' || st.phase === 'done' ? '' : podiumsHTML(players, st, { crownMap, links: true, ratings, portraits }); loadPortraits(); }
   renderMe();
@@ -183,7 +185,7 @@ function render() {
 let tourStarted = false;
 function gameTour() {
   if (tourStarted) return; tourStarted = true;
-  import('./tour.js?v=1796613767').then(({ runTour }) => runTour('game', [
+  import('./tour.js?v=1796614448').then(({ runTour }) => runTour('game', [
     { el: '#stage', title: 'The board', text: 'Six categories, five clues each, worth more further down. Whoever is in control picks the next square. When it\'s you, click a square, then click it again to lock it in.' },
     { el: '#me', title: 'Buzz in', text: 'When a clue is read, the buzzer appears down here and lights up when it\'s open. Tap it or press Space. Buzzing too early locks you out for a quarter of a second.' },
     { el: '#podiums', title: 'Answer and score', text: 'The first to buzz answers, out loud in voice or in the box that appears if you\'re not in voice. A right answer adds the clue\'s value; a wrong one takes it away.' },
@@ -253,6 +255,14 @@ function lobbyMoneyHTML() {
 
 function renderLobby() {
   const el = $('lobby');
+  if (game.house && game.status === 'abandoned' && !bigBoard) {   // patch 034: a House table that didn't fill (or emptied)
+    el.classList.remove('hidden');
+    el.innerHTML = `<div class="panel lobby-card"><img src="img/quizmaster.png" alt="The Quiz Master" width="64" height="81" class="qm-head">
+      <p class="lobby-msg">This table closed${st.house?.closed ? ': ' + esc(st.house.closed.toLowerCase()) : ''}.</p>
+      ${user ? '<button class="btn primary" id="house-again">Play now</button>' : ''}<a href="./">Back to the games list</a></div>`;
+    $('house-again')?.addEventListener('click', async () => { const { data, error } = await sb.rpc('house_join'); if (error) return toast(error.message, 'bad'); location.href = 'game.html?id=' + data; });
+    return;
+  }
   if (game.status !== 'lobby' || bigBoard) { el.classList.add('hidden'); return; }
   el.classList.remove('hidden');
   const m = mine();
@@ -265,8 +275,8 @@ function renderLobby() {
       : `Starting in <b id="house-left">${left ?? ''}</b> seconds`;
     action = !user ? `<button class="btn primary" id="join-si">Sign in with Discord</button>`
       : m?.seat ? '<button class="btn ghost sm" id="house-leave">Leave the table</button>' : '<button class="btn primary" id="house-join">Take a seat</button>';
-    el.innerHTML = `<div class="panel lobby-card"><img src="img/emblem.svg" alt="" width="64" height="64"><p class="lobby-msg">${msg}</p>${action}
-      <p class="muted" style="max-width:52ch;text-align:center;margin:0">No host: the game runs itself. One round and a Final, answers typed.
+    el.innerHTML = `<div class="panel lobby-card"><img src="img/quizmaster.png" alt="The Quiz Master" width="64" height="81" class="qm-head"><p class="lobby-msg">${msg}</p>${action}
+      <p class="muted" style="max-width:52ch;text-align:center;margin:0">The Quiz Master hosts House tables: the game runs itself. One round and a Final, answers typed.
         It starts 30 seconds after the 3rd player sits (at once with 4). Winner 100k, everyone else 25k.</p>
       <ul class="chips">${chips}</ul></div>`;
     $('join-si')?.addEventListener('click', signIn);

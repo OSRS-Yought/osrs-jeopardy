@@ -3,24 +3,26 @@
 // (read from score changes, so Daily Doubles and the Final reveal react too); the host nods Yes or shakes No.
 // Each character stands behind the prototype's 3D podium (js/podium.js) in its own canvas; the canvases persist
 // between updates, and only the podium screens and lights change.
-import { esc, gp, avatar, CROWN, tierOf, handFor, spinState, isWinner } from './app.js?v=1796613767';
-import { CharView, lookFromRow } from './character.js?v=1796613767';
-import { buildPodium, PODIUM } from './podium.js?v=1796613767';
+import { esc, gp, avatar, CROWN, tierOf, handFor, spinState, isWinner } from './app.js?v=1796614448';
+import { CharView, lookFromRow } from './character.js?v=1796614448';
+import { buildPodium, PODIUM } from './podium.js?v=1796614448';
 
 const EMOTE = { buzz: 864, right: 862, wrong: 860, yes: 855, no: 856, clap: 865, dance: 866, joy: 2109 };
 const PLACE = ['', '1st', '2nd', '3rd', '4th', '5th', '6th'], PLACE_COLOR = ['', '#ffd84a', '#e6ecf5', '#f0a868', '#fff', '#fff', '#fff'];
 const DEFAULT_LOOK = { body: 0, kits: {}, colors: [], equipped: {}, hides: {} };
 
-export function createStage(el, { sb, hostId, gameId = '' }) {
-  const hostHand = hostId ? handFor(gameId + hostId) : null;
+export function createStage(el, { sb, hostId, gameId = '', hostNpc = null }) {   // hostNpc: House games' Quiz Master
+  const hostHand = hostId || hostNpc ? handFor(gameId + (hostId || hostNpc)) : null;
   let spinCheered = null, built = '', views = new Map(), hostView = null, prevScores = null, prevBuzz = '', hostName = '';
   const looks = new Map();        // user id -> Promise<look>
   const lookOf = (uid) => {
+    if (uid === 'npc:' + hostNpc) return Promise.resolve({ npc: hostNpc });
     if (!looks.has(uid)) looks.set(uid, sb.from('characters').select('*').eq('user_id', uid).maybeSingle()
       .then(({ data }) => (data ? lookFromRow(sb, data) : DEFAULT_LOOK)).catch(() => DEFAULT_LOOK));
     return looks.get(uid);
   };
   let hostPodium = null;
+  if (hostNpc) hostName = 'Quiz Master';
   if (hostId) sb.from('profiles').select('username').eq('id', hostId).maybeSingle().then(({ data }) => {
     hostName = data?.username || ''; hostPodium?.setName(hostName, hostHand);
   });
@@ -65,7 +67,7 @@ export function createStage(el, { sb, hostId, gameId = '' }) {
       mount(slot, p.user_id, `${avatar(p.avatar_url, p.name, 96)}<span class="pod-fb-name">${esc(p.name)}</span><span class="pod-fb-score"></span>`, x.podium).then((v) => { x.view = v; fit(); });
     }
     hostPodium = buildPodium({ host: true }); hostPodium.setScore('HOST'); hostPodium.setName(hostName, hostHand);
-    if (hostId) mount(el.querySelector('.lectern'), hostId, '', hostPodium).then((v) => { hostView = v; fit(); });
+    if (hostId || hostNpc) mount(el.querySelector('.lectern'), hostNpc ? 'npc:' + hostNpc : hostId, '', hostPodium).then((v) => { hostView = v; fit(); });
   }
 
   // End of the game: the winner celebrates (Jump for Joy, Cheer, Dance in turn); everyone else and the host clap

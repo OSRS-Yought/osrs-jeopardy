@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796613767">
+<link rel="stylesheet" href="css/style.css?v=1796614448">
 <title>OSRS Jeopardy</title>
 <meta name="description" content="Jeopardy-style trivia about Old School RuneScape. Join a game, buzz in, climb the hiscores.">
 <meta property="og:title" content="OSRS Jeopardy">
@@ -71,11 +71,12 @@
   </div>
 </main>
 <script type="module">
-import { sb, header, me, esc, gp, signIn, crowns, tierOf, tierBadge, modeChip, statusChip, CROWN, canHost } from './js/app.js?v=1796613767';
+import { sb, header, me, esc, gp, signIn, crowns, tierOf, tierBadge, modeChip, statusChip, CROWN, canHost } from './js/app.js?v=1796614448';
 await header();
 const p = await me();
 const when = (d) => d ? new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
 
+if (await me()) await sb.rpc('house_sweep');   // House tables nobody has open leave the list (patch 034)
 const { data: games } = await sb.from('games').select('*,profiles!games_host_id_fkey(username)')
   .in('status', ['lobby', 'round1', 'round2', 'final']).order('created_at', { ascending: false }).limit(8);
 const live = games || [];
@@ -84,7 +85,7 @@ const seats = new Map(); for (const r of seatRows || []) if (r.seat) seats.set(r
 const card = (g, i) => {
   const lobby = g.status === 'lobby', hot = lobby && i === live.findIndex((x) => x.status === 'lobby');
   return `<div class="gcard${hot ? ' hot' : ''}"><div class="gcard-main"><div class="gcard-tags">${statusChip(g.status, g.is_test)}${modeChip(g)}${lobby && seats.get(g.id) ? `<span class="muted tiny">${seats.get(g.id)} of 6 seats</span>` : ''}</div>
-      <a class="gcard-title" href="game.html?id=${g.id}">${esc(g.title || 'Untitled game')}</a><span class="muted tiny">${g.house ? 'Run by the House' : `Hosted by ${esc(g.profiles?.username || '?')}`}</span></div>
+      <a class="gcard-title" href="game.html?id=${g.id}">${esc(g.title || 'Untitled game')}</a><span class="muted tiny">${g.house ? 'Hosted by the Quiz Master' : `Hosted by ${esc(g.profiles?.username || '?')}`}</span></div>
     <a class="btn ${lobby ? 'primary' : 'ghost'}" href="game.html?id=${g.id}" style="text-decoration:none">${lobby ? 'Join' : 'Watch'}</a></div>`;
 };
 const noGames = `<div class="panel empty"><p>No games running right now.</p><p class="muted">${p && canHost(p) ? 'Start one from <a href="host.html">Host a game</a>.' : 'When a host opens a lobby it shows up here, ready to join.'}</p></div>`;
