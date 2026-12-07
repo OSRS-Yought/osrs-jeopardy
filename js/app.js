@@ -1,6 +1,6 @@
 // Shared helpers: Supabase client, sign-in, header, formatting.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796600755';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796601608';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
@@ -128,7 +128,7 @@ export async function header() {
   el.querySelector('#signout')?.addEventListener('click', signOut);
   // collection log pop-ups for your own drops (not on the stream view, which shows everyone's for its game)
   // started a moment after the page loads, so its live connection never competes with the page's own first requests
-  if (p && !document.body.classList.contains('bigboard')) setTimeout(() => import('./drops.js?v=1796600755').then((m) => m.watchMyDrops(p.id)).catch(() => {}), 2500);
+  if (p && !document.body.classList.contains('bigboard')) setTimeout(() => import('./drops.js?v=1796601608').then((m) => m.watchMyDrops(p.id)).catch(() => {}), 2500);
   if (p) myBank().then((b) => { const w = el.querySelector('#who-bank'); if (w && b != null) { w.hidden = false; w.title = 'Your bank'; w.innerHTML = `<span class="sr-only">Bank </span>${gp(b)}`; } });
 }
 
@@ -182,6 +182,30 @@ const HAND_SCALE = { 'Caveat': 1.15, 'Nanum Pen Script': 1.3, 'Covered By Your G
 export const handScale = (f) => HAND_SCALE[f] || 1;
 export function handFor(key) { let h = 2166136261; for (const c of String(key)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return HANDS[(h >>> 0) % HANDS.length]; }
 export const loadHand = (f) => (document.fonts?.load ? document.fonts.load(`40px "${f}"`).catch(() => []) : Promise.resolve([]));
+
+// First pick (round one): the host spins, a light runs across the podiums, slows, and lands on the host's
+// random pick (crypto). Every screen derives the same hops from {seats, winner}; timing starts when a screen
+// first sees the spin, like timeLeft().
+const spinSeen = new Map();
+function spinPlan(n, win) {
+  const hops = 4 * n + Math.max(0, win), out = []; let t = 0;
+  for (let i = 0; i <= hops; i++) { out.push({ i: i % n, at: t }); const k = i / hops; t += 60 + 620 * k * k * k; }
+  return out;
+}
+export function spinState(spin) {
+  if (!spin?.seats?.length) return null;
+  if (!spinSeen.has(spin.id)) spinSeen.set(spin.id, Date.now());
+  const plan = spinPlan(spin.seats.length, spin.seats.indexOf(spin.winner)), el = Date.now() - spinSeen.get(spin.id);
+  let h = 0; while (h + 1 < plan.length && plan[h + 1].at <= el) h++;
+  const landed = h === plan.length - 1;
+  return { seat: spin.seats[plan[h].i], hop: h, landed, nextIn: landed ? 0 : plan[h + 1].at - el };
+}
+/** A fair random index 0..n-1 from the browser's crypto source (no modulo bias). */
+export function fairPick(n) {
+  const a = new Uint32Array(1), lim = Math.floor(0x100000000 / n) * n;
+  do crypto.getRandomValues(a); while (a[0] >= lim);
+  return a[0] % n;
+}
 
 export async function loadPlayers(gameId) {
   const cols = 'user_id, seat, score, correct_count, wrong_count, buzz_count, best_reaction_ms, final_correct, profiles(username, avatar_url)';

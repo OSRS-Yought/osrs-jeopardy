@@ -1214,3 +1214,24 @@ body.bigboard .fr-strip .final-card img { max-height: 8vh; }
   font-size: calc(28px * var(--hs, 1)); overflow-wrap: anywhere; }
 .fr-hand.big { font-size: calc(clamp(34px, 6vh, 64px) * var(--hs, 1)); min-height: 14vh; display: flex; align-items: center; justify-content: center; }
 .fr-strip .fr-hand { font-size: calc(20px * var(--hs, 1)); padding: 1vh 8px; }
+
+/* player strips: colours plus a bottom status section (Picking / Answering / Picks first); no floating tags */
+.podium.control { border-color: #fff06a; box-shadow: 0 0 16px rgba(255, 240, 106, .35); }
+.podium.buzzed { border-color: var(--gold); box-shadow: 0 0 20px rgba(245, 189, 31, .5); }
+.podiums { padding-bottom: 10px; }
+.pstatus { position: absolute; left: 50%; bottom: 0; transform: translate(-50%, 55%); z-index: 1; white-space: nowrap;
+  background: #0a1240; border: 2px solid currentColor; border-radius: 6px; padding: 0 9px; line-height: 1.35;
+  font-family: "RuneScape Bold", var(--game-font); font-size: 15px; color: #fff06a; text-shadow: 1px 1px 0 #000; }
+.pstatus.ans, .pstatus.first { color: var(--gold); }
+.pstatus.res { color: #9aa3c9; }
+/* the first-pick spin screen */
+.spin-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 1.5vh; min-height: 22vh; padding: 3vh 2vw; }
+.spin-title { font-family: var(--game-font); color: var(--gold); font-size: clamp(30px, 6vh, 72px); text-shadow: var(--px) var(--px) 0 #000; }
+.spin-sub { font-size: clamp(18px, 3vh, 34px); }
+.spin-sub strong { color: var(--gold); }
+/* host console, Final: a compact clue and judging cards side by side, drawings capped so they fit the panel */
+.clue-screen.final-host { min-height: 0; padding: 14px 18px; }
+.clue-screen.final-host .clue-text { font-size: clamp(16px, 1.6vw, 26px) !important; }
+.run-left .final-grid { margin-top: 12px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.run-left .final-card img { max-height: 22vh; object-fit: contain; }
+.run-left .final-card .ctrl { margin-top: 8px; }

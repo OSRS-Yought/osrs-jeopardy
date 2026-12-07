@@ -3,9 +3,9 @@
 // (read from score changes, so Daily Doubles and the Final reveal react too); the host nods Yes or shakes No.
 // Each character stands behind the prototype's 3D podium (js/podium.js) in its own canvas; the canvases persist
 // between updates, and only the podium screens and lights change.
-import { esc, gp, avatar, CROWN, tierOf, handFor } from './app.js?v=1796600755';
-import { CharView, lookFromRow } from './character.js?v=1796600755';
-import { buildPodium, PODIUM } from './podium.js?v=1796600755';
+import { esc, gp, avatar, CROWN, tierOf, handFor, spinState } from './app.js?v=1796601608';
+import { CharView, lookFromRow } from './character.js?v=1796601608';
+import { buildPodium, PODIUM } from './podium.js?v=1796601608';
 
 const EMOTE = { buzz: 864, right: 862, wrong: 860, yes: 855, no: 856, clap: 865, dance: 866, joy: 2109 };
 const PLACE = ['', '1st', '2nd', '3rd', '4th', '5th', '6th'], PLACE_COLOR = ['', '#ffd84a', '#e6ecf5', '#f0a868', '#fff', '#fff', '#fff'];
@@ -13,7 +13,7 @@ const DEFAULT_LOOK = { body: 0, kits: {}, colors: [], equipped: {}, hides: {} };
 
 export function createStage(el, { sb, hostId, gameId = '' }) {
   const hostHand = hostId ? handFor(gameId + hostId) : null;
-  let built = '', views = new Map(), hostView = null, prevScores = null, prevBuzz = '', hostName = '';
+  let spinCheered = null, built = '', views = new Map(), hostView = null, prevScores = null, prevBuzz = '', hostName = '';
   const looks = new Map();        // user id -> Promise<look>
   const lookOf = (uid) => {
     if (!looks.has(uid)) looks.set(uid, sb.from('characters').select('*').eq('user_id', uid).maybeSingle()
@@ -98,6 +98,7 @@ export function createStage(el, { sb, hostId, gameId = '' }) {
     if (done && !rs.querySelector('.end-title')) rs.insertAdjacentHTML('afterbegin', '<div class="end-title">Final standings</div>');
     if (!done) { clearInterval(endTimer); endTimer = null; }
     const buzz = st.clue?.buzz_seat || null, locked = st.clue?.locked || [];
+    const sp = st.phase === 'spin' ? spinState(st.spin) : null;   // the first-pick chase (play.js re-renders each hop)
     el.querySelector('.rsstage').classList.toggle('someone-buzzed', !!buzz && !locked.includes(buzz) && ['clue', 'answer'].includes(st.phase));
     for (const p of seated) {
       const x = views.get(p.seat); if (!x) continue;
@@ -120,11 +121,17 @@ export function createStage(el, { sb, hostId, gameId = '' }) {
       x.slot.querySelector('.pod-tag').textContent = '';
       const f = flash.get(p.seat), flashing = f && f.until > Date.now() ? f.color : null;
       x.podium.setName(p.name, p.hand); x.podium.setScore(gp(p.score));
-      x.podium.light(p.resigned_at ? false : flashing || (answering || (done && p.seat === st.winner_seat) ? 'gold'
+      x.podium.light(p.resigned_at ? false : sp ? (sp.seat === p.seat ? (sp.landed ? 'gold' : 'pick') : false)
+        : flashing || (answering || (done && p.seat === st.winner_seat) ? 'gold'
         : st.control_seat === p.seat && st.phase === 'board' ? 'pick' : false));
+      // the bottom screen: what's happening (plain lettering), else their crown and tier; their place at the end
+      const status = p.resigned_at ? 'Resigned' : sp ? (sp.landed && sp.seat === p.seat ? 'Picks first' : null)
+        : answering ? 'Answering' : st.control_seat === p.seat && st.phase === 'board' ? 'Picking'
+        : st.control_seat === p.seat && st.phase === 'dd' ? 'Daily Double' : null;
       const card = done && ending?.get(p.user_id);
       const rk = crownMap?.get(p.user_id), rt = ratings?.get(p.user_id);
       x.podium.setLower(card ? { text: PLACE[card.place], color: PLACE_COLOR[card.place] }
+        : status ? { text: status, color: p.resigned_at ? '#9aa3c9' : '#ffd84a', small: true }
         : { crown: CROWN[rk] ? { fill: CROWN[rk][0], stroke: CROWN[rk][2] } : null, tier: rt != null ? tierOf(rt) : null });
       let pc = x.slot.querySelector('.pod-card');
       if (card && !pc) { pc = Object.assign(document.createElement('div'), { className: 'pod-card' }); x.slot.prepend(pc); }
@@ -134,6 +141,7 @@ export function createStage(el, { sb, hostId, gameId = '' }) {
       const fb = x.slot.querySelector('.pod-fb-score'); if (fb) fb.textContent = gp(p.score);
     }
     // emotes: a new buzz, then score changes (right / wrong) with the host's nod or head shake
+    if (sp?.landed && spinCheered !== st.spin.id) { spinCheered = st.spin.id; views.get(sp.seat)?.view?.play(EMOTE.joy); hostView?.play(EMOTE.clap); }
     const bk = buzz ? `${st.clue?.id}|${buzz}` : '';
     if (bk && bk !== prevBuzz) views.get(buzz)?.view?.play(EMOTE.buzz);
     prevBuzz = bk;

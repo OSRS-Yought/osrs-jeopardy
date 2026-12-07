@@ -1,9 +1,9 @@
 // Host console: create a game, seat players, build the board, then run it.
-import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy } from './app.js?v=1796600755';
-import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML, eventHTML, finalHTML } from './render.js?v=1796600755';
-import { info } from './categories.js?v=1796600755';
-import { loadPool, buildGame, buildCustom, fillable, forPlayers } from './builder.js?v=1796600755';
-import { createAudio, mountPanel } from './audio.js?v=1796600755';
+import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy, spinState, fairPick } from './app.js?v=1796601608';
+import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML, eventHTML, finalHTML, spinHTML } from './render.js?v=1796601608';
+import { info } from './categories.js?v=1796601608';
+import { loadPool, buildGame, buildCustom, fillable, forPlayers } from './builder.js?v=1796601608';
+import { createAudio, mountPanel } from './audio.js?v=1796601608';
 
 await header();
 const user = await me();
@@ -101,7 +101,7 @@ let game, st, secrets = null, players = [], pool = null, draft = null, channel =
 const isQM = ['quizmaster', 'admin'].includes(user?.role);
 let source = 'bank', myBoards = null, boardPick = '';
 const isMine = (cid) => String(cid || '').startsWith('qm:');
-let buzzWait = null, buzzTimer = null, finalTimer = null, finalAnswers = [], log = [];
+let spinTimer = null, buzzWait = null, buzzTimer = null, finalTimer = null, finalAnswers = [], log = [];
 const answers = new Map(); // clue id -> clue (with answer) for this game
 const writers = new Map(); // user id -> name, for "Clue by" credits on player-written clues
 
@@ -309,13 +309,19 @@ function previewHTML() {
     <div><strong>Final</strong><p style="margin:6px 0">${esc(draft.final.category)}</p></div></div>`;
 }
 
-async function toggleSeat(userId, on) {
-  const used = new Set(seated().map((p) => p.seat));
-  let seat = null;
-  if (on) { for (let s = 1; s <= 6; s++) if (!used.has(s)) { seat = s; break; } if (!seat) return toast('Six contestants max.', 'bad'); }
-  const { error } = await sb.from('game_players').update({ seat }).eq('game_id', id).eq('user_id', userId);
-  if (error) toast(error.message, 'bad');
-  players = await loadPlayers(id); render();
+// Seating runs one change at a time from fresh data: two quick ticks used to both take seat 1 (Dec 6).
+// The database refuses a taken seat too (patch 022).
+let seatQueue = Promise.resolve();
+function toggleSeat(userId, on) {
+  main.querySelectorAll('[data-seat]').forEach((cb) => { cb.disabled = true; });
+  seatQueue = seatQueue.then(async () => {
+    players = await loadPlayers(id);
+    const used = new Set(seated().map((p) => p.seat));
+    let seat = null;
+    if (on) { for (let s = 1; s <= 6; s++) if (!used.has(s)) { seat = s; break; } if (!seat) return toast('Six contestants max.', 'bad'); }
+    const { error } = await sb.from('game_players').update({ seat }).eq('game_id', id).eq('user_id', userId);
+    if (error) toast(error.message, 'bad');
+  }).catch((e) => toast(e.message, 'bad')).finally(async () => { players = await loadPlayers(id); render(); });
 }
 
 async function startGame() {
@@ -335,8 +341,7 @@ async function startGame() {
   game.status = 'round1';
   await sb.from('game_players').delete().eq('game_id', id).is('seat', null); // lobby watchers who weren't picked
   players = await loadPlayers(id);
-  const first = seated()[Math.floor(Math.random() * seated().length)];
-  await save(roundState(1, first.seat));
+  await save(roundState(1, null));   // who picks first is decided by the spin after the categories
   note('Game started');
 }
 
@@ -362,6 +367,14 @@ function renderRun() {
       <div class="bar-btns">${i < 5 ? `<button class="btn primary" id="nextcat">${i < 0 ? 'Show the first category' : 'Next category'}</button>` : ''}
         <button class="btn ${i >= 5 ? 'primary' : 'ghost'}" id="startround">${i >= 5 ? 'Start the round' : 'Skip to the board'}</button></div>`;
     visual = introHTML(st);
+  } else if (st.phase === 'spin') {
+    const sp = spinState(st.spin), w = sp?.landed ? bySeat(sp.seat) : null;
+    bar = `<div class="bar-info">${!st.spin ? '<span>Who picks first? Spin, and it lands on a random player.</span>'
+        : w ? `<span><strong>${esc(w.name)}</strong> picks first.</span>` : '<span class="muted">Spinning…</span>'}</div>
+      <div class="bar-btns">${!st.spin ? '<button class="btn primary" id="spin">Spin for first pick</button>'
+        : `<button class="btn primary" id="startboard" ${w ? '' : 'disabled'}>Go to the board</button>`}</div>`;
+    visual = spinHTML(st, players) + podiumsHTML(players, st);
+    clearTimeout(spinTimer); if (sp && !sp.landed) spinTimer = setTimeout(render, sp.nextIn + 10);
   } else if (st.phase === 'board') {
     const pk = game.board_pick, who = esc(bySeat(st.control_seat)?.name || 'the player');
     bar = `<div class="bar-info">${pk ? `<span class="pickmsg"><strong>${who}</strong> picked <strong>${esc(st.categories[pk.col])}</strong> for <strong>${gp(st.values[pk.row])}</strong>. Click it to open it.</span>`
@@ -374,6 +387,8 @@ function renderRun() {
       <div class="bar-btns">${st.round === 1 ? '<button class="btn primary" id="r2">Start round two</button>' : '<button class="btn primary" id="fin">Go to the Final</button>'}</div>`;
     visual = boardHTML(st);
   } else if (st.phase?.startsWith('final') || st.phase === 'done' || st.phase === 'tiebreak') { ({ bar, visual } = finalControls()); scroll = true; }
+  const keep = { vis: main.querySelector('.visual')?.scrollTop || 0, page: window.scrollY,
+    open: [...main.querySelectorAll('details[open]')].map((d) => d.id || d.querySelector('summary')?.textContent) };
   main.innerHTML = `<div class="run-head"><h1>${esc(game.title || 'Game')}${game.is_test ? ' <span class="testtag">TEST</span>' : ''}</h1>
       <span class="muted">${st.phase === 'done' ? 'Finished' : String(st.phase || '').startsWith('final') || st.phase === 'tiebreak' ? 'Final' : st.round === 2 ? 'Round two' : 'Round one'}</span></div>
     <div class="run-grid"><div class="run-left"><div class="bar">${bar}</div><div class="visual${scroll ? ' scroll' : ''}">${visual}</div></div>
@@ -381,8 +396,17 @@ function renderRun() {
       <div id="side-snd"></div>${dangerHTML()}</div></div>`;
   $('side-snd').appendChild(sndEl);
   fitClues(main);
+  // a redraw within the same step keeps where you'd scrolled to; a new step starts at the top
+  const stepKey = st.phase + '|' + (st.clue?.id || '') + '|' + (st.final?.reveal?.length ?? '');
+  if (stepKey === lastStepKey) {
+    const v = main.querySelector('.visual'); if (v) v.scrollTop = keep.vis;
+    window.scrollTo(0, keep.page);
+    main.querySelectorAll('details').forEach((d) => { if (keep.open.includes(d.id || d.querySelector('summary')?.textContent)) d.open = true; });
+  }
+  lastStepKey = stepKey;
   wire();
 }
+let lastStepKey = '';
 
 function clueControls(c) {
   const cl = st.clue;
@@ -437,7 +461,16 @@ function scorePanel() {
 function wire() {
   main.querySelectorAll('button.cell').forEach((b) => b.addEventListener('click', () => pickCell(+b.dataset.col, +b.dataset.row)));
   $('nextcat')?.addEventListener('click', () => save({ intro: { ...st.intro, i: st.intro.i + 1 } }));
-  $('startround')?.addEventListener('click', () => { audio.fx('pick'); save({ phase: 'board', intro: null }); });
+  $('startround')?.addEventListener('click', () => {
+    if (st.round === 1 && st.control_seat == null) return save({ phase: 'spin', intro: null, spin: null });
+    audio.fx('pick'); save({ phase: 'board', intro: null }); });
+  $('spin')?.addEventListener('click', (e) => {
+    e.currentTarget.disabled = true;
+    const seats = active().map((p) => p.seat).sort((a, b) => a - b);
+    const winner = seats[fairPick(seats.length)];
+    save({ spin: { id: Date.now().toString(36), seats, winner }, control_seat: winner });
+  });
+  $('startboard')?.addEventListener('click', () => { audio.fx('pick'); save({ phase: 'board', spin: null }); });
   $('endround')?.addEventListener('click', () => confirm('End this round now?') && endRound());
   $('r2')?.addEventListener('click', startRound2);
   $('fin')?.addEventListener('click', startFinal);
@@ -660,8 +693,9 @@ async function pollFinal() {
   clearInterval(finalTimer);
   const tick = async () => {
     const { data } = await sb.rpc('host_final_answers', { p_game: id });
+    const changed = JSON.stringify(data || []) !== JSON.stringify(finalAnswers);
     finalAnswers = data || [];
-    if (st.phase?.startsWith('final')) render();
+    if (changed && st.phase?.startsWith('final')) render();
   };
   await tick();
   finalTimer = setInterval(tick, 2000);

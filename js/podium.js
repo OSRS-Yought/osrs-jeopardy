@@ -3,7 +3,7 @@
 // (score, the name in handwriting, a blank lower screen), a glass counter with a silver edge and a lit base.
 // Buzzing in turns the bars and base gold and brings a warm light up on the front.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js';
-import { handScale, loadHand } from './app.js?v=1796600755';
+import { handScale, loadHand } from './app.js?v=1796601608';
 
 export const PODIUM = { W: 150, H: 84, D: 54, B: 8, TOP: 8 + 84 + 3.5 };   // game units, like the character
 
@@ -57,8 +57,8 @@ export function buildPodium({ host = false } = {}) {
   // the lower screen: the player's hiscores crown and tier badge during a game; their place at the end
   const lower = screenTexture(512, 144, (x, w, h, what = {}) => { blueScreen(x, w, h);
     x.textAlign = 'center'; x.textBaseline = 'middle';
-    if (what.text) {
-      fitFont(x, what.text, '800 {}px "Arial Black", Arial, sans-serif', 80, w - 40);
+    if (what.text) {   // plain lettering in the site's RuneScape font (names above are the handwriting)
+      fitFont(x, what.text, '{}px "RuneScape Bold", "Arial Black", Arial, sans-serif', what.small ? 64 : 84, w - 48);
       x.fillStyle = '#000'; x.fillText(what.text, w / 2 + 5, h / 2 + 7); x.fillStyle = what.color || '#fff'; x.fillText(what.text, w / 2, h / 2 + 2);
       return;
     }
@@ -110,6 +110,8 @@ export function buildPodium({ host = false } = {}) {
     setName: (t, hand) => {   // the font downloads on first use: draw with the fallback, then again once it's in
       const ok = !hand || !document.fonts?.check || document.fonts.check(`40px "${hand}"`);
       name.redraw(t, hand, ok); if (!ok) loadHand(hand).then(() => name.redraw(t, hand, true)); },
-    setLower: (what) => lower.redraw(what || {}),
+    setLower: (what) => {
+      const ok = !what?.text || !document.fonts?.check || document.fonts.check('40px "RuneScape Bold"');
+      lower.redraw({ ...(what || {}), ok }); if (!ok) loadHand('RuneScape Bold').then(() => lower.redraw({ ...what, ok: true })); },
   };
 }

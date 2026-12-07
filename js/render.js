@@ -1,5 +1,5 @@
 // Draws the public game state. Shared by the contestant page, the big board and the host console.
-import { esc, gp, handScale, avatar, timeLeft, crown, TIERS, tierBadge, tierOf, STAKES, stakeOf, rankedPayouts, UNRANKED_WIN, UNRANKED_PLAY } from './app.js?v=1796600755';
+import { esc, gp, handScale, spinState, avatar, timeLeft, crown, TIERS, tierBadge, tierOf, STAKES, stakeOf, rankedPayouts, UNRANKED_WIN, UNRANKED_PLAY } from './app.js?v=1796601608';
 
 // pick: the square the player in control locked in ({ col, row }, from games.board_pick); pickable: this is that
 // player's own board, so squares are buttons (data-pcol); pending: their first click, waiting for the second.
@@ -29,20 +29,33 @@ export function boardHTML(st, { clickable = false, ddMarks = [], pick = null, pi
 export function podiumsHTML(players, st, { crownMap = null, links = false, ratings = null, portraits = null } = {}) {
   const seated = players.filter((p) => p.seat).sort((a, b) => a.seat - b.seat);
   const locked = st.clue?.locked || [];
+  const sp = st.phase === 'spin' ? spinState(st.spin) : null;
   return `<div class="podiums">${seated.map((p) => {
     const cls = ['podium'];
-    if (st.control_seat === p.seat && (st.phase === 'board')) cls.push('control');
-    if (st.clue?.buzz_seat === p.seat) cls.push('buzzed');
+    const answering = st.clue?.buzz_seat === p.seat && !locked.includes(p.seat) && ['clue', 'answer'].includes(st.phase);
+    const picking = sp ? sp.seat === p.seat && !sp.landed : st.control_seat === p.seat && st.phase === 'board';
+    const first = sp?.landed && sp.seat === p.seat;
+    if (picking) cls.push('control');
+    if (answering || first) cls.push('buzzed');
     if (locked.includes(p.seat)) cls.push('locked');
     if (p.resigned_at) cls.push('resigned');
-    const tag = p.resigned_at ? '<span class="ctl-tag res-tag">Resigned</span>' : st.control_seat === p.seat && st.phase === 'board' ? '<span class="ctl-tag">Picking</span>' : st.clue?.buzz_seat === p.seat ? '<span class="ctl-tag" style="background:var(--ok)">Answering</span>' : '';
+    // the podium's bottom section says what's happening (plain lettering; names are the handwriting)
+    const status = p.resigned_at ? ['res', 'Resigned'] : first ? ['first', 'Picks first'] : answering ? ['ans', 'Answering']
+      : picking && !sp ? ['pick', 'Picking'] : st.phase === 'dd' && st.control_seat === p.seat ? ['ans', 'Daily Double'] : null;
     const r = crownMap?.get(p.user_id);
     const rt = ratings?.get(p.user_id), t = rt != null ? tierOf(rt) : null;
     const pic = portraits?.get(p.user_id);
     const nm = `${pic ? `<img class="pchar" src="${pic}" alt="" width="40" height="40">` : avatar(p.avatar_url, p.name, 24)}<span>${esc(p.name)}</span>${r ? crown(r, 20) : ''}${t ? tierBadge(t, { size: 15 }) : ''}`;
-    return `<div class="${cls.join(' ')}">${tag}<div class="pname">${links ? `<a class="plink" href="profile.html?id=${esc(p.user_id)}" target="_blank" rel="noopener">${nm}</a>` : nm}</div>
-      <div class="score${p.score < 0 ? ' neg' : ''}">${gp(p.score)}</div></div>`;
+    return `<div class="${cls.join(' ')}"><div class="pname">${links ? `<a class="plink" href="profile.html?id=${esc(p.user_id)}" target="_blank" rel="noopener">${nm}</a>` : nm}</div>
+      <div class="score${p.score < 0 ? ' neg' : ''}">${gp(p.score)}</div>${status ? `<div class="pstatus ${status[0]}">${status[1]}</div>` : ''}</div>`;
   }).join('')}</div>`;
+}
+
+/** Round one's first pick: the host spins and a light lands on a random player (the podiums do the chase). */
+export function spinHTML(st, players) {
+  const sp = spinState(st.spin), who = sp?.landed ? players.find((p) => p.seat === sp.seat) : null;
+  return `<div class="spin-screen"><div class="spin-title">Who picks first?</div>
+    <div class="spin-sub">${!st.spin ? 'The host spins, and it lands on a random player.' : who ? `<strong>${esc(who.name)}</strong> picks first!` : 'Spinning…'}</div></div>`;
 }
 
 export function timerHTML(st) {
@@ -126,6 +139,7 @@ export function statusLine(st, players) {
     case 'lobby': return 'Waiting for the host to start.';
     case 'intro': return 'Meet the categories.';
     case 'board': return ctl ? `${ctl.name} picks the next clue.` : 'Pick a clue.';
+    case 'spin': { const sp = spinState(st.spin), w = sp?.landed && players.find((p) => p.seat === sp.seat); return w ? `${w.name} picks first.` : st.spin ? 'Spinning for first pick…' : 'Who picks first? The host is about to spin.'; }
     case 'round_end': return st.round === 1 ? 'End of round one.' : 'End of round two. Final coming up.';
     case 'done': return 'Game over.';
     default: return '';
