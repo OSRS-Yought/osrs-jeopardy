@@ -1,5 +1,5 @@
 // Draws the public game state. Shared by the contestant page, the big board and the host console.
-import { esc, gp, handScale, spinState, isWinner, avatar, timeLeft, crown, TIERS, tierBadge, tierOf, STAKES, stakeOf, rankedPayouts, UNRANKED_WIN, UNRANKED_PLAY } from './app.js?v=1796664854';
+import { esc, gp, handScale, spinState, isWinner, avatar, timeLeft, crown, TIERS, tierBadge, tierOf, STAKES, stakeOf, rankedPayouts, UNRANKED_WIN, UNRANKED_PLAY } from './app.js?v=1796665003';
 
 // pick: the square the player in control locked in ({ col, row }, from games.board_pick); pickable: this is that
 // player's own board, so squares are buttons (data-pcol); pending: their first click, waiting for the second.
@@ -165,7 +165,11 @@ export function introHTML(st) {
 // A category name that won't fit its column (one long word like ABBREVIATIONS can't wrap) gets the largest size that does.
 function fitCat(el) {
   el.style.fontSize = '';
-  const fits = () => el.scrollWidth <= el.clientWidth - 4;   // a little air so the letters' shadow clears the edge
+  // the text's own width against the room inside the padding (scrollWidth never drops below clientWidth, so it can't
+  // be compared with a margin); a little air so the letters' shadow clears the edge
+  const cs = getComputedStyle(el), room = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 4;
+  const range = document.createRange(); range.selectNodeContents(el);
+  const fits = () => range.getBoundingClientRect().width <= room;
   if (!el.clientWidth || fits()) return;
   const base = parseFloat(getComputedStyle(el).fontSize);
   let lo = 0.4, hi = 1;

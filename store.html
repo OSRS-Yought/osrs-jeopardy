@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796664854">
+<link rel="stylesheet" href="css/style.css?v=1796665003">
 <title>OSRS Jeopardy · Store</title>
 </head>
 <body>
@@ -16,7 +16,7 @@
 <main class="wrap" style="padding-top:12px;padding-bottom:6px" id="main"><p class="muted">Loading…</p></main>
 <footer class="wrap credit muted">Item pictures from the <a href="https://oldschool.runescape.wiki/">Old School RuneScape Wiki</a>. Created using intellectual property belonging to Jagex Limited under the terms of Jagex's Fan Content Policy. This content is not endorsed by or affiliated with Jagex.</footer>
 <script type="module">
-import { sb, header, me, esc, gp, toast, signIn, myBank } from './js/app.js?v=1796664854';
+import { sb, header, me, esc, gp, toast, signIn, myBank } from './js/app.js?v=1796665003';
 await header();
 const main = document.getElementById('main');
 const user = await me();
@@ -137,7 +137,7 @@ async function run() {
   let view = null, baseLook = null, lookFromRow = null;
   (async () => {
     try {
-      const m = await import('./js/character.js?v=1796664854');
+      const m = await import('./js/character.js?v=1796665003');
       lookFromRow = m.lookFromRow;
       baseLook = myChar ? await lookFromRow(sb, myChar) : { body: 0, kits: {}, colors: [], equipped: {}, hides: {} };
       const box = $('trystage'), r = box.getBoundingClientRect(), cv = document.createElement('canvas');
