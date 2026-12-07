@@ -1,6 +1,6 @@
 // Shared helpers: Supabase client, sign-in, header, formatting.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796614448';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796615703';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
@@ -145,7 +145,7 @@ export async function header() {
   el.querySelector('#signout')?.addEventListener('click', signOut);
   // collection log pop-ups for your own drops (not on the stream view, which shows everyone's for its game)
   // started a moment after the page loads, so its live connection never competes with the page's own first requests
-  if (p && !document.body.classList.contains('bigboard')) setTimeout(() => import('./drops.js?v=1796614448').then((m) => m.watchMyDrops(p.id)).catch(() => {}), 2500);
+  if (p && !document.body.classList.contains('bigboard')) setTimeout(() => import('./drops.js?v=1796615703').then((m) => m.watchMyDrops(p.id)).catch(() => {}), 2500);
   if (p) myBank().then((b) => { const w = el.querySelector('#who-bank'); if (w && b != null) { w.hidden = false; w.title = 'Your bank'; w.innerHTML = `<span class="sr-only">Bank </span>${gp(b)}`; } });
 }
 
@@ -232,7 +232,8 @@ export const isWinner = (st, seat) => seat != null && (seat === st?.winner_seat 
 const XP_TABLE = (() => { const t = [0, 0]; let pts = 0; for (let l = 1; l < 99; l++) { pts += Math.floor(l + 300 * 2 ** (l / 7)); t[l + 1] = Math.floor(pts / 4); } return t; })();
 export const levelFor = (xp) => { let l = 1; while (l < 99 && xp >= XP_TABLE[l + 1]) l++; return l; };
 export const xpForLevel = (lvl) => XP_TABLE[Math.max(1, Math.min(99, lvl))];
-export const SKILLS = { woodcutting: 'Woodcutting', mining: 'Mining', fishing: 'Fishing', hunter: 'Hunter', thieving: 'Thieving' };
+export const SKILLS = { woodcutting: 'Woodcutting', mining: 'Mining', fishing: 'Fishing', hunter: 'Hunter', thieving: 'Thieving', runecraft: 'Runecraft',
+  herblore: 'Herblore', smithing: 'Smithing', cooking: 'Cooking', prayer: 'Prayer', crafting: 'Crafting', firemaking: 'Firemaking', fletching: 'Fletching', construction: 'Construction' };
 
 export async function loadPlayers(gameId) {
   const cols = 'user_id, seat, score, correct_count, wrong_count, buzz_count, best_reaction_ms, final_correct, profiles(username, avatar_url)';

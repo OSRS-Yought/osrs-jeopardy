@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796614448">
+<link rel="stylesheet" href="css/style.css?v=1796615703">
 <title>OSRS Jeopardy · Store</title>
 </head>
 <body>
@@ -16,10 +16,16 @@
 <main class="wrap" style="padding-top:12px;padding-bottom:6px" id="main"><p class="muted">Loading…</p></main>
 <footer class="wrap credit muted">Item pictures from the <a href="https://oldschool.runescape.wiki/">Old School RuneScape Wiki</a>. Created using intellectual property belonging to Jagex Limited under the terms of Jagex's Fan Content Policy. This content is not endorsed by or affiliated with Jagex.</footer>
 <script type="module">
-import { sb, header, me, esc, gp, toast, signIn, myBank } from './js/app.js?v=1796614448';
+import { sb, header, me, esc, gp, toast, signIn, myBank, levelFor, SKILLS } from './js/app.js?v=1796615703';
 await header();
 const main = document.getElementById('main');
 const user = await me();
+// skill capes and hoods need a 99 in that skill (patch 035): the buyer's levels from viewer skilling
+const CAPE = { woodcutting: 'woodcutting', mining: 'mining', fishing: 'fishing', hunter: 'hunter', thieving: 'thieving', runecraft: 'runecraft', herblore: 'herblore',
+  smithing: 'smithing', cooking: 'cooking', prayer: 'prayer', crafting: 'crafting', firemaking: 'firemaking', fletching: 'fletching', construct: 'construction' };
+const capeSkill = (id) => { const m = /^(\w+)-(cape|hood)(-t)?$/.exec(id); return m ? CAPE[m[1]] || null : null; };
+let myXp = {};
+if (user) sb.rpc('skill_stats', { p_user: user.id }).then(({ data }) => { myXp = data?.xp || {}; });
 
 // the store only shows once patch 010 is on the database
 const probe = await sb.from('store_kits').select('id', { count: 'exact', head: true });
@@ -182,6 +188,8 @@ async function run() {
     else if (kit) action = `<button class="rsbtn buy" data-act="buykit" ${bank != null && bank < r.price ? 'disabled' : ''}>Buy for ${gp(r.price)}</button>`;
     else if (o?.how === 'bought') action = `<button class="rsbtn" data-act="sell">Sell for ${gp(r.sell)}</button>`;
     else if (o) action = '<span class="rsnote">Earned. Yours to keep.</span>';
+    else if (r.kind === 'buy' && capeSkill(r.id) && levelFor(Number(myXp[capeSkill(r.id)]) || 0) < 99)
+      action = `<span class="rsnote">Needs 99 ${SKILLS[capeSkill(r.id)]} (you're level ${levelFor(Number(myXp[capeSkill(r.id)]) || 0)}). Train it by skilling while you watch games.</span>`;
     else if (r.kind === 'buy') action = `<button class="rsbtn buy" data-act="buy" ${bank != null && bank < r.price ? 'disabled' : ''}>Buy for ${gp(r.price)}</button>`;
     const short = user && !o && r.price != null && bank != null && bank < r.price ? `<p class="rsnote" style="margin:0">You need ${gp(r.price - bank)} more.</p>` : '';
     body.innerHTML = `<div class="tryhead">${icon(r.id, r.name)}<div><h2>${esc(r.name)}</h2><span class="rsnote">${kit ? 'Cosmetic kit' : esc(slotName(r.slot))}${o ? ' · <span class="ownd">Owned</span>' : ''}</span></div></div>

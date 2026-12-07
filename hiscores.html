@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796614448">
+<link rel="stylesheet" href="css/style.css?v=1796615703">
 <title>OSRS Jeopardy · Hiscores</title>
 <meta name="description" content="Jeopardy-style trivia about Old School RuneScape. Join a game, buzz in, climb the hiscores.">
 <meta property="og:title" content="OSRS Jeopardy">
@@ -36,7 +36,7 @@
 </main>
 <script type="module">
 // Hiscores: every finished (non-test) game's board score, wins, tier, steals, collection log, and the season's race
-import { sb, header, gp, esc, crowns, nameLink, tierOf, tierBadge, TIERS, fmtDate, levelFor } from './js/app.js?v=1796614448';
+import { sb, header, gp, esc, crowns, nameLink, tierOf, tierBadge, TIERS, fmtDate, levelFor, SKILLS } from './js/app.js?v=1796615703';
 await header();
 const { data: rows } = await sb.from('hiscores').select('*');
 // Ratings (patch 008): Easy to Grandmaster. Missing until the patch is on the database.
@@ -73,7 +73,7 @@ const row = (r, i) => `<tr class="${i < 3 ? 'rank-' + (i + 1) : ''}">
     <td class="num">${gp(r.lifetime_gp)}</td><td class="num opt">${gp(r.best_game_gp)}</td><td class="num opt">${r.games_played}</td>
     <td class="num">${r.wins}</td><td class="num opt">${r.steals}</td><td class="num opt">${r.clog}</td><td class="num opt">${r.correct} / ${r.wrong}</td>
     <td class="num opt">${r.fastest_buzz_ms != null ? r.fastest_buzz_ms + ' ms' : '–'}</td></tr>`;
-let sortKey = 'lifetime_gp';
+let sortKey = 'lifetime_gp', skillPick = 'total';
 function draw() {
   const t = document.getElementById('hstable');
   if (sortKey === 'season') {
@@ -95,14 +95,20 @@ function draw() {
         || '<tr><td colspan="8" class="muted">Nobody has finished a daily board yet.</td></tr>'}</tbody>`;
     return;
   }
-  if (sortKey === 'skills') {
-    const lv = (x) => levelFor(Number(x) || 0), sk = (k, r) => `<td class="num"><span class="hs-skill"><img src="img/skill/icon_${k}.png" alt="">${lv(r[k])}</span></td>`;
-    const list = (skills || []).map((r) => ({ ...r, tl: lv(r.woodcutting) + lv(r.mining) + lv(r.fishing) + lv(r.hunter) + lv(r.thieving) })).sort((a, b) => b.tl - a.tl || b.total - a.total);
-    t.innerHTML = `<caption class="season-cap">Skilling while watching games: trees, rocks, fishing spots, implings, stalls and shooting stars. Ranked by total level, then XP.</caption>
-      <thead><tr><th class="num">#</th><th>Player</th><th class="num">Total level</th><th class="num">Woodcutting</th><th class="num">Mining</th><th class="num">Fishing</th><th class="num">Hunter</th><th class="num">Thieving</th><th class="num opt">Total XP</th><th class="num opt">Gathered</th></tr></thead>
-      <tbody>${list.map((r, i) => `<tr class="${i < 3 ? 'rank-' + (i + 1) : ''}"><td class="num">${i + 1}</td><td>${nameLink(r.user_id, r.username, crownMap, { av: r.avatar_url || '', size: 24 })}</td>
-        <td class="num">${r.tl}</td>${sk('woodcutting', r)}${sk('mining', r)}${sk('fishing', r)}${sk('hunter', r)}${sk('thieving', r)}<td class="num opt">${Number(r.total).toLocaleString()}</td><td class="num opt">${Number(r.nodes).toLocaleString()}</td></tr>`).join('')
-        || '<tr><td colspan="10" class="muted">Nobody has gathered anything yet. Trees and rocks turn up for people watching a live game.</td></tr>'}</tbody>`;
+  if (sortKey === 'skills') {   // patch 035: total level by default, or one skill picked from the list (like the game's hiscores)
+    const lv = (x) => levelFor(Number(x) || 0), keys = Object.keys(SKILLS);
+    const one = skillPick !== 'total' && SKILLS[skillPick] ? skillPick : null;
+    const rows = (skills || []).map((r) => ({ ...r, tl: keys.reduce((t, k) => t + lv(r.xp?.[k]), 0), sx: Number(r.xp?.[one] || 0) }))
+      .filter((r) => !one || r.sx > 0)
+      .sort((a, b) => (one ? b.sx - a.sx : b.tl - a.tl || b.total - a.total));
+    const pick = `<label class="skill-pick">Rank by <select id="skillpick"><option value="total">Total level</option>${keys.map((k) => `<option value="${k}"${k === one ? ' selected' : ''}>${SKILLS[k]}</option>`).join('')}</select></label>`;
+    t.innerHTML = `<caption class="season-cap">Skilling while watching games (14 skills). ${pick}</caption>
+      <thead><tr><th class="num">#</th><th>Player</th>${one ? `<th class="num"><span class="hs-skill"><img src="img/skill/icon_${one}.png" alt="">Level</span></th><th class="num">XP</th>`
+        : '<th class="num">Total level</th><th class="num">Total XP</th><th class="num opt">Gathered</th>'}</tr></thead>
+      <tbody>${rows.map((r, i) => `<tr class="${i < 3 ? 'rank-' + (i + 1) : ''}"><td class="num">${i + 1}</td><td>${nameLink(r.user_id, r.username, crownMap, { av: r.avatar_url || '', size: 24 })}</td>
+        ${one ? `<td class="num">${lv(r.sx)}</td><td class="num">${r.sx.toLocaleString()}</td>` : `<td class="num">${r.tl}</td><td class="num">${Number(r.total).toLocaleString()}</td><td class="num opt">${Number(r.nodes).toLocaleString()}</td>`}</tr>`).join('')
+        || '<tr><td colspan="5" class="muted">Nobody yet. Skilling turns up for people watching a live game.</td></tr>'}</tbody>`;
+    t.querySelector('#skillpick').addEventListener('change', (e) => { skillPick = e.target.value; draw(); });
     return;
   }
   const list = (rows || []).slice().sort((a, b) => (b[sortKey] ?? -1e9) - (a[sortKey] ?? -1e9));

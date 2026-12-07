@@ -1427,3 +1427,12 @@ body.bigboard .fr-strip .final-card img { max-height: 8vh; }
 .find-res a:hover, .find-res a:focus-visible { background: var(--board); }
 .find-res p { margin: 4px 2px; }
 @media (max-width: 700px) { .find-menu .menu-pop { position: fixed; left: 8px; right: 8px; top: 58px; min-width: 0; } }
+/* production skills (patch 035): an overlay on the anvil / range, sizes per kind */
+.skill-node .skill-ovl { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); height: 40px; width: auto; image-rendering: pixelated; pointer-events: none; }
+.skill-node.range .skill-ovl { top: 8%; }
+.skill-node.potion img:first-child, .skill-node.bow img:first-child { height: 96px; }
+.skill-node.bones img:first-child, .skill-node.gem img:first-child, .skill-node.logs img:first-child, .skill-node.plank img:first-child { height: 70px; }
+.skill-node.anvil img:first-child, .skill-node.range img:first-child { height: 96px; }
+.skill-node.altar img:first-child { height: 116px; }
+@media (max-width: 700px) { .skill-node .skill-ovl { height: 28px; } .skill-node.potion img:first-child, .skill-node.anvil img:first-child, .skill-node.range img:first-child { height: 70px; } }
+.skill-pick { margin-left: 8px; font-weight: 600; } .skill-pick select { margin-left: 6px; }

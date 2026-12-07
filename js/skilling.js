@@ -4,14 +4,14 @@
 // The database decides everything (whether something spawns, what, the catch, the gap between tries, the window,
 // the daily cap, pets); this only asks now and then and shows what it's told. A star is the AFK one: one click and
 // it's mined layer by layer on its own. Never on the stream view, never for seated players or the host (play.js).
-import { gp, myBank, levelFor, SKILLS } from './app.js?v=1796614448';
+import { gp, myBank, levelFor, SKILLS } from './app.js?v=1796615703';
 
 const TREES = { tree: 'logs', oak: 'oak logs', willow: 'willow logs', maple: 'maple logs', yew: 'yew logs', magic: 'magic logs' };
 const ROCKS = { copper: 'copper', tin: 'tin', iron: 'iron', coal: 'coal', mithril: 'mithril', adamantite: 'adamantite', runite: 'runite' };
 const NAMES = { tree: 'Tree', oak: 'Oak tree', willow: 'Willow tree', maple: 'Maple tree', yew: 'Yew tree', magic: 'Magic tree',
   copper: 'Copper rocks', tin: 'Tin rocks', iron: 'Iron rocks', coal: 'Coal rocks', mithril: 'Mithril rocks', adamantite: 'Adamantite rocks',
   runite: 'Runite rocks', fishing: 'Fishing spot', star: 'Crashed star' };
-const PETS = { beaver: 'Beaver', rock_golem: 'Rock golem', heron: 'Heron', baby_chinchompa: 'Baby chinchompa', rocky: 'Rocky' };
+const PETS = { beaver: 'Beaver', rock_golem: 'Rock golem', heron: 'Heron', baby_chinchompa: 'Baby chinchompa', rocky: 'Rocky', rift_guardian: 'Rift guardian', phoenix: 'Phoenix' };
 // Hunter (implings) and Thieving (stalls), patch 031
 const IMPS = ['baby', 'young', 'gourmet', 'earth', 'essence', 'eclectic', 'nature', 'magpie', 'ninja', 'dragon', 'lucky'];
 IMPS.forEach((k) => { NAMES['imp_' + k] = k[0].toUpperCase() + k.slice(1) + ' impling'; });
@@ -22,6 +22,34 @@ Object.entries(STALLS).forEach(([k, [n]]) => { NAMES['stall_' + k] = n; });
 // the picture that floats up with the coins
 const lootPic = (node, item) => (node.startsWith('imp_') ? `img/skill/jar_${node.slice(4)}.png` : node.startsWith('stall_') ? `img/skill/loot_${STALLS[node.slice(6)][2]}.png`
   : item ? `img/skill/raw_${item}.png` : null);
+// the nine production skills (patch 035): name, verb, picture, an overlay (the bar on the anvil, the fish on the range),
+// how many clicks, the game's message and what floats up with the coins
+const cap = (w) => w[0].toUpperCase() + w.slice(1);
+const an = (w) => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w;
+const POTS = { attack: 'attack potion', strength: 'strength potion', defence: 'defence potion', prayer: 'prayer potion', super_attack: 'super attack potion',
+  super_strength: 'super strength potion', super_restore: 'super restore potion', super_defence: 'super defence potion', ranging: 'ranging potion',
+  magic: 'magic potion', sara_brew: 'Saradomin brew', super_combat: 'super combat potion' };
+const BONES = { bones: 'Bones', big: 'Big bones', babydragon: 'Babydragon bones', dragon: 'Dragon bones', wyvern: 'Wyvern bones', dagannoth: 'Dagannoth bones', superior: 'Superior dragon bones' };
+const LOGN = { logs: 'Logs', oak: 'Oak logs', willow: 'Willow logs', maple: 'Maple logs', yew: 'Yew logs', magic: 'Magic logs' };
+const BOWN = { normal: 'Longbow', oak: 'Oak longbow', willow: 'Willow longbow', maple: 'Maple longbow', yew: 'Yew longbow', magic: 'Magic longbow' };
+const BUILDS = { crude_chair: ['crude wooden chair', 'plank'], bookcase: ['wooden bookcase', 'plank'], oak_chair: ['oak chair', 'oak'], oak_table: ['oak dining table', 'oak'],
+  oak_larder: ['oak larder', 'oak'], mahogany_table: ['mahogany table', 'mahogany'] };
+const METAL = { bronze: 'bronze', iron: 'iron', steel: 'steel', mithril: 'mithril', adamant: 'adamantite', rune: 'runite' };
+function meta(node) {
+  const [pre, ...rest] = node.split('_'), k = rest.join('_');
+  if (pre === 'rc') return { kind: 'altar', name: `${cap(k)} altar`, verb: 'craft runes', pic: node, ok: `You bind the temple's power into ${k} runes.`, loot: `rune_${k}.png`, snd: 'pick' };
+  if (pre === 'herb') return { kind: 'potion', name: cap(POTS[k]), verb: 'mix it', pic: node, ok: `You mix the ingredients into ${an(POTS[k])}.`, loot: `pot_${k}.png`, snd: 'pick' };
+  if (pre === 'smith') return { kind: 'anvil', name: `${cap(METAL[k])} bar on an anvil`, verb: 'hammer it (3 times)', pic: 'anvil', ovl: `bar_${k}.png`, clicks: 3,
+    ok: `You hammer the ${METAL[k] === 'adamantite' ? 'adamant' : METAL[k] === 'runite' ? 'rune' : METAL[k]} and make a platebody.`, loot: `plate_${k}.png`, snd: 'mine' };
+  if (pre === 'cook') return { kind: 'range', name: `Raw ${k} by a range`, verb: 'cook it', pic: 'range', ovl: `raw_${k}.png`, ok: `You successfully cook ${k === 'shrimps' ? 'some shrimps' : an(k)}.`,
+    bad: `You accidentally burn the ${k}.`, loot: `cooked_${k}.png`, badLoot: 'burnt_fish.png', snd: 'pick' };
+  if (pre === 'bones') return { kind: 'bones', name: BONES[k], verb: 'bury them', pic: node, ok: 'You dig a hole in the ground... You bury the bones.', snd: 'pick' };
+  if (pre === 'gem') { const g = k.replace('_', ' '); return { kind: 'gem', name: `Uncut ${g}`, verb: 'cut it', pic: node, ok: `You cut the ${g}.`, bad: `You mis-hit the chisel and smash the ${g} to pieces!`, loot: `cut_${k}.png`, badLoot: 'crushed_gem.png', snd: 'pick' }; }
+  if (pre === 'fm') return { kind: 'logs', name: LOGN[k], verb: 'light them', pic: node, ok: 'The fire catches and the logs begin to burn.', after: 'fire', snd: 'pick' };
+  if (pre === 'fletch') return { kind: 'bow', name: `${BOWN[k]} (u)`, verb: 'string it', pic: node, ok: 'You add a string to the bow.', loot: `bow_${k}.png`, snd: 'pick' };
+  if (pre === 'con') { const [b, m] = BUILDS[k]; return { kind: 'plank', name: `${cap(m === 'plank' ? 'plank' : m + ' plank')}s`, verb: `build ${an(b)}`, pic: `con_${m}`, ok: `You build ${an(b)}.`, loot: `build_${k}.png`, snd: 'pick' }; }
+  return null;
+}
 const kindOf = (node) => (node in TREES ? 'tree' : node === 'fishing' ? 'fish' : node === 'star' ? 'star' : node.startsWith('imp_') ? 'imp' : node.startsWith('stall_') ? 'stall' : 'rock');
 const catchLine = (fish) => (fish === 'shrimps' ? 'You catch some shrimps.' : fish === 'anglerfish' ? 'You catch an anglerfish.' : `You catch a ${fish}.`);
 const coins = (n) => (n >= 10000 ? '10000' : n >= 1000 ? '1000' : '250');
@@ -46,12 +74,14 @@ export function createSkilling({ sb, gameId, onSound = () => {} }) {
     if (cr && !cr.dataset.skill) { cr.dataset.skill = '1'; cr.insertAdjacentHTML('afterbegin', 'Skilling pictures from the <a href="https://oldschool.runescape.wiki/">Old School RuneScape Wiki</a>. '); }
   }
   function show(s) {
-    const kind = kindOf(s.node), el = document.createElement('button');
-    const pic = kind === 'star' ? `star${s.size || 6}` : s.node;
+    const M = meta(s.node), kind = M ? M.kind : kindOf(s.node), el = document.createElement('button');
+    const pic = M ? M.pic : kind === 'star' ? `star${s.size || 6}` : s.node;
     el.type = 'button'; el.className = 'skill-node ' + kind;
-    const verb = kind === 'tree' ? 'chop it' : kind === 'fish' ? 'fish here' : kind === 'imp' ? 'catch it' : kind === 'stall' ? 'steal from it' : 'mine it';
-    el.setAttribute('aria-label', `${NAMES[s.node]}: click to ${verb}`); el.title = `${NAMES[s.node]}: click to ${verb}`;
-    el.innerHTML = `<img src="img/skill/${pic}.webp" alt="" draggable="false">`;
+    const verb = M ? M.verb : kind === 'tree' ? 'chop it' : kind === 'fish' ? 'fish here' : kind === 'imp' ? 'catch it' : kind === 'stall' ? 'steal from it' : 'mine it';
+    const nm = M ? M.name : NAMES[s.node];
+    el.setAttribute('aria-label', `${nm}: click to ${verb}`); el.title = `${nm}: click to ${verb}`;
+    el.innerHTML = `<img src="img/skill/${pic}.webp" alt="" draggable="false">${M?.ovl ? `<img class="skill-ovl" src="img/skill/${M.ovl}" alt="" draggable="false">` : ''}`;
+    let hits = 0;
     // in the margin beside the page when there's room for it, else low in a corner (over the edge of the podiums)
     const main = document.querySelector('main') || document.body, r = main.getBoundingClientRect(), W = innerWidth, H = innerHeight;
     const left = Math.random() < 0.5, half = 70, room = left ? r.left : W - r.right;
@@ -64,12 +94,27 @@ export function createSkilling({ sb, gameId, onSound = () => {} }) {
     el.style.setProperty('--life', (life / 1000) + 's');
     const gone = setTimeout(() => leave(el, 'fade'), life);
     el.addEventListener('click', async () => {
-      if (el.disabled) return; el.disabled = true; clearTimeout(gone);
+      if (el.disabled) return;
+      if (M?.clicks && ++hits < M.clicks) {            // the anvil: a few hammer blows first
+        onSound(M.snd); el.classList.remove('working'); void el.offsetWidth; el.classList.add('working'); return;
+      }
+      el.disabled = true; clearTimeout(gone);
       el.classList.add('working');
-      onSound(kind === 'tree' ? 'chop' : kind === 'fish' || kind === 'imp' || kind === 'stall' ? 'pick' : 'mine');
+      onSound(M ? M.snd : kind === 'tree' ? 'chop' : kind === 'fish' || kind === 'imp' || kind === 'stall' ? 'pick' : 'mine');
       let got = { gp: 0 };
       try { const { data } = await sb.rpc('skill_claim', { p_id: s.id }); got = typeof data === 'number' ? { gp: data } : (data || { gp: 0 }); } catch {}
+      if (M && got.fail) {                              // burnt food, a smashed gem: no coins (a smashed gem still gives a little XP)
+        onSound('wrong'); say(M.bad || 'That didn\'t go well.');
+        if (M.badLoot) float(el, 0, `img/skill/${M.badLoot}`, true);
+        xpDrop(el, got); leave(el, 'fade'); after(got); return;
+      }
       if (!(got.gp > 0 || got.xp > 0)) return leave(el, 'fade');
+      if (M) {
+        refreshBank(); onSound('coins'); say(M.ok);
+        float(el, got.gp, M.loot ? `img/skill/${M.loot}` : null); xpDrop(el, got);
+        if (M.after === 'fire') { el.querySelector('img').src = 'img/skill/fire.webp'; return (leave(el, 'stump'), after(got)); }
+        leave(el, 'mined'); after(got); return;
+      }
       refreshBank();
       if (kind === 'star') return mineStar(el, got);
       onSound('coins');
@@ -118,10 +163,10 @@ export function createSkilling({ sb, gameId, onSound = () => {} }) {
     setTimeout(() => el.remove(), how === 'stump' ? 1800 : 600);
     if (node?.el === el) node = null;
   }
-  function float(el, amount, icon) {
+  function float(el, amount, icon, noCoins = false) {
     const r = el.getBoundingClientRect(), f = document.createElement('div');
     f.className = 'skill-gp';
-    f.innerHTML = `${icon ? `<img class="skill-item" src="${icon}" alt="">` : ''}<img src="img/skill/coins_${coins(amount)}.png" alt="" width="30" height="${amount >= 10000 ? 29 : 21}">+${gp(amount)}`;
+    f.innerHTML = `${icon ? `<img class="skill-item" src="${icon}" alt="">` : ''}${noCoins ? '' : `<img src="img/skill/coins_${coins(amount)}.png" alt="" width="30" height="${amount >= 10000 ? 29 : 21}">+${gp(amount)}`}`;
     f.style.left = (r.left + r.width / 2) + 'px'; f.style.top = r.top + 'px';
     document.body.appendChild(f); setTimeout(() => f.remove(), 2500);
   }

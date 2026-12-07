@@ -1,9 +1,9 @@
 // The daily board (patch 027): one solo board a day, typed answers judged by the database.
 // The database holds the clock: this page only mirrors it (reading delay, 8 s to buzz, 15 s to type, 20 s Daily Double,
 // 30 s Final) and asks the database for every step, so leaving or refreshing picks up where it stands.
-import { sb, header, me, esc, gp, parseGP, toast, signIn, avatar, myBank } from './app.js?v=1796614448';
-import { fitClues } from './render.js?v=1796614448';
-import { createAudio, mountPanel } from './audio.js?v=1796614448';
+import { sb, header, me, esc, gp, parseGP, toast, signIn, avatar, myBank } from './app.js?v=1796615703';
+import { fitClues } from './render.js?v=1796615703';
+import { createAudio, mountPanel } from './audio.js?v=1796615703';
 
 await header();
 const user = await me();

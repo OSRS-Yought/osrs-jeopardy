@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796614448">
+<link rel="stylesheet" href="css/style.css?v=1796615703">
 <title>OSRS Jeopardy · Profile</title>
 <style>
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
@@ -23,10 +23,10 @@
 <header id="top"></header>
 <main class="wrap" style="padding-top:28px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
 <script type="module">
-import { sb, header, me, esc, gp, qs, avatar, toast, signIn, crowns, crown, fmtDate, TIERS, tierOf, tierBadge, tierProgress, myBank, levelFor, xpForLevel, SKILLS, isWinner } from './js/app.js?v=1796614448';
-import { computeAchievements, achievementsHTML } from './js/achievements.js?v=1796614448';
-import { CharView, lookFromRow } from './js/character.js?v=1796614448';
-import { collectionLogHTML } from './js/drops.js?v=1796614448';
+import { sb, header, me, esc, gp, qs, avatar, toast, signIn, crowns, crown, fmtDate, TIERS, tierOf, tierBadge, tierProgress, myBank, levelFor, xpForLevel, SKILLS, isWinner } from './js/app.js?v=1796615703';
+import { computeAchievements, achievementsHTML } from './js/achievements.js?v=1796615703';
+import { CharView, lookFromRow } from './js/character.js?v=1796615703';
+import { collectionLogHTML } from './js/drops.js?v=1796615703';
 await header();
 const user = await me();
 const main = document.getElementById('main');
@@ -114,7 +114,7 @@ if (!pid) {
     const clog0 = await collectionLogHTML(pid);
     // viewer skilling (patch 025): levels in Woodcutting, Mining and Fishing, what they've gathered, pets
     const { data: sk, error: skErr } = await sb.rpc('skill_stats', { p_user: pid });
-    const PETNAME = { beaver: 'Beaver', rock_golem: 'Rock golem', heron: 'Heron', baby_chinchompa: 'Baby chinchompa', rocky: 'Rocky' };
+    const PETNAME = { beaver: 'Beaver', rock_golem: 'Rock golem', heron: 'Heron', baby_chinchompa: 'Baby chinchompa', rocky: 'Rocky', rift_guardian: 'Rift guardian', phoenix: 'Phoenix' };
     const petsHTML = (pets) => `<div class="pet-row">${pets.map((p) => `<figure class="pet"><img src="img/skill/pet_${p}.webp" alt=""><figcaption>${PETNAME[p] || p}</figcaption></figure>`).join('')}</div>`;
     const clog = (clog0 != null || sk?.pets?.length) ? `${sk?.pets?.length ? `<h3 class="clog-h">Skilling pets</h3>${petsHTML(sk.pets)}` : ''}${clog0 ?? ''}` : null;
     const skillsHTML = (() => {
@@ -133,13 +133,25 @@ if (!pid) {
       const LABEL = { tree: 'Logs', oak: 'Oak logs', willow: 'Willow logs', maple: 'Maple logs', yew: 'Yew logs', magic: 'Magic logs', copper: 'Copper ore', tin: 'Tin ore',
         iron: 'Iron ore', coal: 'Coal', mithril: 'Mithril ore', adamantite: 'Adamantite ore', runite: 'Runite ore', star: 'Stars mined' };
       const cap = (k) => k[0].toUpperCase() + k.slice(1);
-      const pic = (k) => (k.endsWith(' impling jar') ? `img/skill/jar_${k.split(' ')[0]}.png` : LOOT[k] ? `img/skill/loot_${LOOT[k]}.png` : k === 'star' ? 'img/skill/stardust.png' : ['shrimps', 'sardine', 'trout', 'salmon', 'lobster', 'swordfish', 'shark', 'anglerfish'].includes(k) ? `img/skill/raw_${k}.png` : `img/skill/${k}.webp`);
+      const pic = (k) => (extra.includes(k) ? newPic(k) : k.endsWith(' impling jar') ? `img/skill/jar_${k.split(' ')[0]}.png` : LOOT[k] ? `img/skill/loot_${LOOT[k]}.png` : k === 'star' ? 'img/skill/stardust.png' : ['shrimps', 'sardine', 'trout', 'salmon', 'lobster', 'swordfish', 'shark', 'anglerfish'].includes(k) ? `img/skill/raw_${k}.png` : `img/skill/${k}.webp`);
+      // the production skills (patch 035) come after, in the order they were gathered most
+      const NEWPIC = [[/^(\w+) rune$/, (m) => `rune_${m[1]}.png`], [/^(\w+) platebody$/, (m) => `plate_${m[1]}.png`], [/^cooked (\w+)$/, (m) => `cooked_${m[1]}.png`],
+        [/^lit (?:(\w+) )?logs$/, (m) => `fm_${m[1] || 'logs'}.webp`], [/^(?:(\w+) )?longbow$/, (m) => `bow_${m[1] || 'normal'}.png`],
+        [/^(sapphire|emerald|ruby|diamond|dragonstone|onyx|opal|jade|red topaz)$/, (m) => `cut_${m[1].replace(' ', '_')}.png`],
+        [/^(.*) bones$|^bones$/, (m) => `bones_${{ undefined: 'bones', big: 'big', babydragon: 'babydragon', dragon: 'dragon', wyvern: 'wyvern', dagannoth: 'dagannoth', 'superior dragon': 'superior' }[m[1]]}.webp`],
+        [/^(.*)$/, (m) => ({ 'attack potion': 'pot_attack', 'strength potion': 'pot_strength', 'defence potion': 'pot_defence', 'prayer potion': 'pot_prayer', 'super attack': 'pot_super_attack',
+          'super strength': 'pot_super_strength', 'super restore': 'pot_super_restore', 'super defence': 'pot_super_defence', 'ranging potion': 'pot_ranging', 'magic potion': 'pot_magic',
+          'saradomin brew': 'pot_sara_brew', 'super combat potion': 'pot_super_combat', 'crude wooden chair': 'build_crude_chair', 'wooden bookcase': 'build_bookcase', 'oak chair': 'build_oak_chair',
+          'oak dining table': 'build_oak_table', 'oak larder': 'build_oak_larder', 'mahogany table': 'build_mahogany_table' }[m[1]] || '') + '.png']];
+      const newPic = (k) => { for (const [re, f] of NEWPIC) { const m = re.exec(k); if (m) { const r = f(m); if (r && r !== '.png') return 'img/skill/' + r; } } return null; };
+      const extra = Object.keys(counts).filter((k) => !ORDER.includes(k) && newPic(k)).sort((a, b) => counts[b] - counts[a]);
+      ORDER.push(...extra);
       const got = ORDER.filter((k) => counts[k]);
       const nodes = Object.values(counts).reduce((a, b) => a + Number(b), 0);
-      return `<p class="muted" style="margin:0 0 10px;font-size:14px">Earned while watching games: trees, rocks, fishing spots, implings, market stalls and shooting stars that turn up on your screen.</p>
+      return `<p class="muted" style="margin:0 0 10px;font-size:14px">Earned while watching games: things to gather and make that turn up on your screen, across 14 skills.</p>
         <div class="skills-grid">${keys.map(tile).join('')}</div>
         <div class="stats" style="margin-top:12px">${stat(total, 'Total level')}${stat(txp.toLocaleString(), 'Total XP')}${stat(nodes, 'Things gathered')}${stat(gp(Number(sk.gp) || 0), 'GP from skilling')}</div>
-        ${got.length ? `<h3 class="clog-h">Gathered</h3><div class="gathered">${got.map((k) => `<span class="gch" title="${LABEL[k] || k[0].toUpperCase() + k.slice(1)}"><img src="${pic(k)}" alt="">${LABEL[k] || (k.endsWith(' impling jar') || LOOT[k] ? cap(k) : 'Raw ' + k)}<b>${Number(counts[k]).toLocaleString()}</b></span>`).join('')}</div>` : '<p class="muted">Nothing gathered yet. Watch a live game and keep an eye on the edges of the screen.</p>'}
+        ${got.length ? `<h3 class="clog-h">Gathered</h3><div class="gathered">${got.map((k) => `<span class="gch" title="${LABEL[k] || k[0].toUpperCase() + k.slice(1)}"><img src="${pic(k)}" alt="">${LABEL[k] || (k.endsWith(' impling jar') || LOOT[k] || extra.includes(k) ? cap(k) : 'Raw ' + k)}<b>${Number(counts[k]).toLocaleString()}</b></span>`).join('')}</div>` : '<p class="muted">Nothing gathered yet. Watch a live game and keep an eye on the edges of the screen.</p>'}
         ${sk.pets?.length ? `<h3 class="clog-h">Pets</h3>${petsHTML(sk.pets)}` : ''}`;
     })();
     // the daily board (patch 032): every finished day, newest first
