@@ -1,9 +1,9 @@
 // Host console: create a game, seat players, build the board, then run it.
-import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy, spinState, fairPick, isWinner } from './app.js?v=1796627029';
-import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML, eventHTML, finalHTML, spinHTML } from './render.js?v=1796627029';
-import { info } from './categories.js?v=1796627029';
-import { loadPool, buildGame, buildCustom, fillable, forTable, freshen } from './builder.js?v=1796627029';
-import { createAudio, mountPanel } from './audio.js?v=1796627029';
+import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy, spinState, fairPick, isWinner } from './app.js?v=1796627259';
+import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML, eventHTML, finalHTML, spinHTML } from './render.js?v=1796627259';
+import { info } from './categories.js?v=1796627259';
+import { loadPool, buildGame, buildCustom, fillable, forTable, freshen } from './builder.js?v=1796627259';
+import { createAudio, mountPanel } from './audio.js?v=1796627259';
 
 await header();
 const user = await me();
@@ -79,7 +79,7 @@ if (!id) {
   const drawMine = (list) => {
     const run = list.filter((g) => g.status !== 'done'), done = list.filter((g) => g.status === 'done');
     const chip = (g) => `<span class="mine-chip"><a href="host.html?id=${g.id}"><strong>${esc(g.title || 'Untitled')}</strong>${statusChip(g.status, g.is_test)}</a>
-      <button class="icon-x" data-del="${g.id}" data-t="${esc(g.title || 'this game')}" aria-label="Delete ${esc(g.title || 'game')}" title="Delete">${BIN}</button></span>`;
+      ${user.role === 'admin' ? `<button class="icon-x" data-del="${g.id}" data-t="${esc(g.title || 'this game')}" aria-label="Delete ${esc(g.title || 'game')}" title="Delete">${BIN}</button>` : ''}</span>`;
     $('mine').innerHTML = (run.length ? `<span class="muted tiny">Continue</span>${run.slice(0, 4).map(chip).join('')}` : '')
       + (done.length ? `<details class="mine-done"><summary>Finished (${done.length})</summary><div class="mine-pop">${done.map((g) => `<a href="host.html?id=${g.id}">${esc(g.title || 'Untitled')}<span class="muted tiny">${new Date(g.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span></a>`).join('')}</div></details>` : '');
   };
@@ -181,7 +181,7 @@ function linksHTML() {
 }
 
 function dangerHTML() {
-  if (game.status === 'done' && user.role !== 'admin') return '';
+  if (user.role !== 'admin') return '';   // only the admin deletes games (patch 043)
   return `<details class="panel more"><summary>More</summary><div class="stack" style="margin-top:10px">
     <button class="btn bad sm" id="delgame" type="button" style="align-self:flex-start">Delete this game</button>
     <p class="muted tiny">Removes the game, its players and scores, buzzes and log. ${game.is_test ? '' : 'Clues it used go back in your pool.'}</p></div></details>`;
@@ -219,23 +219,18 @@ function renderLobby() {
         return `<li>${avatar(p.avatar_url, p.name)}<span style="flex:1;min-width:0">${esc(p.name)}${short.has(p.user_id) ? ' <span class="short" title="Not enough in the bank for this table">Can\'t cover the buy-in</span>' : ''}${game.season_id && q ? ' <span class="qual">Qualified</span>' : ''}</span>
         <label class="check" style="align-items:center"><input type="checkbox" data-seat="${p.user_id}" ${p.seat ? 'checked' : ''} ${(!p.seat && count >= 6) || (!p.seat && barred && !game.is_test) ? 'disabled' : ''} aria-label="${esc(p.name)} plays"></label></li>`; }).join('') || '<li class="muted">Nobody yet. Share the player link.</li>'}</ul>
       <div class="row" style="margin-top:auto"><button class="btn ghost sm" id="refresh">Refresh list</button>
-        ${game.is_test && !players.some((p) => p.user_id === user.id) ? '<button class="btn ghost sm" id="joinme">Add me (test games)</button>' : ''}</div></section>
+</div></section>
     <section class="panel stack" aria-labelledby="st2"><h2 id="st2">2 · The board</h2>
       ${pool ? buildControls() : `<p class="muted" style="margin:0">Loads the clue bank (hosts only) and builds a board. Clues the players at the table have already seen are kept off it where possible.</p><button class="btn primary" id="loadpool" style="align-self:flex-start">Load clue bank</button>`}</section>
     <section class="panel stack" aria-labelledby="st3"><h2 id="st3">3 · Start</h2>
       ${payPanelHTML()}
       <ul class="ready"><li class="${count ? 'ok' : ''}">${count ? `${count} player${count > 1 ? 's' : ''} ticked` : 'Tick at least one player'}</li><li class="${draft ? 'ok' : ''}">${draft ? 'Board built' : 'Build a board'}</li></ul>
       <button class="btn primary start-btn" id="start" ${draft && count ? '' : 'disabled'}>Start the game</button>
-      <div class="lobby-foot"><div id="side-snd"></div>${game.status === 'done' && user.role !== 'admin' ? '' : '<button class="btn ghost sm del-link" id="delgame" type="button">Delete game</button>'}</div></section>
+      <div class="lobby-foot"><div id="side-snd"></div>${user.role === 'admin' ? '<button class="btn ghost sm del-link" id="delgame" type="button">Delete game</button>' : ''}</div></section>
   </div>`;
   $('side-snd').appendChild(sndEl);
   main.querySelectorAll('[data-seat]').forEach((cb) => cb.addEventListener('change', () => toggleSeat(cb.dataset.seat, cb.checked)));
   $('refresh').addEventListener('click', async () => { players = await loadPlayers(id); render(); });
-  $('joinme')?.addEventListener('click', async () => {
-    const { error } = await sb.from('game_players').insert({ game_id: id, user_id: user.id });
-    if (error) return toast(error.message, 'bad');
-    players = await loadPlayers(id); render();
-  });
   $('loadpool')?.addEventListener('click', async (e) => {
     e.target.disabled = true; e.target.textContent = 'Loading…';
     try { pool = await loadPool(user.id, (n) => (e.target.textContent = `Loading… ${n} clues`)); } catch (err) { toast(err.message, 'bad'); }
