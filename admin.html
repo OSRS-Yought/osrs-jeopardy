@@ -8,15 +8,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796624441">
+<link rel="stylesheet" href="css/style.css?v=1796624668">
 <title>OSRS Jeopardy · Admin</title>
 </head>
 <body>
 <header id="top"></header>
 <main class="wrap" style="padding-top:20px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
 <script type="module">
-import { sb, header, me, esc, toast, avatar, clipUrl, statusChip, BIN, fmtDate, gp, parseGP } from './js/app.js?v=1796624441';
-import { FINAL_SONG } from './js/audio.js?v=1796624441';
+import { sb, header, me, esc, toast, avatar, clipUrl, statusChip, BIN, fmtDate, gp, parseGP } from './js/app.js?v=1796624668';
+import { FINAL_SONG } from './js/audio.js?v=1796624668';
 await header();
 const user = await me();
 const main = document.getElementById('main');
@@ -416,21 +416,30 @@ if (!user || user.role !== 'admin') {
     toast(error ? error.message : 'Deleted', error ? 'bad' : ''); if (!error) games();
   });
   async function auditLog() {
-    const { data, error } = await sb.from('admin_audit').select('created_at,action,note,details,game_id,user_id,admin:profiles!admin_audit_admin_id_fkey(username),player:profiles!admin_audit_user_id_fkey(username),games(title)').order('created_at', { ascending: false }).limit(100);
+    const { data, error } = await sb.from('admin_audit').select('id,created_at,action,note,details,game_id,user_id,admin:profiles!admin_audit_admin_id_fkey(username),player:profiles!admin_audit_user_id_fkey(username),games(title)').order('created_at', { ascending: false }).limit(100);
     if (error) return;                                                             // before patch 020
     $('a-log').hidden = false;
     const { data: ppl } = await sb.from('profiles').select('id,username');
     const names = new Map((ppl || []).map((p) => [p.id, p.username]));
     const what = (r) => r.action === 'fix_game' ? `Corrected ${esc(r.games?.title || 'a game')}` : r.action === 'void_game' ? `Voided ${esc(r.games?.title || r.details?.title || 'a game')}`
       : r.action === 'bank_adjust' ? `Bank: ${esc(r.player?.username || 'a player')} ${r.details?.amount >= 0 ? '+' : '−'}${gp(Math.abs(r.details?.amount || 0))}`
-      : r.action === 'daily_dispute' ? `Daily board: ${esc(r.player?.username || 'a player')}'s "${esc(r.details?.given || '')}"${r.details?.added ? ' (taught)' : ''}` : esc(r.action);
+      : r.action === 'daily_dispute' ? `Daily board: ${esc(r.player?.username || 'a player')}'s "${esc(r.details?.given || '')}"${r.details?.added
+          ? (r.details?.untaught ? ' (taught, then undone)' : ` (taught) <button class="btn ghost sm" data-untaught="${r.id}" data-given="${esc(r.details?.given || '')}">Undo teach</button>`) : ''}`
+      : r.action === 'undo_teach' ? `Undid teaching "${esc(r.details?.given || '')}"` : esc(r.action);
     // a daily ruling moves the player's daily score, and their bank too if that day was already paid (patch 040)
     const daily = (r) => { const sc = Number(r.details?.score) || 0, bank = Object.keys(r.details?.money || {}).length ? moneyText(r.details.money, names) : '';
       return [sc ? `Daily score ${sc >= 0 ? '+' : '−'}${gp(Math.abs(sc))}` : '', bank && `bank: ${bank}`].filter(Boolean).join(', ') || (r.details?.score == null ? 'not recorded' : 'nothing changed'); };
     $('auditlog').innerHTML = (data || []).map((r) => `<tr><td>${fmtDate(r.created_at)}</td><td>${esc(r.admin?.username || '')}</td><td>${what(r)}</td><td>${esc(r.note)}</td>
-      <td class="muted">${r.action === 'bank_adjust' ? '' : r.action === 'daily_dispute' ? daily(r) : moneyText(r.details?.money, names)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No changes yet.</td></tr>';
+      <td class="muted">${r.action === 'bank_adjust' || r.action === 'undo_teach' ? '' : r.action === 'daily_dispute' ? daily(r) : moneyText(r.details?.money, names)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No changes yet.</td></tr>';
   }
   auditLog();
+  // undo a teach (patch 042): the wording comes off the clue's accepted answers; the player's ruling stands
+  $('auditlog').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-untaught]'); if (!b) return;
+    if (!confirm(`Stop accepting "${b.dataset.given}" for that clue? The player's answer stays accepted; only future answers are judged without it.`)) return;
+    const { error } = await sb.rpc('admin_undo_teach', { p_audit: Number(b.dataset.untaught) });
+    toast(error ? error.message : `"${b.dataset.given}" is no longer accepted.`, error ? 'bad' : ''); if (!error) auditLog();
+  });
   let sgTab = 'pending';
   async function sugg() {
     const { data, error } = await sb.from('suggestions').select('id,user_id,category,clue,answer,note,status,review_note,created_at,profiles(username)')
