@@ -2,7 +2,7 @@
 // chops or mines it and the GP goes to their bank. The database decides everything (whether something spawns, what,
 // the gap between tries, the 20 s window, the daily cap); this only asks now and then and shows what it's told.
 // Never on the stream view, never for seated players or the host (play.js decides who runs it).
-import { gp, myBank } from './app.js?v=1796604191';
+import { gp, myBank } from './app.js?v=1796604701';
 
 const TREES = { tree: 'logs', oak: 'oak logs', willow: 'willow logs', maple: 'maple logs', yew: 'yew logs', magic: 'magic logs' };
 const ROCKS = { copper: 'copper', tin: 'tin', iron: 'iron', coal: 'coal', mithril: 'mithril', adamantite: 'adamantite', runite: 'runite' };
@@ -61,9 +61,11 @@ export function createSkilling({ sb, gameId, onSound = () => {} }) {
   }
   function say(text, amount, el) {
     const r = el.getBoundingClientRect(), f = document.createElement('div');
-    f.className = 'skill-gp'; f.textContent = amount;
+    // the coin stack grows with the amount, like coins in the inventory
+    const stack = /k$/i.test(amount) && parseFloat(amount.slice(1)) >= 10 ? '10000' : /k$/i.test(amount) ? '1000' : '250';
+    f.className = 'skill-gp'; f.innerHTML = `<img src="img/skill/coins_${stack}.png" alt="" width="30" height="${stack === '10000' ? 29 : 21}">${amount}`;
     f.style.left = (r.left + r.width / 2) + 'px'; f.style.top = r.top + 'px';
-    document.body.appendChild(f); setTimeout(() => f.remove(), 1600);
+    document.body.appendChild(f); setTimeout(() => f.remove(), 2500);
     let box = document.getElementById('skill-msg');
     if (!box) { box = Object.assign(document.createElement('div'), { id: 'skill-msg', className: 'skill-msg' }); box.setAttribute('role', 'status'); document.body.appendChild(box); }
     box.textContent = text; box.classList.add('show'); clearTimeout(box._t); box._t = setTimeout(() => box.classList.remove('show'), 3500);

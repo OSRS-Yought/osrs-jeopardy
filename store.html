@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796604191">
+<link rel="stylesheet" href="css/style.css?v=1796604701">
 <title>OSRS Jeopardy · Store</title>
 </head>
 <body>
@@ -16,7 +16,7 @@
 <main class="wrap" style="padding-top:12px;padding-bottom:6px" id="main"><p class="muted">Loading…</p></main>
 <footer class="wrap credit muted">Item pictures from the <a href="https://oldschool.runescape.wiki/">Old School RuneScape Wiki</a>. Created using intellectual property belonging to Jagex Limited under the terms of Jagex's Fan Content Policy. This content is not endorsed by or affiliated with Jagex.</footer>
 <script type="module">
-import { sb, header, me, esc, gp, toast, signIn, myBank } from './js/app.js?v=1796604191';
+import { sb, header, me, esc, gp, toast, signIn, myBank } from './js/app.js?v=1796604701';
 await header();
 const main = document.getElementById('main');
 const user = await me();
@@ -57,7 +57,7 @@ async function run() {
   if (user) myChar = (await sb.from('characters').select('*').eq('user_id', user.id).maybeSingle()).data;
 
   // the rail: one entry per equipment slot (with the game's slot icon), then kits and what you own
-  const SLOTS = [['all', 'Everything', null], ['head', 'Head', 0], ['cape', 'Cape', 1], ['neck', 'Neck', 2], ['weapon', 'Weapon', 3], ['2h', 'Two-handed', 3],
+  const SLOTS = [['all', 'Everything', 'all'], ['head', 'Head', 0], ['cape', 'Cape', 1], ['neck', 'Neck', 2], ['weapon', 'Weapon', 3], ['2h', 'Two-handed', 3],
     ['body', 'Body', 4], ['shield', 'Shield', 5], ['legs', 'Legs', 7], ['hands', 'Hands', 9], ['feet', 'Feet', 10]];
   const slotName = (s) => SLOTS.find((x) => x[0] === s)?.[1] || s;
   const st = { view: 'all', q: '', sort: 'price', sel: null, shown: 0 };
@@ -100,9 +100,9 @@ async function run() {
   }
   function drawRail() {
     const n = (v) => forSale.filter((r) => (v === 'all' || r.slot === v) && match(r)).length;
-    const btn = (v, label, img, count) => `<button type="button" data-view="${v}" ${st.view === v ? 'aria-current="true"' : ''}>${img != null ? `<img class="sloticon" src="img/slots/${img}.png" alt="" width="30" height="30">` : '<span class="sloticon"></span>'}<span>${label}</span><b>${count.toLocaleString()}</b></button>`;
+    const btn = (v, label, img, count) => `<button type="button" data-view="${v}" ${st.view === v ? 'aria-current="true"' : ''}>${img != null ? `<img class="sloticon" src="${String(img).includes('/') ? img : `img/slots/${img}.png`}" alt="" width="30" height="30">` : '<span class="sloticon"></span>'}<span>${label}</span><b>${count.toLocaleString()}</b></button>`;
     $('rail').innerHTML = `<span class="railhead">Equipment</span>${SLOTS.map(([v, t, i]) => btn(v, t, i, n(v))).join('')}
-      <span class="railhead">More</span>${btn('kits', 'Cosmetic kits', null, kits.length)}${user ? btn('mine', 'What you own', null, owned.size + ownedKits.size) : ''}`;
+      <span class="railhead">More</span>${btn('kits', 'Cosmetic kits', 'img/items/kit-armadyl-godsword-ornament-kit.png', kits.length)}${user ? btn('mine', 'What you own', 'own', owned.size + ownedKits.size) : ''}`;
   }
   let list = [];
   function tile(r) {

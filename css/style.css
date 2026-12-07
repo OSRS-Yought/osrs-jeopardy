@@ -1250,11 +1250,13 @@ body.bigboard .fr-strip .final-card img { max-height: 8vh; }
 @keyframes skill-out { to { opacity: 0; transform: translate(-50%, -60%) scale(.8); } }
 @keyframes skill-shake { 25% { transform: translate(-52%, -50%); } 75% { transform: translate(-48%, -50%); } }
 .skill-gp { position: fixed; z-index: 61; transform: translate(-50%, 0); pointer-events: none; font-family: var(--game-font); font-size: 22px;
-  color: #ffd84a; text-shadow: var(--px) var(--px) 0 #000; animation: skill-float 1.5s ease-out forwards; }
-@keyframes skill-float { to { opacity: 0; transform: translate(-50%, -60px); } }
+  color: #ffd84a; text-shadow: var(--px) var(--px) 0 #000; animation: skill-float 2.4s ease-out forwards; font-size: 28px; }
+@keyframes skill-float { 0% { transform: translate(-50%, 0); } 65% { opacity: 1; transform: translate(-50%, -46px); } 100% { opacity: 0; transform: translate(-50%, -70px); } }
 .skill-msg { position: fixed; z-index: 61; left: 12px; bottom: 44px; max-width: 60vw; padding: 3px 10px; border-radius: 6px;
   background: rgba(0, 0, 0, .55); color: #fff; font-family: "RuneScape Plain", var(--game-font); font-size: 16px;
   opacity: 0; transition: opacity .3s; pointer-events: none; }
 .skill-msg.show { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .skill-node, .skill-gp { animation: none; } .skill-node.leave { opacity: 0; } }
 @media (max-width: 700px) { .skill-node img { height: 84px; } .skill-node.rock img { height: 56px; } }
+.skill-gp { display: flex; align-items: center; gap: 4px; }
+.skill-gp img { image-rendering: pixelated; filter: drop-shadow(1px 1px 0 #000); width: 36px; height: auto; }
