@@ -4,7 +4,7 @@
 // The database decides everything (whether something spawns, what, the catch, the gap between tries, the window,
 // the daily cap, pets); this only asks now and then and shows what it's told. A star is the AFK one: one click and
 // it's mined layer by layer on its own. Never on the stream view, never for seated players or the host (play.js).
-import { gp, myBank, levelFor, SKILLS, me } from './app.js?v=1796617154';
+import { gp, myBank, levelFor, SKILLS, me } from './app.js?v=1796621189';
 
 const TREES = { tree: 'logs', oak: 'oak logs', willow: 'willow logs', maple: 'maple logs', yew: 'yew logs', magic: 'magic logs' };
 const ROCKS = { copper: 'copper', tin: 'tin', iron: 'iron', coal: 'coal', mithril: 'mithril', adamantite: 'adamantite', runite: 'runite' };
@@ -210,13 +210,13 @@ export function createSkilling({ sb, gameId, onSound = () => {}, onLevel = () =>
     b.innerHTML = `<canvas class="lvl-cv" aria-hidden="true"></canvas><div>
       <div class="l1"><img class="lvl-ic" src="img/skill/icon_${skill}.png" alt=""> Congratulations, you just advanced a ${name} level.</div>
       <div class="l2">Your ${name} level is now ${lvl}.</div>
-      ${top ? `<div class="l3">${kind === 'max' ? 'Every watcher skill is 99. ' : ''}You can now buy the <a href="store.html?q=${encodeURIComponent(name.toLowerCase() + ' cape')}">${name} cape</a> in the Store.</div>` : ''}</div>`;
+      ${top ? `<div class="l3">${kind === 'max' ? 'Every watcher skill is 99. ' : ''}Your ${name} cape and hood just dropped: wear them from your <a href="character.html">Character</a>.</div>` : ''}</div>`;
     document.body.appendChild(b);
     const cv = b.querySelector('canvas'), t0 = performance.now();
     let shown = top ? 9000 : 4500;
     try {
       if (reduced()) throw new Error('still');
-      const m = await import('./character.js?v=1796617154');
+      const m = await import('./character.js?v=1796621189');
       const view = await m.CharView.create(cv, { width: 130, height: 160, camY: 120, aimY: 118, camZ: 860, fov: 20 });
       await view.set(await myLook(m));
       await view.burst(kind === 'levelup' ? 'levelup' : kind === 'max' ? 'max' : '99');
