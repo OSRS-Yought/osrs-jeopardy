@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796615703">
+<link rel="stylesheet" href="css/style.css?v=1796617142">
 <title>OSRS Jeopardy · Your character</title>
 </head>
 <body>
@@ -17,8 +17,8 @@
 <script type="module">
 // Your character, laid out like the game's equipment screen: worn equipment (slot icons), your character (the game's
 // slow turn), and the bank or the Makeover (the game's categories and style names, each tile a picture of the style). Saving checks everything in the database (save_character).
-import { sb, header, me, esc, gp, toast, signIn, myBank } from './js/app.js?v=1796615703';
-import { CharView, Snapper, loadAssets, loadMakeover, DEFAULT_KITS, PALETTES, swatch } from './js/character.js?v=1796615703';
+import { sb, header, me, esc, gp, toast, signIn, myBank } from './js/app.js?v=1796617142';
+import { CharView, Snapper, loadAssets, loadMakeover, DEFAULT_KITS, PALETTES, swatch } from './js/character.js?v=1796617142';
 await header();
 const main = document.getElementById('main');
 const user = await me();
@@ -35,11 +35,15 @@ if (!user) {
 }
 
 async function run() {
-  const [{ data: ch }, { data: oi }, { data: ok }, A, MK] = await Promise.all([
+  const [{ data: ch }, { data: oi }, { data: ok }, A, MK, { data: myPets }] = await Promise.all([
     sb.from('characters').select('*').eq('user_id', user.id).maybeSingle(),
     sb.from('owned_items').select('item_id, how, store_items(id, name, slot, draw, wear, hides, kind, base)').eq('user_id', user.id),
     sb.from('owned_kits').select('kit_id, store_kits(name, pairs)').eq('user_id', user.id),
-    loadAssets(), loadMakeover()]);
+    loadAssets(), loadMakeover(), sb.from('skill_pets').select('pet').eq('user_id', user.id)]);
+  // pets (patch 036): one can be out, sitting beside you here and on your podium
+  const PET_NAMES = { beaver: 'Beaver', rock_golem: 'Rock golem', heron: 'Heron', baby_chinchompa: 'Baby chinchompa', rocky: 'Rocky', rift_guardian: 'Rift guardian', phoenix: 'Phoenix' };
+  const pets = (myPets || []).map((r) => r.pet).filter((k) => PET_NAMES[k]);
+  const savedPet = ch?.pet || null; let pet = savedPet;
   const owned = (oi || []).map((r) => r.store_items).filter(Boolean);
   const byId = new Map(owned.map((r) => [r.id, r]));
   // looks your kits unlock: base item id -> [variant ids]
@@ -83,7 +87,7 @@ async function run() {
           <div id="looks" class="stack" style="gap:6px"></div></section>
         <section class="charstage" aria-label="Your character"><canvas id="cv" style="width:300px;height:470px"></canvas></section>
         <section class="rsinset sidepanel">
-          <div class="rstabs" role="tablist"><button role="tab" data-pane="bank" aria-selected="true">Bank</button><button role="tab" data-pane="makeover" aria-selected="false">Makeover</button></div>
+          <div class="rstabs" role="tablist"><button role="tab" data-pane="bank" aria-selected="true">Bank</button><button role="tab" data-pane="makeover" aria-selected="false">Makeover</button><button role="tab" data-pane="pets" aria-selected="false">Pets</button></div>
           <div id="pane-bank" class="stack" style="gap:8px">
             <div class="banktabs" role="tablist" aria-label="Bank tabs">${TABS.map((v) => `<button role="tab" data-tab="${v}" aria-selected="${v === 'all'}" title="${v === 'all' ? 'Everything' : SLOT_NAME[v]}">${v === 'all' ? 'All' : slotImg(v)}<span class="sr-only">${v === 'all' ? '' : SLOT_NAME[v]}</span></button>`).join('')}</div>
             <label><span class="sr-only">Search your bank</span><input type="search" id="bq" placeholder="Search your bank" autocomplete="off" class="rsinput"></label>
@@ -93,11 +97,15 @@ async function run() {
             <nav class="mmcats" aria-label="Makeover">${CATS.map((c) => `<button data-cat="${c.key}" aria-pressed="${c.key === cat}">${c.name}</button>`).join('')}</nav>
             <div class="mmmain"><div class="mmtiles" id="tiles"></div><div class="swatches rsswatches" id="colors"></div>
               <p class="rsnote" style="margin:0" id="feenote"></p></div></div>
+          <div id="pane-pets" class="stack" style="gap:8px" hidden>
+            ${pets.length ? `<div class="petgrid">${['', ...pets].map((k) => `<button data-pet="${k}" aria-pressed="${(pet || '') === k}">${k ? `<img src="img/skill/pet_${k}.webp" alt="">` : '<span style="height:48px;display:grid;place-items:center">None</span>'}${k ? esc(PET_NAMES[k]) : 'No pet'}</button>`).join('')}</div>
+              <p class="rsnote" style="margin:0">Your pet sits on your podium in games. Changing it is free.</p>`
+              : '<p class="rsnote" style="margin:0">No pets yet. They turn up now and then while you skill during games you watch.</p>'}</div>
         </section>
       </div>
     </div>`;
 
-  const view = await CharView.create($('cv'), { width: 300, height: 470, turn: true, camY: 100, aimY: 92, camZ: 720 });
+  const view = await CharView.create($('cv'), { width: 300, height: 470, turn: true, camY: 100, aimY: 92, camZ: 720, petAt: { x: 62, y: 0, z: 24, turn: -0.6, maxH: 110, maxW: 96 } });
   const drawLook = () => {
     const equipped = {}, hides = {};
     for (const [slot, id] of Object.entries(st.equipped)) {
@@ -105,7 +113,7 @@ async function run() {
       const v = st.looks[id] && variants.get(st.looks[id]);
       equipped[slot] = v ? v.draw : it.draw; hides[slot] = it.hides || [];
     }
-    return view.set({ body: st.body, kits: allKits(), colors: colorsNow(), equipped, hides });
+    return view.set({ body: st.body, kits: allKits(), colors: colorsNow(), equipped, hides, pet });
   };
   const changedLooks = () => saved && (saved.body !== st.body || JSON.stringify(saved.kits) !== JSON.stringify(allKits())
     || JSON.stringify(saved.colors) !== JSON.stringify(st.colors));
@@ -191,7 +199,7 @@ async function run() {
     if (t.dataset.pane) {
       pane = t.dataset.pane;
       main.querySelectorAll('[data-pane]').forEach((b) => b.setAttribute('aria-selected', String(b === t)));
-      $('pane-bank').hidden = pane !== 'bank'; $('pane-makeover').hidden = pane !== 'makeover'; drawTiles(); return;
+      $('pane-bank').hidden = pane !== 'bank'; $('pane-makeover').hidden = pane !== 'makeover'; $('pane-pets').hidden = pane !== 'pets'; drawTiles(); return;
     }
     if (t.dataset.tab) { tab = t.dataset.tab; main.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b === t))); drawBank(); return; }
     if (t.dataset.off) { const id = st.equipped[t.dataset.off]; delete st.equipped[t.dataset.off]; delete st.looks[id]; redraw(); return; }
@@ -203,6 +211,11 @@ async function run() {
       if (it.slot === '2h') delete st.equipped[5];
       if (slot === '5' && byId.get(st.equipped[3])?.slot === '2h') delete st.equipped[3];
       redraw(); return;
+    }
+    if (t.dataset.pet != null) {
+      pet = t.dataset.pet || null;
+      main.querySelectorAll('[data-pet]').forEach((b) => b.setAttribute('aria-pressed', String(b === t)));
+      view.setPet(pet); return;
     }
     if (t.dataset.cat) { cat = t.dataset.cat; main.querySelectorAll('[data-cat]').forEach((b) => b.setAttribute('aria-pressed', String(b === t))); drawTiles(); return; }
     if (t.dataset.row) {
@@ -226,7 +239,8 @@ async function run() {
     if (changedLooks() && !confirm('The Makeover Mage charges 25k for a new look. Save it?')) return;
     $('save').disabled = true;
     const kits = allKits();
-    const { error } = await sb.rpc('save_character', { p_body: st.body, p_kits: kits, p_colors: colorsNow(), p_equipped: st.equipped, p_looks: st.looks });
+    let { error } = await sb.rpc('save_character', { p_body: st.body, p_kits: kits, p_colors: colorsNow(), p_equipped: st.equipped, p_looks: st.looks });
+    if (!error && pet !== savedPet) ({ error } = await sb.rpc('set_pet', { p_pet: pet }));   // after: set_pet needs a saved character
     $('save').disabled = false;
     if (error) return toast(error.message, 'bad');
     Object.assign(st, { kits });

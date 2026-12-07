@@ -1277,6 +1277,19 @@ body.bigboard .fr-strip .final-card img { max-height: 8vh; }
 .skill-banner.out { opacity: 0; }
 .skill-banner img { height: 34px; width: auto; image-rendering: pixelated; }
 .skill-banner.pet img { height: 64px; image-rendering: auto; }
+/* level-up: your character with the game's fireworks (patch 036 batch) */
+.skill-banner.lvl { padding: 6px 18px 6px 8px; }
+.skill-banner .lvl-cv { width: 130px; height: 160px; flex: none; margin: -46px 0 -6px; }
+.skill-banner.lvl { max-width: min(640px, 94vw); }
+.skill-banner .lvl-ic { height: 22px; vertical-align: -4px; margin-right: 4px; }
+.skill-banner.l99 { border-color: #ffe27a; box-shadow: 0 0 0 2px rgba(255, 226, 122, .35), 0 8px 30px rgba(0, 0, 0, .5); }
+.skill-banner .l3 { font-family: "RuneScape Plain", var(--game-font); color: #ffe27a; font-size: 15px; margin-top: 4px; }
+.skill-banner .l3 a { color: #ffe27a; text-decoration: underline; }
+/* Character page: pets */
+.petgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.petgrid button { display: grid; justify-items: center; gap: 4px; padding: 8px 4px; background: rgba(0,0,0,.25); border: 1px solid #3a3226; border-radius: 6px; color: #ffcf3f; font: 13px "RuneScape Plain", var(--game-font); cursor: pointer; }
+.petgrid button[aria-pressed="true"] { border-color: var(--gold); background: rgba(245, 189, 31, .15); }
+.petgrid img { height: 48px; width: auto; }
 .skill-banner .l1 { font-family: var(--game-font); color: var(--gold); font-size: 18px; text-shadow: var(--px) var(--px) 0 #000; }
 .skill-banner .l2 { font-family: "RuneScape Plain", var(--game-font); color: #fff; font-size: 16px; }
 @media (prefers-reduced-motion: reduce) { .skill-xp, .skill-banner { animation: none; } }

@@ -4,7 +4,7 @@
 // The database decides everything (whether something spawns, what, the catch, the gap between tries, the window,
 // the daily cap, pets); this only asks now and then and shows what it's told. A star is the AFK one: one click and
 // it's mined layer by layer on its own. Never on the stream view, never for seated players or the host (play.js).
-import { gp, myBank, levelFor, SKILLS } from './app.js?v=1796615703';
+import { gp, myBank, levelFor, SKILLS, me } from './app.js?v=1796617142';
 
 const TREES = { tree: 'logs', oak: 'oak logs', willow: 'willow logs', maple: 'maple logs', yew: 'yew logs', magic: 'magic logs' };
 const ROCKS = { copper: 'copper', tin: 'tin', iron: 'iron', coal: 'coal', mithril: 'mithril', adamantite: 'adamantite', runite: 'runite' };
@@ -56,7 +56,11 @@ const coins = (n) => (n >= 10000 ? '10000' : n >= 1000 ? '1000' : '250');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function createSkilling({ sb, gameId, onSound = () => {} }) {
+// A level-up's jingle (sounds/jingles, tools/fetch_jingles.py): each skill has a plain one and a grander one, played here
+// on every 10th level and at 99 (the game plays it when a level unlocks something). Hunter alternates odd and even levels.
+const jingleFor = (skill, lvl) => (skill === 'hunter' ? (lvl % 2 ? 'hunter' : 'hunter_even') : lvl === 99 || lvl % 10 === 0 ? skill + '_big' : skill);
+
+export function createSkilling({ sb, gameId, onSound = () => {}, onLevel = () => {} }) {
   let on = false, timer = null, node = null, busy = false;
   const wait = () => 50000 + Math.random() * 30000;   // the database refuses tries closer than 45 s anyway
   async function tick() {
@@ -153,7 +157,7 @@ export function createSkilling({ sb, gameId, onSound = () => {} }) {
     const name = SKILLS[got.skill];
     if (name && got.xp_after != null) {
       const a = levelFor(Number(got.xp_before) || 0), b = levelFor(Number(got.xp_after) || 0);
-      if (b > a) setTimeout(() => { onSound('levelUp'); banner(`img/skill/icon_${got.skill}.png`, `Congratulations, you just advanced a ${name} level.`, `Your ${name} level is now ${b}.`); }, 400);
+      if (b > a) setTimeout(() => levelUp(got.skill, b), 400);
     }
     if (got.pet) setTimeout(() => { onSound('levelUp'); banner(`img/skill/pet_${got.pet}.webp`, 'You have a funny feeling like you\'re being followed.', `${PETS[got.pet] || 'A pet'} joined your collection log.`, true); }, 2600);
   }
@@ -182,6 +186,45 @@ export function createSkilling({ sb, gameId, onSound = () => {} }) {
     let box = document.getElementById('skill-msg');
     if (!box) { box = Object.assign(document.createElement('div'), { id: 'skill-msg', className: 'skill-msg' }); box.setAttribute('role', 'status'); document.body.appendChild(box); }
     box.textContent = text; box.classList.add('show'); clearTimeout(box._t); box._t = setTimeout(() => box.classList.remove('show'), 3500);
+  }
+  // Only the person who levelled sees it (Jeff, Dec 6): their own character in a little window with the game's fireworks
+  // (the 99 ones at 99, the max ones once all 14 watcher skills are 99), the jingle, and the game's message.
+  let lookP = null;
+  async function myLook(m) {
+    lookP ||= (async () => {
+      const u = await me(); if (!u) return null;
+      const { data } = await sb.from('characters').select('*').eq('user_id', u.id).maybeSingle();
+      return data ? m.lookFromRow(sb, data) : { body: 0, kits: {}, colors: [], equipped: {}, hides: {} };
+    })();
+    return lookP;
+  }
+  async function allMaxed() {
+    try { const u = await me(); const { data } = await sb.rpc('skill_stats', { p_user: u.id });
+      return Object.keys(SKILLS).every((k) => levelFor(Number(data?.xp?.[k]) || 0) >= 99); } catch { return false; }
+  }
+  async function levelUp(skill, lvl) {
+    const name = SKILLS[skill], top = lvl >= 99, kind = top ? ((await allMaxed()) ? 'max' : '99') : 'levelup';
+    onLevel(jingleFor(skill, lvl));
+    const b = document.createElement('div');
+    b.className = 'skill-banner lvl' + (top ? ' l99' : ''); b.setAttribute('role', 'status');
+    b.innerHTML = `<canvas class="lvl-cv" aria-hidden="true"></canvas><div>
+      <div class="l1"><img class="lvl-ic" src="img/skill/icon_${skill}.png" alt=""> Congratulations, you just advanced a ${name} level.</div>
+      <div class="l2">Your ${name} level is now ${lvl}.</div>
+      ${top ? `<div class="l3">${kind === 'max' ? 'Every watcher skill is 99. ' : ''}You can now buy the <a href="store.html?q=${encodeURIComponent(name.toLowerCase() + ' cape')}">${name} cape</a> in the Store.</div>` : ''}</div>`;
+    document.body.appendChild(b);
+    const cv = b.querySelector('canvas'), t0 = performance.now();
+    let shown = top ? 9000 : 4500;
+    try {
+      if (reduced()) throw new Error('still');
+      const m = await import('./character.js?v=1796617142');
+      const view = await m.CharView.create(cv, { width: 130, height: 160, camY: 120, aimY: 118, camZ: 860, fov: 20 });
+      await view.set(await myLook(m));
+      await view.burst(kind === 'levelup' ? 'levelup' : kind === 'max' ? 'max' : '99');
+      shown = Math.max(shown, performance.now() - t0 + 1500);
+      setTimeout(() => view.destroy(), shown - (performance.now() - t0) + 900);
+    } catch { cv.replaceWith(Object.assign(document.createElement('img'), { src: `img/skill/icon_${skill}.png`, alt: '' })); }
+    const left = Math.max(0, shown - (performance.now() - t0));
+    setTimeout(() => b.classList.add('out'), left); setTimeout(() => b.remove(), left + 700);
   }
   function banner(img, line1, line2, pet) {
     const b = document.createElement('div');

@@ -3,9 +3,9 @@
 // (read from score changes, so Daily Doubles and the Final reveal react too); the host nods Yes or shakes No.
 // Each character stands behind the prototype's 3D podium (js/podium.js) in its own canvas; the canvases persist
 // between updates, and only the podium screens and lights change.
-import { esc, gp, avatar, CROWN, tierOf, handFor, spinState, isWinner } from './app.js?v=1796615703';
-import { CharView, lookFromRow } from './character.js?v=1796615703';
-import { buildPodium, PODIUM } from './podium.js?v=1796615703';
+import { esc, gp, avatar, CROWN, tierOf, handFor, spinState, isWinner } from './app.js?v=1796617142';
+import { CharView, lookFromRow } from './character.js?v=1796617142';
+import { buildPodium, PODIUM } from './podium.js?v=1796617142';
 
 const EMOTE = { buzz: 864, right: 862, wrong: 860, yes: 855, no: 856, clap: 865, dance: 866, joy: 2109 };
 const PLACE = ['', '1st', '2nd', '3rd', '4th', '5th', '6th'], PLACE_COLOR = ['', '#ffd84a', '#e6ecf5', '#f0a868', '#fff', '#fff', '#fff'];
@@ -32,7 +32,8 @@ export function createStage(el, { sb, hostId, gameId = '', hostNpc = null }) {  
     const canvas = slot.querySelector('canvas');
     try {
       const r = canvas.getBoundingClientRect();
-      const v = await CharView.create(canvas, { width: Math.max(60, Math.round(r.width)), height: Math.max(80, Math.round(r.height)), frame, charZ: -40 });
+      const v = await CharView.create(canvas, { width: Math.max(60, Math.round(r.width)), height: Math.max(80, Math.round(r.height)), frame, charZ: -40,
+        petAt: { x: PODIUM.W / 2 - 20, y: PODIUM.TOP, z: 4, turn: -0.45, maxH: 62, maxW: 104 } });   // their pet sits on the podium's top, beside them
       v.add(podium.group);
       v.set(await lookOf(uid));
       return v;

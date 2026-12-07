@@ -4113,3 +4113,22 @@ revoke execute on function public.skill_nodes(), public.cape_needs_99() from pub
 revoke execute on function public.skill_spawn(uuid), public.skill_claim(bigint) from public, anon;
 grant execute on function public.skill_spawn(uuid), public.skill_claim(bigint) to authenticated;
 grant execute on function public.skill_stats(uuid), public.skill_hiscores(), public.cape_skill(text) to anon, authenticated;
+
+
+-- ───────────────────────────── pets on the podium (patch 036) ─────────────────────────────
+alter table public.characters add column if not exists pet text;
+
+create or replace function public.set_pet(p_pet text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'Sign in first'; end if;
+  if p_pet is not null and not exists (select 1 from public.skill_pets where user_id = auth.uid() and pet = p_pet) then
+    raise exception 'You don''t have that pet yet';
+  end if;
+  -- not a new row: the first save of a character is free, and a row made here would make it look like a change
+  update public.characters set pet = p_pet, updated_at = now() where user_id = auth.uid();
+  if not found then raise exception 'Save your character first'; end if;
+end $$;
+
+revoke execute on function public.set_pet(text) from public, anon;
+grant execute on function public.set_pet(text) to authenticated;

@@ -7,7 +7,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js';
 
 const BASE = new URL('../models/', import.meta.url).href;
-const MV = 8;   // bump when the models are re-exported, so browsers fetch the new files
+const MV = 9;   // bump when the models are re-exported, so browsers fetch the new files
 const KIT_SLOT = { 0: 8, 1: 11, 2: 4, 3: 6, 4: 9, 5: 7, 6: 10 };          // body part -> equipment slot
 export const DEFAULT_KITS = [[0, 10, 18, 26, 33, 36, 42], [46, 296, 56, 61, 67, 70, 79]];   // male, female (296: clean-shaven; heads need a jaw kit to close the chin)
 // Player colours, from the game client: each body colour slot (hair, torso, legs, feet, skin) replaces a placeholder
@@ -54,7 +54,8 @@ async function model(id) {
     const u8 = (n) => { const a = new Uint8Array(buf.slice(o, o + n)); o += n; return a; };
     const x = i16(nv), y = i16(nv), z = i16(nv), skin = u8(nv), a = u16(nf), b = u16(nf), c = u16(nf), color = u16(nf), pri = u8(nf), type = u8(nf);
     const tex = flags & 1 ? i16(nf) : null;
-    return { nv, nf, x, y, z, skin, a, b, c, color, pri, type, tex };
+    const alpha = flags & 2 ? u8(nf) : null;             // see-through faces (the level-up fireworks): 0 solid .. 255 invisible
+    return { nv, nf, x, y, z, skin, a, b, c, color, pri, type, tex, alpha };
   })());
   return A.models.get(id);
 }
@@ -111,6 +112,7 @@ export async function buildCharacter(look) {
   for (const p of parts) { nv += p.m.nv; nf += p.m.nf; }
   const base = new Float32Array(nv * 3), faces = new Uint32Array(nf * 3), cols = new Float32Array(nf * 3);
   const pri = new Uint8Array(nf), flat = new Uint8Array(nf), hand = new Uint8Array(nf), groups = [];
+  const alpha = parts.some((p) => p.m.alpha) ? new Uint8Array(nf) : null;
   let vo = 0, fo = 0;
   for (const p of parts) {
     const m = p.m, rc = new Map(p.rc), rt = new Map(p.rt);
@@ -127,10 +129,13 @@ export async function buildCharacter(look) {
       const [r, g, b] = hsl2rgb(col);
       cols[3 * F] = toLinear(r); cols[3 * F + 1] = toLinear(g); cols[3 * F + 2] = toLinear(b);
       pri[F] = Math.min(11, m.pri[f]); flat[F] = m.type[f] === 1 || m.type[f] === 3 ? 1 : 0; hand[F] = p.hand ? 1 : 0;
+      if (alpha && m.alpha) alpha[F] = m.alpha[f];
     }
     vo += m.nv; fo += m.nf;
   }
-  return { nv, nf, base, faces, cols, pri, flat, hand, groups };
+  // an NPC's own size (Rocky and the Phoenix are drawn smaller than their models): applied after animating, like the game
+  const sc = npc ? { xz: (npc.sx || 128) / 128, y: (npc.sy || 128) / 128 } : null;
+  return { nv, nf, base, faces, cols, pri, flat, hand, groups, alpha, sc, idle: npc?.idle };
 }
 
 // ── the game's bone transforms (origin / translate / rotate / scale) ──
@@ -170,7 +175,114 @@ function pose(c, anim, ia, ib, t, out) {
   }
 }
 
-/** A canvas showing one character. opts: width, height, turn (slow left-right turn), camY, camZ, aimY, fov */
+// ── animation and drawing, shared by a view's character and its extras (a pet, the level-up fireworks) ──
+// A "figure" is { c (built geometry), P (posed vertices), mesh, seq, frame, t, loop, done, pace, idleSeq, ... }.
+function startSeq(fig, seq, done, loop) {
+  fig.pace ??= 0.88 + Math.random() * 0.24; fig.phase ??= Math.random() * 6.283;
+  fig.seq = seq; fig.loop = loop; fig.done = done; fig.frame = 0; fig.t = performance.now();
+  const n = fig.anims?.[seq]?.frames.length;
+  if (loop && n) fig.frame = Math.floor(Math.random() * n);
+}
+// step the animation to `now` and pose it; false when there is nothing to draw this frame
+function advance(fig, now) {
+  if (!fig.c) return false;
+  const anim = fig.anims?.[fig.seq];
+  if (!anim) return false;
+  const k = fig.loop ? fig.pace || 1 : 1;
+  let len = anim.lengths[fig.frame] * 20 * k;                 // frame lengths are client cycles of 20 ms
+  while (now - fig.t >= len) {
+    fig.t += len; fig.frame++;
+    if (fig.frame >= anim.frames.length) {
+      if (fig.loop) fig.frame = 0;
+      else { fig.frame = anim.frames.length - 1; fig.t = now; const cb = fig.done; fig.done = null; if (cb) cb(); else startSeq(fig, fig.idleSeq || 808, null, true); return false; }
+    }
+    len = anim.lengths[fig.frame] * 20 * k;
+  }
+  const last = fig.frame === anim.frames.length - 1, next = last ? (fig.loop ? 0 : fig.frame) : fig.frame + 1;
+  pose(fig.c, anim, fig.frame, next, next !== fig.frame ? Math.min(1, (now - fig.t) / len) : 0, fig.P);
+  return true;
+}
+// a mesh for a built figure: vertex colours, with an alpha channel when it has see-through faces
+function figureMesh(c, material) {
+  const geo = new THREE.BufferGeometry(), n = c.nf * 9, cs = c.alpha ? 4 : 3;
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n), 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n), 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(c.nf * 3 * cs), cs));
+  return new THREE.Mesh(geo, material);
+}
+function prepare(fig, c) {
+  Object.assign(fig, { c, P: new Float32Array(c.base.length), VN: new Float32Array(c.base.length), fn: new Float32Array(c.nf * 3),
+    depth: new Float32Array(c.nf), order: new Int32Array(c.nf), buckets: [...Array(12)].map(() => []) });
+}
+// the game's face order: priorities 0-9 in turn, far to near; 10 and 11 slot in by depth before groups 0, 3, 5.
+// Writes the posed faces into fig.mesh in that order; returns how many faces were written.
+function paint(fig, camera, hideHands) {
+  const c = fig.c, P = fig.P, VN = fig.VN, F = c.faces, fn = fig.fn, d = fig.depth, B = fig.buckets, order = fig.order;
+  const kx = c.sc?.xz || 1, ky = c.sc?.y || 1;
+  const X = (v) => P[3 * v] * kx, Y = (v) => -P[3 * v + 1] * ky, Z = (v) => -P[3 * v + 2] * kx;
+  VN.fill(0);
+  for (let f = 0; f < c.nf; f++) {
+    const a = F[3 * f], b = F[3 * f + 1], e = F[3 * f + 2];
+    const ux = X(b) - X(a), uy = Y(b) - Y(a), uz = Z(b) - Z(a), vx = X(e) - X(a), vy = Y(e) - Y(a), vz = Z(e) - Z(a);
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1;
+    fn[3 * f] = nx / l; fn[3 * f + 1] = ny / l; fn[3 * f + 2] = nz / l;
+    if (!c.flat[f]) for (const v of [a, b, e]) { VN[3 * v] += fn[3 * f]; VN[3 * v + 1] += fn[3 * f + 1]; VN[3 * v + 2] += fn[3 * f + 2]; }
+  }
+  for (const b of B) b.length = 0;
+  // depth as the camera sees it: the turn (mesh rotation) and the camera's own position count, as in the game,
+  // which sorts after turning the model. Sorting in the model's own space put side-on parts (shoulder pads,
+  // capes) in the wrong order whenever the character turned.
+  camera.updateMatrixWorld();
+  const th = fig.mesh.rotation.y, cs = Math.cos(th), sn = Math.sin(th), mp = fig.mesh.position;
+  const cp = camera.position, cd = camera.getWorldDirection(fig._dir ||= new THREE.Vector3());
+  const VD = fig._vd && fig._vd.length >= c.nv ? fig._vd : (fig._vd = new Float32Array(c.nv));
+  for (let v = 0; v < c.nv; v++) {
+    const x = X(v), z = Z(v), wx = x * cs + z * sn + mp.x, wz = -x * sn + z * cs + mp.z;
+    VD[v] = (wx - cp.x) * cd.x + (Y(v) + mp.y - cp.y) * cd.y + (wz - cp.z) * cd.z;
+  }
+  for (let f = 0; f < c.nf; f++) {
+    if (hideHands && c.hand[f]) continue;                       // weapon and shield go away during emotes
+    d[f] = (VD[F[3 * f]] + VD[F[3 * f + 1]] + VD[F[3 * f + 2]]) / 3;
+    B[c.pri[f]].push(f);
+  }
+  for (const b of B) b.sort((p, q) => d[q] - d[p]);
+  const avg = (...gs) => { let n = 0, t = 0; for (const g of gs) for (const f of B[g]) { t += d[f]; n++; } return n ? t / n : 0; };
+  const a12 = avg(1, 2), a34 = avg(3, 4), a68 = avg(6, 8), tail = B[10].concat(B[11]);
+  let ti = 0, k = 0; const nextD = () => (ti < tail.length ? d[tail[ti]] : -1e9);
+  for (let p = 0; p < 10; p++) {
+    const lim = p === 0 ? a12 : p === 3 ? a34 : p === 5 ? a68 : null;
+    if (lim != null) while (nextD() > lim) order[k++] = tail[ti++];
+    for (const f of B[p]) order[k++] = f;
+  }
+  while (ti < tail.length) order[k++] = tail[ti++];
+  const geo = fig.mesh.geometry, pos = geo.attributes.position.array, nor = geo.attributes.normal.array, col = geo.attributes.color.array;
+  const cw = c.alpha ? 4 : 3;
+  for (let i = 0; i < k; i++) {
+    const f = order[i];
+    for (let j = 0; j < 3; j++) {
+      const v = F[3 * f + j], q = 9 * i + 3 * j, w = cw * (3 * i + j);
+      pos[q] = X(v); pos[q + 1] = Y(v); pos[q + 2] = Z(v);
+      let nx = fn[3 * f], ny = fn[3 * f + 1], nz = fn[3 * f + 2];
+      if (!c.flat[f]) {
+        // smooth normal, unless this corner's average points away from the face: two-sided cloth (banners, capes)
+        // shares corners between its front and back faces, their normals cancel and the leftover lights it black
+        const l = Math.hypot(VN[3 * v], VN[3 * v + 1], VN[3 * v + 2]);
+        if (l > 1e-6) { const sx = VN[3 * v] / l, sy = VN[3 * v + 1] / l, sz = VN[3 * v + 2] / l;
+          if (sx * nx + sy * ny + sz * nz > 0.25) { nx = sx; ny = sy; nz = sz; } }
+      }
+      nor[q] = nx; nor[q + 1] = ny; nor[q + 2] = nz;
+      col[w] = c.cols[3 * f]; col[w + 1] = c.cols[3 * f + 1]; col[w + 2] = c.cols[3 * f + 2];
+      if (cw === 4) col[w + 3] = 1 - c.alpha[f] / 255;
+    }
+  }
+  geo.setDrawRange(0, k * 3);
+  geo.attributes.position.needsUpdate = true; geo.attributes.normal.needsUpdate = true; geo.attributes.color.needsUpdate = true;
+  geo.computeBoundingSphere();
+  return k;
+}
+
+/** A canvas showing one character. opts: width, height, turn (slow left-right turn), camY, camZ, aimY, fov,
+ *  petAt: { x, y, z, turn } where the look's pet sits (the stage puts it on the podium's top) */
 export class CharView {
   static async create(canvas, opts = {}) { const v = new CharView(canvas, opts); v.anims = (await loadAssets()).anims; return v; }
   constructor(canvas, opts) {
@@ -190,24 +302,61 @@ export class CharView {
     // overlapping pieces (shirt details, amulets over armour) come out right
     this.material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide, depthTest: false, depthWrite: true });
     this.c = null; this.alive = true;
+    this.pet = null; this.fx = null;          // extras: { key, c, P, mesh, seq, ... } drawn after the character
     if (!this.opts.still) requestAnimationFrame((t) => this.tick(t));
   }
   async set(look) {
     this.extent = null; this._measure = 40;
     const c = await buildCharacter(look);
-    const geo = new THREE.BufferGeometry(), n = c.nf * 9;
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n), 3));
-    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n), 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n), 3));
     if (this.mesh) { this.scene.remove(this.mesh); this.mesh.geometry.dispose(); }
-    this.mesh = new THREE.Mesh(geo, this.material); this.mesh.renderOrder = 0; this.mesh.position.z = this.opts.charZ || 0; this.scene.add(this.mesh);
-    Object.assign(this, { c, P: new Float32Array(c.base.length), VN: new Float32Array(c.base.length), fn: new Float32Array(c.nf * 3),
-      depth: new Float32Array(c.nf), order: new Int32Array(c.nf), buckets: [...Array(12)].map(() => []) });
-    // the weapon's stance (two-handed swords, banners, staves...: stances.json from export_stances.mjs) is the idle pose
+    this.mesh = figureMesh(c, this.material); this.mesh.renderOrder = 0; this.mesh.position.z = this.opts.charZ || 0; this.scene.add(this.mesh);
+    prepare(this, c);
+    // the weapon's stance (two-handed swords, banners, staves...: stances.json from export_stances.mjs) is the idle pose; an NPC has its own
     const was = this.idleSeq;
-    this.idleSeq = (await loadAssets()).stances?.[look.equipped?.[3]] || 808;
+    this.idleSeq = c.idle || (await loadAssets()).stances?.[look.equipped?.[3]] || 808;
     if (!this.anims?.[this.idleSeq]) this.idleSeq = 808;
     if (this.seq == null || this.seq === was) this.play(this.idleSeq, null, true);
+    if (this.opts.petAt) await this.setPet(look.pet || null);
+  }
+  /** The look's pet (a key of models/npcs.json without 'pet_', e.g. 'beaver'), sitting at opts.petAt with its idle animation */
+  async setPet(key) {
+    if ((this.pet?.key || null) === key) return;
+    if (this.pet) { this.scene.remove(this.pet.mesh); this.pet.mesh.geometry.dispose(); this.pet = null; }
+    const A = await loadAssets();
+    if (!key || !A.npcs['pet_' + key]) return;
+    const c = await buildCharacter({ npc: 'pet_' + key }), at = this.opts.petAt || { x: 60, y: 0, z: 30 };
+    this._petMat ||= new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide, depthTest: false, depthWrite: true });
+    const fig = { key, anims: this.anims };
+    fig.mesh = figureMesh(c, this._petMat); fig.mesh.renderOrder = 2; fig.mesh.position.set(at.x, at.y, at.z); fig.mesh.rotation.y = at.turn ?? -0.35;
+    prepare(fig, c); fig.idleSeq = this.anims[c.idle] ? c.idle : null;
+    // its size at rest: a model that sits off the ground (the Heron's) is stood on the surface, and with at.maxH / at.maxW
+    // big pets (Rock golem, Rift guardian, the Heron's wings) shrink to fit beside you; small ones keep the game's size
+    if (fig.idleSeq) pose(c, this.anims[fig.idleSeq], 0, 0, 0, fig.P); else fig.P.set(c.base);
+    let lo = 1e9, hi = -1e9, wide = 0;
+    for (let i = 0; i < fig.P.length; i += 3) {
+      const y = -fig.P[i + 1] * (c.sc?.y || 1); if (y < lo) lo = y; if (y > hi) hi = y;
+      wide = Math.max(wide, Math.abs(fig.P[i]) * (c.sc?.xz || 1), Math.abs(fig.P[i + 2]) * (c.sc?.xz || 1));
+    }
+    const k = Math.min(1, at.maxH ? at.maxH / Math.max(1, hi - lo) : 1, at.maxW ? at.maxW / Math.max(1, 2 * wide) : 1);
+    c.sc = { xz: (c.sc?.xz || 1) * k, y: (c.sc?.y || 1) * k };
+    fig.mesh.position.y = at.y - lo * k + (key === 'heron' ? 16 : 0);   // the Heron follower flies (wings out), so it hovers
+    if (fig.idleSeq) startSeq(fig, fig.idleSeq, null, true);
+    this.pet = fig; this.scene.add(fig.mesh);
+  }
+  /** The game's level-up fireworks around the character: kind 'levelup' | '99' | 'max'. Resolves when they finish. */
+  async burst(kind = 'levelup') {
+    const A = await loadAssets(), key = 'fx_' + kind;
+    if (!A.npcs[key]) return;
+    const c = await buildCharacter({ npc: key });
+    if (this.fx) { this.scene.remove(this.fx.mesh); this.fx.mesh.geometry.dispose(); }
+    this._fxMat ||= new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, depthTest: false, depthWrite: false });
+    const fig = { key, anims: this.anims };
+    fig.mesh = figureMesh(c, this._fxMat); fig.mesh.renderOrder = 3; fig.mesh.position.z = this.opts.charZ || 0;
+    prepare(fig, c); this.fx = fig; this.scene.add(fig.mesh);
+    return new Promise((done) => startSeq(fig, c.idle, () => {
+      if (this.fx === fig) { this.scene.remove(fig.mesh); fig.mesh.geometry.dispose(); this.fx = null; }
+      done();
+    }, false));
   }
   resize(width, height) {
     if (width < 2 || height < 2 || (width === this.opts.width && height === this.opts.height)) return;
@@ -226,102 +375,29 @@ export class CharView {
   add(obj) { this.scene.add(obj); }
   // Idle loops start at a random point and run at each character's own pace (0.88-1.12x), so a row of characters
   // never breathes in step (Jeff, Dec 6). Emotes play from the start at the game's speed.
-  play(seq, done, loop = false) {
-    this.pace ??= 0.88 + Math.random() * 0.24; this.phase ??= Math.random() * 6.283;
-    this.seq = seq; this.loop = loop; this.done = done; this.frame = 0; this.t = performance.now();
-    const n = this.anims?.[seq]?.frames.length;
-    if (loop && n) this.frame = Math.floor(Math.random() * n);
-  }
+  play(seq, done, loop = false) { startSeq(this, seq, done, loop); }
   destroy() { this.alive = false; this.renderer.dispose(); }
   tick(now) {
     if (!this.alive) return;
     requestAnimationFrame((t) => this.tick(t));
     if (!this.c) return;
-    const anim = this.anims?.[this.seq];
-    if (!anim) return;
-    const k = this.loop ? this.pace || 1 : 1;
-    let len = anim.lengths[this.frame] * 20 * k;                 // frame lengths are client cycles of 20 ms
-    while (now - this.t >= len) {
-      this.t += len; this.frame++;
-      if (this.frame >= anim.frames.length) {
-        if (this.loop) this.frame = 0;
-        else { this.frame = anim.frames.length - 1; this.t = now; const cb = this.done; this.done = null; if (cb) cb(); else this.play(this.idleSeq || 808, null, true); return; }
-      }
-      len = anim.lengths[this.frame] * 20 * k;
-    }
-    const last = this.frame === anim.frames.length - 1, next = last ? (this.loop ? 0 : this.frame) : this.frame + 1;
-    pose(this.c, anim, this.frame, next, next !== this.frame ? Math.min(1, (now - this.t) / len) : 0, this.P);
+    if (!advance(this, now)) return;
     if (this.opts.turn) this.mesh.rotation.y = Math.sin(now / 1800 + (this.phase || 0)) * 0.9;     // the appearance screen's slow turn
+    for (const x of [this.pet, this.fx]) if (x && advance(x, now)) paint(x, this.camera, false);
+    if (this.fx && this.opts.turn) this.fx.mesh.rotation.y = this.mesh.rotation.y;
     this.draw(this.seq !== (this.idleSeq || 808));
   }
-  // the game's face order: priorities 0-9 in turn, far to near; 10 and 11 slot in by depth before groups 0, 3, 5
   draw(hideHands) {
-    const c = this.c, P = this.P, VN = this.VN, F = c.faces, fn = this.fn, d = this.depth, B = this.buckets, order = this.order;
-    const X = (v) => P[3 * v], Y = (v) => -P[3 * v + 1], Z = (v) => -P[3 * v + 2];
-    VN.fill(0);
-    for (let f = 0; f < c.nf; f++) {
-      const a = F[3 * f], b = F[3 * f + 1], e = F[3 * f + 2];
-      const ux = X(b) - X(a), uy = Y(b) - Y(a), uz = Z(b) - Z(a), vx = X(e) - X(a), vy = Y(e) - Y(a), vz = Z(e) - Z(a);
-      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1;
-      fn[3 * f] = nx / l; fn[3 * f + 1] = ny / l; fn[3 * f + 2] = nz / l;
-      if (!c.flat[f]) for (const v of [a, b, e]) { VN[3 * v] += fn[3 * f]; VN[3 * v + 1] += fn[3 * f + 1]; VN[3 * v + 2] += fn[3 * f + 2]; }
-    }
-    for (const b of B) b.length = 0;
-    // depth as the camera sees it: the turn (mesh rotation) and the camera's own position count, as in the game,
-    // which sorts after turning the model. Sorting in the model's own space put side-on parts (shoulder pads,
-    // capes) in the wrong order whenever the character turned.
-    this.camera.updateMatrixWorld();
-    const th = this.mesh.rotation.y, cs = Math.cos(th), sn = Math.sin(th), mz = this.mesh.position.z;
-    const cp = this.camera.position, cd = this.camera.getWorldDirection(this._dir ||= new THREE.Vector3());
-    const VD = this._vd && this._vd.length >= c.nv ? this._vd : (this._vd = new Float32Array(c.nv));
-    for (let v = 0; v < c.nv; v++) {
-      const x = X(v), z = Z(v), wx = x * cs + z * sn, wz = -x * sn + z * cs + mz;
-      VD[v] = (wx - cp.x) * cd.x + (Y(v) - cp.y) * cd.y + (wz - cp.z) * cd.z;
-    }
-    for (let f = 0; f < c.nf; f++) {
-      if (hideHands && c.hand[f]) continue;                       // weapon and shield go away during emotes
-      d[f] = (VD[F[3 * f]] + VD[F[3 * f + 1]] + VD[F[3 * f + 2]]) / 3;
-      B[c.pri[f]].push(f);
-    }
-    for (const b of B) b.sort((p, q) => d[q] - d[p]);
-    const avg = (...gs) => { let n = 0, t = 0; for (const g of gs) for (const f of B[g]) { t += d[f]; n++; } return n ? t / n : 0; };
-    const a12 = avg(1, 2), a34 = avg(3, 4), a68 = avg(6, 8), tail = B[10].concat(B[11]);
-    let ti = 0, k = 0; const nextD = () => (ti < tail.length ? d[tail[ti]] : -1e9);
-    for (let p = 0; p < 10; p++) {
-      const lim = p === 0 ? a12 : p === 3 ? a34 : p === 5 ? a68 : null;
-      if (lim != null) while (nextD() > lim) order[k++] = tail[ti++];
-      for (const f of B[p]) order[k++] = f;
-    }
-    while (ti < tail.length) order[k++] = tail[ti++];
-    const geo = this.mesh.geometry, pos = geo.attributes.position.array, nor = geo.attributes.normal.array, col = geo.attributes.color.array;
-    for (let i = 0; i < k; i++) {
-      const f = order[i];
-      for (let j = 0; j < 3; j++) {
-        const v = F[3 * f + j], q = 9 * i + 3 * j;
-        pos[q] = X(v); pos[q + 1] = Y(v); pos[q + 2] = Z(v);
-        let nx = fn[3 * f], ny = fn[3 * f + 1], nz = fn[3 * f + 2];
-        if (!c.flat[f]) {
-          // smooth normal, unless this corner's average points away from the face: two-sided cloth (banners, capes)
-          // shares corners between its front and back faces, their normals cancel and the leftover lights it black
-          const l = Math.hypot(VN[3 * v], VN[3 * v + 1], VN[3 * v + 2]);
-          if (l > 1e-6) { const sx = VN[3 * v] / l, sy = VN[3 * v + 1] / l, sz = VN[3 * v + 2] / l;
-            if (sx * nx + sy * ny + sz * nz > 0.25) { nx = sx; ny = sy; nz = sz; } }
-        }
-        nor[q] = nx; nor[q + 1] = ny; nor[q + 2] = nz;
-        col[q] = c.cols[3 * f]; col[q + 1] = c.cols[3 * f + 1]; col[q + 2] = c.cols[3 * f + 2];
-      }
-    }
-    geo.setDrawRange(0, k * 3);
+    const k = paint(this, this.camera, hideHands);
     // how tall the look is (a banner or a staff reaches well above the head): measured over the first frames after
     // set(), so a camera that frames by it (the store's try-on) can back off to fit the whole thing
     if (this._measure > 0) {
       this._measure--;
+      const pos = this.mesh.geometry.attributes.position.array;
       let lo = 1e9, hi = -1e9; for (let i = 1; i < k * 9; i += 3) { const y = pos[i]; if (y < lo) lo = y; if (y > hi) hi = y; }
       const e = this.extent;
       if (!e || hi > e.top + 4 || lo < e.bottom - 4) { this.extent = { top: Math.max(hi, e?.top ?? -1e9), bottom: Math.min(lo, e?.bottom ?? 1e9) }; this.applyFrame(); }
     }
-    geo.attributes.position.needsUpdate = true; geo.attributes.normal.needsUpdate = true; geo.attributes.color.needsUpdate = true;
-    geo.computeBoundingSphere();
     this.renderer.render(this.scene, this.camera);
   }
 }
@@ -387,5 +463,5 @@ export async function lookFromRow(sb, row) {
     const v = row.looks?.[id] && by.get(row.looks[id]);
     equipped[slot] = (v || it).draw; hides[slot] = it.hides || [];
   }
-  return { body: row.body || 0, kits: row.kits || {}, colors: row.colors || [], equipped, hides };
+  return { body: row.body || 0, kits: row.kits || {}, colors: row.colors || [], equipped, hides, pet: row.pet || null };
 }

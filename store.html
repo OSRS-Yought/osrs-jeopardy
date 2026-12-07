@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796615703">
+<link rel="stylesheet" href="css/style.css?v=1796617142">
 <title>OSRS Jeopardy · Store</title>
 </head>
 <body>
@@ -16,7 +16,7 @@
 <main class="wrap" style="padding-top:12px;padding-bottom:6px" id="main"><p class="muted">Loading…</p></main>
 <footer class="wrap credit muted">Item pictures from the <a href="https://oldschool.runescape.wiki/">Old School RuneScape Wiki</a>. Created using intellectual property belonging to Jagex Limited under the terms of Jagex's Fan Content Policy. This content is not endorsed by or affiliated with Jagex.</footer>
 <script type="module">
-import { sb, header, me, esc, gp, toast, signIn, myBank, levelFor, SKILLS } from './js/app.js?v=1796615703';
+import { sb, header, me, esc, gp, toast, signIn, myBank, levelFor, SKILLS } from './js/app.js?v=1796617142';
 await header();
 const main = document.getElementById('main');
 const user = await me();
@@ -131,6 +131,7 @@ async function run() {
   $('list').addEventListener('scroll', () => { const l = $('list'); if (l.scrollTop + l.clientHeight > l.scrollHeight - 400) more(); }, { passive: true });
   $('rail').addEventListener('click', (e) => { const b = e.target.closest('[data-view]'); if (!b) return; st.view = b.dataset.view; draw(); });
   $('q').addEventListener('input', () => { st.q = $('q').value.trim().toLowerCase(); draw(); });
+  { const q0 = new URLSearchParams(location.search).get('q'); if (q0) { $('q').value = q0; st.q = q0.trim().toLowerCase(); draw(); } }   // store.html?q=cooking cape (the 99 banner's link)
   $('sort').addEventListener('change', () => { st.sort = $('sort').value; draw(); });
   $('list').addEventListener('click', (e) => {
     const t = e.target.closest('.stile'); if (!t) return;

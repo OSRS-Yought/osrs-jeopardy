@@ -1,6 +1,6 @@
 // Sound: per-person settings, music clues, the Final song (uploaded by the admin), and synthesized sound effects.
 // Settings live in this browser only.
-import { clipUrl } from './app.js?v=1796615703';
+import { clipUrl } from './app.js?v=1796617142';
 
 const KEY = 'osrsj-audio-v2';
 export const FINAL_SONG = 'site/final-song.mp3';     // storage path the admin page uploads to
@@ -119,6 +119,19 @@ export function createAudio(where) {
       clip.play().catch(() => api.onBlocked?.());
     },
     stopClip() { if (clip) { clip.pause(); clip = null; } },
+    /** A level-up: the game's fireworks sound and the skill's jingle (sounds/jingles, from the OSRS wiki), on the game
+     *  sounds channel. Skipped while a music clue is playing, so it never talks over a clue. */
+    async levelUp(name) {
+      if (!on('sfx') || !ctx || (clip && !clip.paused)) return;
+      const load = async (n) => (buffers['j:' + n] ||= await fetch(`sounds/jingles/${n}.mp3`).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).catch(() => null));
+      const [fw, jg] = await Promise.all([load('fireworks'), load(name)]);
+      const t0 = ctx.currentTime + 0.02, v = vol('sfx');
+      for (const [buf, g] of [[fw, 0.8], [jg, 0.9]]) {
+        if (!buf) continue;
+        const src = ctx.createBufferSource(), a = ctx.createGain();
+        src.buffer = buf; a.gain.value = v * g; src.connect(a).connect(ctx.destination); src.start(t0);
+      }
+    },
     startSong(offsetMs = 0) {
       api.stopSong();
       if (!musicVol('theme')) return;
