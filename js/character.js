@@ -190,6 +190,7 @@ export class CharView {
     if (!this.opts.still) requestAnimationFrame((t) => this.tick(t));
   }
   async set(look) {
+    this.extent = null; this._measure = 40;
     const c = await buildCharacter(look);
     const geo = new THREE.BufferGeometry(), n = c.nf * 9;
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n), 3));
@@ -215,7 +216,7 @@ export class CharView {
   // opts.frame(width, height) -> { fov, camY, camZ, aimY }: a camera worked out from the canvas size (the stage's podiums)
   applyFrame() {
     if (!this.opts.frame) return;
-    const f = this.opts.frame(this.opts.width, this.opts.height);
+    const f = this.opts.frame(this.opts.width, this.opts.height, this.extent);
     this.camera.fov = f.fov; this.camera.position.set(0, f.camY, f.camZ); this.camera.lookAt(0, f.aimY, 0); this.camera.updateProjectionMatrix();
   }
   /** Something else in the character's scene (the stage's podium); opts.charZ moves the character back behind it */
@@ -296,12 +297,26 @@ export class CharView {
         const v = F[3 * f + j], q = 9 * i + 3 * j;
         pos[q] = X(v); pos[q + 1] = Y(v); pos[q + 2] = Z(v);
         let nx = fn[3 * f], ny = fn[3 * f + 1], nz = fn[3 * f + 2];
-        if (!c.flat[f]) { const l = Math.hypot(VN[3 * v], VN[3 * v + 1], VN[3 * v + 2]) || 1; nx = VN[3 * v] / l; ny = VN[3 * v + 1] / l; nz = VN[3 * v + 2] / l; }
+        if (!c.flat[f]) {
+          // smooth normal, unless this corner's average points away from the face: two-sided cloth (banners, capes)
+          // shares corners between its front and back faces, their normals cancel and the leftover lights it black
+          const l = Math.hypot(VN[3 * v], VN[3 * v + 1], VN[3 * v + 2]);
+          if (l > 1e-6) { const sx = VN[3 * v] / l, sy = VN[3 * v + 1] / l, sz = VN[3 * v + 2] / l;
+            if (sx * nx + sy * ny + sz * nz > 0.25) { nx = sx; ny = sy; nz = sz; } }
+        }
         nor[q] = nx; nor[q + 1] = ny; nor[q + 2] = nz;
         col[q] = c.cols[3 * f]; col[q + 1] = c.cols[3 * f + 1]; col[q + 2] = c.cols[3 * f + 2];
       }
     }
     geo.setDrawRange(0, k * 3);
+    // how tall the look is (a banner or a staff reaches well above the head): measured over the first frames after
+    // set(), so a camera that frames by it (the store's try-on) can back off to fit the whole thing
+    if (this._measure > 0) {
+      this._measure--;
+      let lo = 1e9, hi = -1e9; for (let i = 1; i < k * 9; i += 3) { const y = pos[i]; if (y < lo) lo = y; if (y > hi) hi = y; }
+      const e = this.extent;
+      if (!e || hi > e.top + 4 || lo < e.bottom - 4) { this.extent = { top: Math.max(hi, e?.top ?? -1e9), bottom: Math.min(lo, e?.bottom ?? 1e9) }; this.applyFrame(); }
+    }
     geo.attributes.position.needsUpdate = true; geo.attributes.normal.needsUpdate = true; geo.attributes.color.needsUpdate = true;
     geo.computeBoundingSphere();
     this.renderer.render(this.scene, this.camera);
