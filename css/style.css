@@ -1385,3 +1385,20 @@ body.bigboard .fr-strip .final-card img { max-height: 8vh; }
 }
 .dpaid { margin: 10px 0 0; font-family: var(--game-font); font-size: clamp(20px, 2.2vw, 30px); color: var(--gold); text-shadow: var(--px) var(--px) 0 #000; }
 .dprize { color: var(--gold); font-weight: 700; }
+
+/* ── play-along (game page, watchers) ── */
+.along { display: flex; flex-direction: column; gap: 8px; background: var(--card); border: 1px solid #22309e; border-radius: 14px; padding: 10px 14px; width: min(1100px, 100%); margin: 0 auto; }
+.al-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.al-k { font-family: var(--game-font); color: var(--gold); font-size: 22px; text-shadow: var(--px) var(--px) 0 #000; }
+.al-score { font-family: var(--game-font); font-size: 22px; color: var(--ink); text-shadow: var(--px) var(--px) 0 #000; }
+.al-top { list-style: none; margin: 0 0 0 auto; padding: 0; display: flex; gap: 14px; font-size: 14px; flex-wrap: wrap; }
+.al-top li b { color: var(--gold); } .al-top li.me { color: var(--gold); }
+.al-body { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; font-size: 15px; margin: 0; }
+.al-body label { font-weight: 600; color: var(--muted); font-size: 14px; }
+.al-body .row { flex: 1; min-width: min(100%, 320px); flex-wrap: nowrap; }
+.al-body .row #al-a { flex: 1; min-width: 0; background: var(--night); }
+.al-body #al-w { background: var(--night); }
+.al-right b { color: var(--ok); } .al-wrong b { color: var(--bad); }
+.al-paid { color: var(--gold); font-family: var(--game-font); font-size: 20px; text-shadow: var(--px) var(--px) 0 #000; }
+@media (max-width: 700px) { .al-top { margin-left: 0; width: 100%; } .al-k, .al-score { font-size: 18px; } }
+@media (max-width: 700px) { .al-body .row { flex-wrap: wrap; } .al-body #al-w { max-width: none !important; flex: 1 1 100%; } .al-top { gap: 10px; font-size: 13px; } }

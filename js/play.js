@@ -1,11 +1,11 @@
 // Contestant page, spectator page and big-board view (?view=board) for one game.
-import { sb, header, me, esc, gp, qs, toast, signIn, spinState, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796610661';
-import { boardHTML, podiumsHTML, clueHTML, finalHTML, spinHTML, statusLine, introHTML, fitClues, resultsHTML, resultCards, gameLogStats, payoutNowHTML } from './render.js?v=1796610661';
-import { createSkilling } from './skilling.js?v=1796610661';
-import { createAudio, mountPanel } from './audio.js?v=1796610661';
-import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796610661';
-import { createStage } from './stage.js?v=1796610661';
-import { portrait } from './character.js?v=1796610661';
+import { sb, header, me, esc, gp, qs, toast, signIn, spinState, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796611175';
+import { boardHTML, podiumsHTML, clueHTML, finalHTML, spinHTML, statusLine, introHTML, fitClues, resultsHTML, resultCards, gameLogStats, payoutNowHTML } from './render.js?v=1796611175';
+import { createSkilling } from './skilling.js?v=1796611175';
+import { createAudio, mountPanel } from './audio.js?v=1796611175';
+import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796611175';
+import { createStage } from './stage.js?v=1796611175';
+import { portrait } from './character.js?v=1796611175';
 
 const id = qs('id');
 const bigBoard = qs('view') === 'board';
@@ -132,7 +132,8 @@ function render() {
   }
   noteArm();
   // A seated contestant gets the one-screen layout for the whole game, Final and results included.
-  document.body.classList.toggle('contestant', !bigBoard && game.status !== 'lobby' && (!!mySeat() || st.phase === 'done'));
+  document.body.classList.toggle('contestant', !bigBoard && game.status !== 'lobby' && (!!mySeat() || st.phase === 'done' || ['round1', 'round2', 'final'].includes(game.status)));
+  document.body.classList.toggle('watching', !bigBoard && !mySeat() && game.status !== 'lobby');
   document.body.classList.toggle('phase-done', st.phase === 'done');
   // Final wager and drawing pad: on wide screens they sit beside the clue instead of under it.
   document.body.classList.toggle('final-side', !bigBoard && (players.find((p) => p.user_id === user?.id)?.score > 0)
@@ -181,7 +182,7 @@ function render() {
 let tourStarted = false;
 function gameTour() {
   if (tourStarted) return; tourStarted = true;
-  import('./tour.js?v=1796610661').then(({ runTour }) => runTour('game', [
+  import('./tour.js?v=1796611175').then(({ runTour }) => runTour('game', [
     { el: '#stage', title: 'The board', text: 'Six categories, five clues each, worth more further down. Whoever is in control picks the next square. When it\'s you, click a square, then click it again to lock it in.' },
     { el: '#me', title: 'Buzz in', text: 'When a clue is read, the buzzer appears down here and lights up when it\'s open. Tap it or press Space. Buzzing too early locks you out for a quarter of a second.' },
     { el: '#podiums', title: 'Answer and score', text: 'The first to buzz answers, out loud in voice or in the box that appears if you\'re not in voice. A right answer adds the clue\'s value; a wrong one takes it away.' },
@@ -278,6 +279,7 @@ let finalDraft = { answer: '', drawing: null, typing: false, wagerSent: false };
 function renderMe() {
   const el = $('me');
   const seat = mySeat();
+  if (!bigBoard && !seat && game.status !== 'lobby') return renderAlong(el);
   if (bigBoard || !seat || game.status === 'lobby') { el.innerHTML = ''; el.dataset.mode = ''; return; }
   const meP = mine();
   if (st.phase === 'final_category' || st.phase === 'final_clue') return renderFinalControls(el, meP);
@@ -463,6 +465,63 @@ function renderFinalControls(el, meP) {
   }
 }
 
+// ── play-along (patch 029): watchers type an answer to each clue before it's revealed; the database judges them at the reveal ──
+let along = null, alongKey = '', alongSent = new Map(), alongBusy = false;   // along: watch_state(); null until loaded, false without patch 029
+async function loadAlong() {
+  if (bigBoard || mySeat() || along === false) return;
+  const { data, error } = await sb.rpc('watch_state', { p_game: id });
+  along = error || !data ? false : data;
+  alongKey = ''; renderMe();
+}
+const openKey = () => {
+  if (['clue', 'answer'].includes(st.phase) && st.clue?.text && !st.clue.answer) return `r${st.round || 1}:${st.clue.col}:${st.clue.row}`;
+  if (st.phase === 'final_clue' && !st.final?.locked) return 'final';
+  return null;
+};
+function renderAlong(el) {
+  if (along === null) { el.innerHTML = ''; loadAlong(); return; }
+  if (along === false || (!user && st.phase === 'done')) { el.innerHTML = ''; el.dataset.mode = ''; return; }
+  const mine = new Map((along.mine || []).map((m) => [m.key, m]));
+  alongSent.forEach((v, k) => { if (!mine.has(k)) mine.set(k, v); });
+  const k = openKey(), done = st.phase === 'done', me_ = along.me;
+  const lastKey = st.clue?.answer ? `r${st.round || 1}:${st.clue.col}:${st.clue.row}` : st.final?.answer ? 'final' : null;
+  const last = lastKey ? mine.get(lastKey) : null;
+  const view = [k, k && mine.has(k), lastKey, last?.result, me_?.score, me_?.rank, along.count, done, along.paid, (along.top || []).map((t) => t.user_id + t.score).join()].join('|');
+  if (el.dataset.mode === 'along' && view === alongKey) return;      // nothing changed: keep what they're typing
+  alongKey = view; el.dataset.mode = 'along';
+  const score = me_?.score || 0;
+  const top = (along.top || []).slice(0, 3).map((t) => `<li class="${t.user_id === user?.id ? 'me' : ''}"><b>${t.rank}</b> ${esc(t.name)} <span class="${t.score < 0 ? 'neg' : ''}">${gp(t.score)}</span></li>`).join('');
+  const head = `<div class="al-head"><span class="al-k">Play along</span>${user ? `<span class="al-score ${score < 0 ? 'neg' : ''}">${gp(score)}</span>${me_ ? `<span class="muted">#${me_.rank} of ${along.count}</span>` : ''}` : ''}
+    ${top ? `<ol class="al-top" aria-label="Play-along leaderboard">${top}</ol>` : ''}</div>`;
+  let body;
+  if (!user) body = `<div class="al-body"><span>Sign in to play along: type your answer before the host reveals it.</span><button class="btn primary sm" id="al-si" type="button">Sign in with Discord</button></div>`;
+  else if (done) body = `<div class="al-body"><span>${me_ ? `You finished #${me_.rank} of ${along.count} with ${gp(score)}, ${me_.n_right} right.` : 'You didn\'t play along this game.'}</span>
+      ${along.paid ? `<b class="al-paid">+${gp(along.paid)} to your bank</b>` : game.is_test && me_ ? '<span class="muted">Test games don\'t pay.</span>' : ''}</div>`;
+  else if (k && !mine.has(k)) {
+    const fin = k === 'final', max = Math.max(score, 0);
+    body = `<form class="al-body" id="al-f" autocomplete="off"><label for="al-a">${fin ? `Your Final: wager 0 to ${gp(max)}, then your answer` : `Your answer for ${gp(st.clue.value)}`}</label>
+      <div class="row">${fin ? `<input id="al-w" type="text" inputmode="decimal" placeholder="Wager" aria-label="Wager" style="max-width:120px">` : ''}
+        <input id="al-a" type="text" maxlength="200" autocapitalize="off" spellcheck="false" placeholder="Type it before the reveal"><button class="btn primary">Lock in</button></div></form>`;
+  } else if (k) body = `<div class="al-body"><span>Locked in: <b>${esc(mine.get(k).given)}</b>${k === 'final' && mine.get(k).wager != null ? ` for ${gp(mine.get(k).wager)}` : ''}. You'll see how you did when the answer's shown.</span></div>`;
+  else if (last?.result) body = `<div class="al-body al-${last.result}"><span><b>${last.result === 'right' ? '✓ Right' : '✗ Wrong'} ${last.delta > 0 ? '+' : ''}${gp(last.delta)}</b> · you said ${esc(last.given)}</span></div>`;
+  else if (lastKey && st.clue?.answer && !last) body = `<div class="al-body"><span class="muted">You didn't answer that one. Right adds the clue's value, wrong takes it away, no answer is 0.</span></div>`;
+  else body = `<div class="al-body"><span class="muted">When a clue is up, type your answer here before the host reveals it.</span></div>`;
+  el.innerHTML = `<section class="along" aria-label="Play along">${head}${body}</section>`;
+  $('al-si')?.addEventListener('click', signIn);
+  $('al-f')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (alongBusy) return;
+    const given = $('al-a').value.trim(); if (!given) return;
+    let wager = null;
+    if (k === 'final') { wager = parseGP($('al-w').value || '0'); if (!Number.isFinite(wager) || wager < 0 || wager > Math.max(score, 0)) return toast(`Wager between 0 and ${gp(Math.max(score, 0))}`, 'bad'); }
+    alongBusy = true;
+    const { data, error } = await sb.rpc('watch_answer', { p_game: id, p_given: given, p_wager: wager });
+    alongBusy = false;
+    if (error) return toast(error.message, 'bad');
+    audio.fx('wager'); alongSent.set(data.key, { key: data.key, given: data.given, wager: data.wager }); alongKey = ''; renderMe();
+  });
+}
+
 // ── sounds driven by what the host does ──
 function sounds(before, now) {
   if (now.play_nonce && now.play_nonce !== lastPlayNonce) { lastPlayNonce = now.play_nonce; if (now.clue?.media_url) audio.playClip(now.clue.media_url); }
@@ -497,7 +556,11 @@ const CLUE_UP = new Set(['clue', 'dd', 'answer', 'final_category', 'final_clue']
 setDropHold(() => CLUE_UP.has(st.phase));
 if (bigBoard) watchGameDrops(id, (uid) => players.find((p) => p.user_id === uid)?.name || (uid === game?.host_id ? 'The host' : null));
 watchGame(id, async (kind, row) => {
-  if (kind === 'game') { game = { ...row, season: game.season }; st = row.public_state || {}; if (st.phase !== 'final_clue') $('me').dataset.final = ''; sounds(prev, st); prev = JSON.parse(JSON.stringify(st)); flushDrops(); }
+  if (kind === 'game') {
+    const was = prev;
+    game = { ...row, season: game.season }; st = row.public_state || {}; if (st.phase !== 'final_clue') $('me').dataset.final = ''; sounds(prev, st); prev = JSON.parse(JSON.stringify(st)); flushDrops();
+    if ((st.clue?.answer && !was.clue?.answer) || (st.final?.answer && !was.final?.answer) || (st.phase === 'done' && was.phase !== 'done')) loadAlong();
+  }
   else players = await loadPlayers(id);
   render();
 });
