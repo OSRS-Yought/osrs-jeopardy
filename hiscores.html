@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796603756">
+<link rel="stylesheet" href="css/style.css?v=1796604191">
 <title>OSRS Jeopardy · Hiscores</title>
 <meta name="description" content="Jeopardy-style trivia about Old School RuneScape. Join a game, buzz in, climb the hiscores.">
 <meta property="og:title" content="OSRS Jeopardy">
@@ -34,7 +34,7 @@
 </main>
 <script type="module">
 // Hiscores: every finished (non-test) game's board score, wins, tier, steals, collection log, and the season's race
-import { sb, header, gp, esc, crowns, nameLink, tierOf, tierBadge, TIERS, fmtDate } from './js/app.js?v=1796603756';
+import { sb, header, gp, esc, crowns, nameLink, tierOf, tierBadge, TIERS, fmtDate } from './js/app.js?v=1796604191';
 await header();
 const { data: rows } = await sb.from('hiscores').select('*');
 // Ratings (patch 008): Easy to Grandmaster. Missing until the patch is on the database.
