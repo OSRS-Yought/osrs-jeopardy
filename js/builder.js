@@ -1,12 +1,13 @@
 // Board builder: picks categories and clues for a game.
-// Rules: every answer appears once per board; a host never gets a clue they've already seen as host;
-// less-served clues are more likely; music only in round two; Daily Doubles 1 (round one) and 2 (round two).
-import { sb, R1_VALUES, R2_VALUES } from './app.js?v=1796623855';
+// Rules: every answer appears once per board; clues the seated players have already seen are avoided when there's
+// anything else to use (patch 041, Jeff Dec 6: "avoid repeat questions to players, not hosts"; some overlap is fine);
+// nobody gets a clue they suggested; less-served clues are more likely; Daily Doubles 1 (round one) and 2 (round two).
+import { sb, R1_VALUES, R2_VALUES } from './app.js?v=1796624441';
 
 const NO_R1 = new Set();   // every category can go in either round (Name That Track was round two only until Dec 5)
 const NO_FINAL = new Set(['Name That Track', 'Anagrams', 'Abbreviations', 'Abbrev. & Slang', 'Fairy Rings', 'Rhyme Time', 'Before & After']);
 
-/** Fetch every active clue (with answers: hosts only) plus derived categories and this host's seen list. */
+/** Fetch every active clue (with answers: hosts only) plus derived categories. Who has seen what comes per table (forTable). */
 export async function loadPool(hostId, onProgress = () => {}) {
   const clues = [];
   let cols = 'id,category,clue,answer,host_notes,media,pct,slots,served_count,suggested_by';
@@ -21,16 +22,10 @@ export async function loadPool(hostId, onProgress = () => {}) {
     onProgress(clues.length);
     if (data.length < 1000) break;
   }
-  const seen = new Set();
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await sb.from('host_seen').select('clue_id').eq('host_id', hostId).range(from, from + 999);
-    if (error) throw error;
-    data.forEach((r) => seen.add(r.clue_id));
-    if (data.length < 1000) break;
-  }
+  const seen = new Set(), mine = new Set();
   const { data: derived } = await sb.from('derived_categories').select('name,clue_ids');
   await liveRows(clues);
-  return { clues, seen, derived: derived || [] };
+  return { clues, seen, mine, derived: derived || [] };
 }
 
 // Clue ratings (patch 008) move clues between rows as they're played: a clue starts at 1000 + 600 x its
@@ -58,12 +53,41 @@ async function liveRows(clues) {
   }
 }
 
-/** The pool as a given table sees it: clues suggested by anyone playing are treated as seen, so nobody gets their own clue. */
-export function forPlayers(pool, userIds) {
-  const ids = new Set(userIds);
-  const own = pool.clues.filter((c) => c.suggested_by && ids.has(c.suggested_by));
-  if (!own.length) return pool;
-  return { ...pool, seen: new Set([...pool.seen, ...own.map((c) => c.id)]) };
+/** The pool as a given table sees it: `seen` = clues any of these players has already had (avoided when possible),
+ *  `mine` = clues one of them suggested (never served to that table). */
+export async function forTable(pool, userIds) {
+  const ids = [...new Set(userIds)].filter(Boolean);
+  const seen = new Set();
+  if (ids.length) {
+    const { data, error } = await sb.rpc('players_seen', { p_users: ids });
+    if (!error) (data || []).forEach((id) => seen.add(id));   // one array, so PostgREST's row cap doesn't cut it short
+  }
+  const mine = new Set(pool.clues.filter((c) => c.suggested_by && ids.includes(c.suggested_by)).map((c) => c.id));
+  return { ...pool, seen, mine };
+}
+
+// prefer what nobody at the table has seen; fall back to seen ones rather than fail
+const fresh = (cands, pool) => { const f = cands.filter((c) => !pool.seen.has(c.id)); return f.length ? f : cands; };
+
+/** Swap clues the table has seen for unseen ones in the same category and row, keeping the categories (for when
+ *  players sat down after the board was built). Written (My boards) clues stay. Returns how many were swapped. */
+export function freshen(game, pool) {
+  const cats = categoriesOf(pool);
+  const onBoard = new Set(game.clues.keys()), answers = new Set([...game.clues.values()].map((c) => norm(c.answer)));
+  let n = 0;
+  for (const round of [1, 2]) {
+    const key = round === 1 ? 'r1' : 'r2', values = round === 1 ? R1_VALUES : R2_VALUES, R = game['round' + round];
+    R.cells.forEach((col, i) => col.forEach((id, row) => {
+      if (!pool.seen.has(id) || String(id).startsWith('qm:')) return;
+      const cands = (cats.get(R.categories[i]) || []).filter((c) => c.slots?.[key]?.includes(values[row]) && !pool.seen.has(c.id)
+        && !pool.mine.has(c.id) && !onBoard.has(c.id) && !answers.has(norm(c.answer)));
+      if (!cands.length) return;
+      const pick = weightedPick(cands);
+      answers.delete(norm(game.clues.get(id)?.answer)); game.clues.delete(id);
+      col[row] = pick.id; game.clues.set(pick.id, pick); onBoard.add(pick.id); answers.add(norm(pick.answer)); n++;
+    }));
+  }
+  return n;
 }
 
 /** Category name -> list of clues (derived categories reuse clues from other categories). */
@@ -92,7 +116,7 @@ function weightedPick(list) {
 const norm = (a) => String(a).toLowerCase().replace(/^(the|a|an)\s+/, '').replace(/[^a-z0-9]/g, '');
 
 /** Pick 5 clues for one column, or null if the category can't fill it. */
-export function pickColumn(list, round, usedAnswers, seen) {
+export function pickColumn(list, round, usedAnswers, seen, mine = new Set()) {
   const key = round === 1 ? 'r1' : 'r2';
   const values = round === 1 ? R1_VALUES : R2_VALUES;
   const out = [];
@@ -101,10 +125,11 @@ export function pickColumn(list, round, usedAnswers, seen) {
   const order = values.map((v, i) => [i, list.filter((c) => c.slots?.[key]?.includes(v)).length]).sort((a, b) => a[1] - b[1]).map((x) => x[0]);
   for (const i of order) {
     const v = values[i];
-    const cands = list.filter((c) => c.slots?.[key]?.includes(v) && !seen.has(c.id) && !taken.has(c.id)
+    const cands = list.filter((c) => c.slots?.[key]?.includes(v) && !mine.has(c.id) && !taken.has(c.id)
       && !usedAnswers.has(norm(c.answer)) && ![...taken].some((t) => norm(list.find((x) => x.id === t)?.answer) === norm(c.answer)));
     if (!cands.length) return null;
-    const pick = weightedPick(cands);
+    const unseen = cands.filter((c) => !seen.has(c.id));
+    const pick = weightedPick(unseen.length ? unseen : cands);
     taken.add(pick.id);
     out[i] = pick;
   }
@@ -136,14 +161,14 @@ export function buildGame(pool, chosen = { round1: [], round2: [] }) {
       if (round === 1 && NO_R1.has(name)) return false;
       const fam = family(name);
       if (fam === 'starts' || fam === 'examine' || fam === 'drops') { if (famCount.get(fam)) return false; }
-      const col = pickColumn(cats.get(name) || [], round, usedAnswers, pool.seen);
+      const col = pickColumn(cats.get(name) || [], round, usedAnswers, pool.seen, pool.mine);
       if (!col) return false;
       col.forEach((c) => usedAnswers.add(norm(c.answer)));
       usedCats.add(name); famCount.set(fam, 1);
       cols.push(col); names.push(name);
       return true;
     };
-    for (const name of want) if (name && cols.length < 6 && !tryCat(name)) throw new Error(`Couldn't fill "${name}" for round ${round} (not enough unseen clues at every value).`);
+    for (const name of want) if (name && cols.length < 6 && !tryCat(name)) throw new Error(`Couldn't fill "${name}" for round ${round} (not enough clues at every value).`);
     // "Starts with" has 26 letter variants; count it as one category when drawing at random
     const letters = shuffle([...cats.keys()].filter((n) => n.startsWith('Starts with')));
     const rest = shuffle([...cats.keys()].filter((n) => !n.startsWith('Starts with')).concat(letters.slice(0, 1)));
@@ -158,10 +183,10 @@ export function buildGame(pool, chosen = { round1: [], round2: [] }) {
   const finals = [];
   for (const [name, list] of cats) {
     if (usedCats.has(name) || NO_FINAL.has(name) || name.startsWith('Starts with')) continue;
-    for (const c of list) if (c.pct >= 0.8 && !pool.seen.has(c.id) && !usedAnswers.has(norm(c.answer))) finals.push(c);
+    for (const c of list) if (c.pct >= 0.8 && !pool.mine?.has(c.id) && !usedAnswers.has(norm(c.answer))) finals.push(c);
   }
-  if (!finals.length) throw new Error('No unseen Final clue left.');
-  game.final = weightedPick(finals);
+  if (!finals.length) throw new Error('No Final clue left.');
+  game.final = weightedPick(fresh(finals, pool));
   game.clues.set(game.final.id, game.final);
   return game;
 }
@@ -187,7 +212,7 @@ export function fillable(pool, round) {
   const out = [];
   for (const [name, list] of cats) {
     if (round === 1 && NO_R1.has(name)) continue;
-    if (pickColumn(list, round, new Set(), pool.seen)) out.push(name);
+    if (pickColumn(list, round, new Set(), pool.seen, pool.mine)) out.push(name);
   }
   return out.sort();
 }
@@ -233,8 +258,8 @@ export function buildCustom(pool, data, boardId, ownerId = null) {
       for (let row = 0; row < 5; row++) {
         if (written(rows[row])) { out.push(mine(round, i, row, rows[row], name)); continue; }
         if (!fillName) throw new Error(`"${name}" (round ${round}) has empty rows. In My boards, pick a bank category to fill them, or write all five.`);
-        const cands = fillList.filter((c) => c.slots?.[key]?.includes(values[row]) && !pool.seen.has(c.id) && !usedAnswers.has(norm(c.answer)));
-        if (!cands.length) throw new Error(`Not enough unseen clues in "${fillName}" to fill the ${values[row] >= 1e6 ? values[row] / 1e6 + 'M' : values[row] / 1e3 + 'k'} row of "${name}".`);
+        const cands = fresh(fillList.filter((c) => c.slots?.[key]?.includes(values[row]) && !pool.mine?.has(c.id) && !usedAnswers.has(norm(c.answer))), pool);
+        if (!cands.length) throw new Error(`Not enough clues in "${fillName}" to fill the ${values[row] >= 1e6 ? values[row] / 1e6 + 'M' : values[row] / 1e3 + 'k'} row of "${name}".`);
         const pick = weightedPick(cands);
         usedAnswers.add(norm(pick.answer)); game.clues.set(pick.id, pick); out.push(pick.id);
       }
@@ -252,7 +277,7 @@ export function buildCustom(pool, data, boardId, ownerId = null) {
         if (usedCats.has(name) || (round === 1 && NO_R1.has(name))) continue;
         const fam = family(name);
         if ((fam === 'starts' || fam === 'examine' || fam === 'drops') && famCount.get(fam)) continue;
-        const col = pickColumn(cats.get(name) || [], round, usedAnswers, pool.seen);
+        const col = pickColumn(cats.get(name) || [], round, usedAnswers, pool.seen, pool.mine);
         if (!col) continue;
         const i = open.shift();
         col.forEach((c) => { usedAnswers.add(norm(c.answer)); game.clues.set(c.id, c); });
@@ -273,10 +298,10 @@ export function buildCustom(pool, data, boardId, ownerId = null) {
     const finals = [];
     for (const [name, list] of cats) {
       if (usedCats.has(name) || NO_FINAL.has(name) || name.startsWith('Starts with')) continue;
-      for (const c of list) if (c.pct >= 0.8 && !pool.seen.has(c.id) && !usedAnswers.has(norm(c.answer))) finals.push(c);
+      for (const c of list) if (c.pct >= 0.8 && !pool.mine?.has(c.id) && !usedAnswers.has(norm(c.answer))) finals.push(c);
     }
-    if (!finals.length) throw new Error('No unseen Final clue left.');
-    game.final = weightedPick(finals);
+    if (!finals.length) throw new Error('No Final clue left.');
+    game.final = weightedPick(fresh(finals, pool));
   }
   game.clues.set(game.final.id, game.final);
   return game;

@@ -8,15 +8,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796623855">
+<link rel="stylesheet" href="css/style.css?v=1796624441">
 <title>OSRS Jeopardy · Admin</title>
 </head>
 <body>
 <header id="top"></header>
 <main class="wrap" style="padding-top:20px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
 <script type="module">
-import { sb, header, me, esc, toast, avatar, clipUrl, statusChip, BIN, fmtDate, gp, parseGP } from './js/app.js?v=1796623855';
-import { FINAL_SONG } from './js/audio.js?v=1796623855';
+import { sb, header, me, esc, toast, avatar, clipUrl, statusChip, BIN, fmtDate, gp, parseGP } from './js/app.js?v=1796624441';
+import { FINAL_SONG } from './js/audio.js?v=1796624441';
 await header();
 const user = await me();
 const main = document.getElementById('main');
@@ -422,9 +422,13 @@ if (!user || user.role !== 'admin') {
     const { data: ppl } = await sb.from('profiles').select('id,username');
     const names = new Map((ppl || []).map((p) => [p.id, p.username]));
     const what = (r) => r.action === 'fix_game' ? `Corrected ${esc(r.games?.title || 'a game')}` : r.action === 'void_game' ? `Voided ${esc(r.games?.title || r.details?.title || 'a game')}`
-      : r.action === 'bank_adjust' ? `Bank: ${esc(r.player?.username || 'a player')} ${r.details?.amount >= 0 ? '+' : '−'}${gp(Math.abs(r.details?.amount || 0))}` : esc(r.action);
+      : r.action === 'bank_adjust' ? `Bank: ${esc(r.player?.username || 'a player')} ${r.details?.amount >= 0 ? '+' : '−'}${gp(Math.abs(r.details?.amount || 0))}`
+      : r.action === 'daily_dispute' ? `Daily board: ${esc(r.player?.username || 'a player')}'s "${esc(r.details?.given || '')}"${r.details?.added ? ' (taught)' : ''}` : esc(r.action);
+    // a daily ruling moves the player's daily score, and their bank too if that day was already paid (patch 040)
+    const daily = (r) => { const sc = Number(r.details?.score) || 0, bank = Object.keys(r.details?.money || {}).length ? moneyText(r.details.money, names) : '';
+      return [sc ? `Daily score ${sc >= 0 ? '+' : '−'}${gp(Math.abs(sc))}` : '', bank && `bank: ${bank}`].filter(Boolean).join(', ') || (r.details?.score == null ? 'not recorded' : 'nothing changed'); };
     $('auditlog').innerHTML = (data || []).map((r) => `<tr><td>${fmtDate(r.created_at)}</td><td>${esc(r.admin?.username || '')}</td><td>${what(r)}</td><td>${esc(r.note)}</td>
-      <td class="muted">${r.action === 'bank_adjust' ? '' : moneyText(r.details?.money, names)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No changes yet.</td></tr>';
+      <td class="muted">${r.action === 'bank_adjust' ? '' : r.action === 'daily_dispute' ? daily(r) : moneyText(r.details?.money, names)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No changes yet.</td></tr>';
   }
   auditLog();
   let sgTab = 'pending';

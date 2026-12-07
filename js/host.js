@@ -1,9 +1,9 @@
 // Host console: create a game, seat players, build the board, then run it.
-import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy, spinState, fairPick, isWinner } from './app.js?v=1796623855';
-import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML, eventHTML, finalHTML, spinHTML } from './render.js?v=1796623855';
-import { info } from './categories.js?v=1796623855';
-import { loadPool, buildGame, buildCustom, fillable, forPlayers } from './builder.js?v=1796623855';
-import { createAudio, mountPanel } from './audio.js?v=1796623855';
+import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy, spinState, fairPick, isWinner } from './app.js?v=1796624441';
+import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML, eventHTML, finalHTML, spinHTML } from './render.js?v=1796624441';
+import { info } from './categories.js?v=1796624441';
+import { loadPool, buildGame, buildCustom, fillable, forTable, freshen } from './builder.js?v=1796624441';
+import { createAudio, mountPanel } from './audio.js?v=1796624441';
 
 await header();
 const user = await me();
@@ -283,21 +283,25 @@ function buildControls() {
     <div class="lobby-round"><span>Round one</span><div class="cat-row">${[0, 1, 2, 3, 4, 5].map((i) => tile(1, i, fill1)).join('')}</div></div>
     <div class="lobby-round"><span>Round two</span><div class="cat-row">${[0, 1, 2, 3, 4, 5].map((i) => tile(2, i, fill2)).join('')}</div></div>
     ${draft ? `<div class="lobby-final"><span>Final</span><strong>${esc(draft.final.category)}</strong></div>` : ''}
-    <p class="muted tiny" style="margin:0">Open a category to pick a different one; gold ones are pinned. ${pool.clues.length} clues loaded, ${pool.seen.size} already seen by you.</p>
+    <p class="muted tiny" style="margin:0">Open a category to pick a different one; gold ones are pinned. ${pool.clues.length} clues loaded${seated().length ? `; ${tableSeen} of them already seen by the players at the table, kept off the board where possible` : ''}.</p>
     <button class="btn ghost sm" id="shuffle" style="align-self:flex-start;margin-top:auto">Shuffle the rest</button>`;
 }
 
-function doBuild() {
+// boards are built around what the seated players have already seen (patch 041); builtFor remembers who that was
+let builtFor = '', tableSeen = 0;
+const seatedKey = () => seated().map((p) => p.user_id).sort().join(',');
+async function doBuild() {
   try {
-    const forTable = forPlayers(pool, seated().map((p) => p.user_id));
+    const key = seatedKey(), forT = await forTable(pool, seated().map((p) => p.user_id));
     if (isQM && source === 'mine') {
       boardPick = $('myboard')?.value || boardPick;
       const b = myBoards.find((x) => x.id === boardPick);
       if (!b) throw new Error('Pick one of your boards.');
-      draft = buildCustom(forTable, b.data || {}, b.id, user.id);
-    } else draft = buildGame(forTable, { round1: pins[1].slice(), round2: pins[2].slice() });
+      draft = buildCustom(forT, b.data || {}, b.id, user.id);
+    } else draft = buildGame(forT, { round1: pins[1].slice(), round2: pins[2].slice() });
     draft.clues.forEach((c, k) => answers.set(k, c));
     if (draft.final) answers.set(draft.final.id, draft.final);
+    builtFor = key; tableSeen = forT.seen.size;
   } catch (err) { toast(err.message, 'bad'); draft = null; }
   loadWriters().then(render);
   render();
@@ -327,6 +331,16 @@ function toggleSeat(userId, on) {
 
 async function startGame() {
   if (!draft) return;
+  // players who sat down after the board was built: swap out clues they've already seen (same categories)
+  if (seatedKey() !== builtFor) {
+    try {
+      const forT = await forTable(pool, seated().map((p) => p.user_id));
+      const n = freshen(draft, forT);
+      draft.clues.forEach((c, k) => answers.set(k, c));
+      builtFor = seatedKey(); tableSeen = forT.seen.size;
+      if (n) toast(`Swapped ${n} clue${n === 1 ? '' : 's'} someone at the table had already seen.`);
+    } catch (e) { /* keep the board as it is */ }
+  }
   const writers = new Map(seated().map((p) => [p.user_id, p.name]));
   const own = [...draft.clues.values(), draft.final].find((c) => c?.suggested_by && writers.has(c.suggested_by));
   if (own) return toast(`${writers.get(own.suggested_by)} wrote a clue on this board. Build it again so they don't get their own clue.`, 'bad');
@@ -829,10 +843,10 @@ async function finalStep() {
 
 async function tiebreak() {
   if (!pool) pool = await loadPool(user.id);
-  const used = new Set(answers.keys());
-  const fresh = pool.clues.filter((c) => !used.has(c.id) && !c.media);
-  // a middling clue you haven't served before; failing that, any unused one
-  const cands = [fresh.filter((c) => c.pct > 0.4 && c.pct < 0.8 && !pool.seen.has(c.id)), fresh.filter((c) => !pool.seen.has(c.id)), fresh].find((l) => l.length);
+  const used = new Set(answers.keys()), t = await forTable(pool, seated().map((p) => p.user_id));
+  const fresh = pool.clues.filter((c) => !used.has(c.id) && !c.media && !t.mine.has(c.id));
+  // a middling clue the tied players haven't seen; failing that, any unused one
+  const cands = [fresh.filter((c) => c.pct > 0.4 && c.pct < 0.8 && !t.seen.has(c.id)), fresh.filter((c) => !t.seen.has(c.id)), fresh].find((l) => l.length);
   if (!cands) return toast('No clues left for a tiebreaker.', 'bad');
   const c = cands[fairPick(cands.length)];
   answers.set(c.id, c);

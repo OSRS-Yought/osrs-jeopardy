@@ -4,7 +4,7 @@
 // The database decides everything (whether something spawns, what, the catch, the gap between tries, the window,
 // the daily cap, pets); this only asks now and then and shows what it's told. A star is the AFK one: one click and
 // it's mined layer by layer on its own. Never on the stream view, never for seated players or the host (play.js).
-import { gp, myBank, levelFor, SKILLS, me } from './app.js?v=1796623855';
+import { gp, myBank, levelFor, SKILLS, me } from './app.js?v=1796624441';
 
 const TREES = { tree: 'logs', oak: 'oak logs', willow: 'willow logs', maple: 'maple logs', yew: 'yew logs', magic: 'magic logs' };
 const ROCKS = { copper: 'copper', tin: 'tin', iron: 'iron', coal: 'coal', mithril: 'mithril', adamantite: 'adamantite', runite: 'runite' };
@@ -187,17 +187,7 @@ export function createSkilling({ sb, gameId, onSound = () => {}, onLevel = () =>
     if (!box) { box = Object.assign(document.createElement('div'), { id: 'skill-msg', className: 'skill-msg' }); box.setAttribute('role', 'status'); document.body.appendChild(box); }
     box.textContent = text; box.classList.add('show'); clearTimeout(box._t); box._t = setTimeout(() => box.classList.remove('show'), 3500);
   }
-  // Only the person who levelled sees it (Jeff, Dec 6): their own character in a little window with the game's fireworks
-  // (the 99 ones at 99, the max ones once all 14 watcher skills are 99), the jingle, and the game's message.
-  let lookP = null;
-  async function myLook(m) {
-    lookP ||= (async () => {
-      const u = await me(); if (!u) return null;
-      const { data } = await sb.from('characters').select('*').eq('user_id', u.id).maybeSingle();
-      return data ? m.lookFromRow(sb, data) : { body: 0, kits: {}, colors: [], equipped: {}, hides: {} };
-    })();
-    return lookP;
-  }
+  // Only the person who levelled sees it (Jeff, Dec 6): the game's message, the jingle, and at 99 where the cape went.
   async function allMaxed() {
     try { const u = await me(); const { data } = await sb.rpc('skill_stats', { p_user: u.id });
       return Object.keys(SKILLS).every((k) => levelFor(Number(data?.xp?.[k]) || 0) >= 99); } catch { return false; }
@@ -207,24 +197,14 @@ export function createSkilling({ sb, gameId, onSound = () => {}, onLevel = () =>
     onLevel(jingleFor(skill, lvl));
     const b = document.createElement('div');
     b.className = 'skill-banner lvl' + (top ? ' l99' : ''); b.setAttribute('role', 'status');
-    b.innerHTML = `<canvas class="lvl-cv" aria-hidden="true"></canvas><div>
-      <div class="l1"><img class="lvl-ic" src="img/skill/icon_${skill}.png" alt=""> Congratulations, you just advanced a ${name} level.</div>
+    b.innerHTML = `<img src="img/skill/icon_${skill}.png" alt=""><div>
+      <div class="l1">Congratulations, you just advanced a ${name} level.</div>
       <div class="l2">Your ${name} level is now ${lvl}.</div>
       ${top ? `<div class="l3">${kind === 'max' ? 'Every watcher skill is 99. ' : ''}Your ${name} cape and hood just dropped: wear them from your <a href="character.html">Character</a>.</div>` : ''}</div>`;
     document.body.appendChild(b);
-    const cv = b.querySelector('canvas'), t0 = performance.now();
-    let shown = top ? 9000 : 4500;
-    try {
-      if (reduced()) throw new Error('still');
-      const m = await import('./character.js?v=1796623855');
-      const view = await m.CharView.create(cv, { width: 130, height: 160, camY: 120, aimY: 118, camZ: 860, fov: 20 });
-      await view.set(await myLook(m));
-      await view.burst(kind === 'levelup' ? 'levelup' : kind === 'max' ? 'max' : '99');
-      shown = Math.max(shown, performance.now() - t0 + 1500);
-      setTimeout(() => view.destroy(), shown - (performance.now() - t0) + 900);
-    } catch { cv.replaceWith(Object.assign(document.createElement('img'), { src: `img/skill/icon_${skill}.png`, alt: '' })); }
-    const left = Math.max(0, shown - (performance.now() - t0));
-    setTimeout(() => b.classList.add('out'), left); setTimeout(() => b.remove(), left + 700);
+    // just the box and the message (Jeff, Dec 6: the little character with fireworks looked odd); the jingle still plays
+    const shown = top ? 9000 : 4500;
+    setTimeout(() => b.classList.add('out'), shown); setTimeout(() => b.remove(), shown + 700);
   }
   function banner(img, line1, line2, pet) {
     const b = document.createElement('div');
