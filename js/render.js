@@ -1,5 +1,5 @@
 // Draws the public game state. Shared by the contestant page, the big board and the host console.
-import { esc, gp, handScale, spinState, avatar, timeLeft, crown, TIERS, tierBadge, tierOf, STAKES, stakeOf, rankedPayouts, UNRANKED_WIN, UNRANKED_PLAY } from './app.js?v=1796601906';
+import { esc, gp, handScale, spinState, avatar, timeLeft, crown, TIERS, tierBadge, tierOf, STAKES, stakeOf, rankedPayouts, UNRANKED_WIN, UNRANKED_PLAY } from './app.js?v=1796602630';
 
 // pick: the square the player in control locked in ({ col, row }, from games.board_pick); pickable: this is that
 // player's own board, so squares are buttons (data-pcol); pending: their first click, waiting for the second.
@@ -123,7 +123,9 @@ export function finalHTML(st, players) {
       ? `<p class="fr-hand${big ? ' big' : ''}" style="font-family:'${esc(handOf(r.seat) || 'Caveat')}', cursive;--hs:${handScale(handOf(r.seat))}">${esc(r.answer)}</p>`
       : r.answer ? `<p class="fr-typed${big ? ' big' : ''}">${esc(r.answer)}</p>` : ''}${!r.drawing && !r.answer ? '<p class="muted fr-typed">No answer</p>' : ''}`;
     const verdict = (r) => r.correct == null ? '' : `<p class="fr-verdict ${r.correct ? 'ok' : 'bad'}">${r.correct ? 'Correct' : 'Wrong'} · ${r.correct ? '+' : '−'}${gp(r.wager || 0)}${scoreOf(r.seat) != null ? ` · now ${gp(scoreOf(r.seat))}` : ''}</p>`;
-    const upNext = st.phase === 'final_reveal' && !spot ? `<p class="muted" style="font-size:20px;margin-top:18px">Here come the answers, lowest score first…</p>` : '';
+    const nobody = !(f.order?.length || rev.length) && !(f.eligible?.length);
+    const upNext = nobody ? `<p class="muted" style="font-size:20px;margin-top:18px">Nobody was above zero, so nobody played the Final.</p>`
+      : st.phase === 'final_reveal' && !spot ? `<p class="muted" style="font-size:20px;margin-top:18px">Here come the answers, lowest score first…</p>` : '';
     return `<div class="panel final-rev"><h2>${esc(f.category)}</h2><p class="clue-text" style="font-size:22px">${esc(f.text || '')}</p>
       ${f.answer ? `<p class="clue-answer" style="font-size:26px">${esc(f.answer)}</p>${f.also ? `<p class="clue-also">Also right: ${esc(f.also)}</p>` : ''}${creditHTML(f.by)}` : ''}
       ${upNext}${spot ? `<div class="fr-spot${spot.correct == null ? '' : spot.correct ? ' ok' : ' bad'}"><div class="fr-name">${esc(nameOf(spot.seat))}</div>${written(spot, true)}${spot.correct == null ? '<p class="fr-verdict wait">…</p>' : verdict(spot)}</div>` : ''}
