@@ -1402,3 +1402,11 @@ body.bigboard .fr-strip .final-card img { max-height: 8vh; }
 .al-paid { color: var(--gold); font-family: var(--game-font); font-size: 20px; text-shadow: var(--px) var(--px) 0 #000; }
 @media (max-width: 700px) { .al-top { margin-left: 0; width: 100%; } .al-k, .al-score { font-size: 18px; } }
 @media (max-width: 700px) { .al-body .row { flex-wrap: wrap; } .al-body #al-w { max-width: none !important; flex: 1 1 100%; } .al-top { gap: 10px; font-size: 13px; } }
+/* Hunter and Thieving nodes (patch 031): implings flit about, stalls sit still */
+.skill-node.imp img { height: 84px; }
+.skill-node.imp:not(.leave):not(.working) img { animation: imp-fly 2.6s ease-in-out infinite; }
+.skill-node.stall img { height: 104px; }
+@keyframes imp-fly { 0% { transform: translate(0, 0) rotate(-4deg); } 25% { transform: translate(26px, -18px) rotate(5deg); } 50% { transform: translate(-8px, -30px) rotate(-3deg); }
+  75% { transform: translate(-28px, -6px) rotate(4deg); } 100% { transform: translate(0, 0) rotate(-4deg); } }
+@media (max-width: 700px) { .skill-node.imp img { height: 60px; } .skill-node.stall img { height: 74px; } }
+@media (prefers-reduced-motion: reduce) { .skill-node.imp img { animation: none !important; } }

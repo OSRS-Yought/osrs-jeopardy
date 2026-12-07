@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796611993">
+<link rel="stylesheet" href="css/style.css?v=1796612569">
 <title>OSRS Jeopardy · Profile</title>
 <style>
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
@@ -23,10 +23,10 @@
 <header id="top"></header>
 <main class="wrap" style="padding-top:28px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
 <script type="module">
-import { sb, header, me, esc, gp, qs, avatar, toast, signIn, crowns, crown, fmtDate, TIERS, tierOf, tierBadge, tierProgress, myBank, levelFor, xpForLevel, SKILLS, isWinner } from './js/app.js?v=1796611993';
-import { computeAchievements, achievementsHTML } from './js/achievements.js?v=1796611993';
-import { CharView, lookFromRow } from './js/character.js?v=1796611993';
-import { collectionLogHTML } from './js/drops.js?v=1796611993';
+import { sb, header, me, esc, gp, qs, avatar, toast, signIn, crowns, crown, fmtDate, TIERS, tierOf, tierBadge, tierProgress, myBank, levelFor, xpForLevel, SKILLS, isWinner } from './js/app.js?v=1796612569';
+import { computeAchievements, achievementsHTML } from './js/achievements.js?v=1796612569';
+import { CharView, lookFromRow } from './js/character.js?v=1796612569';
+import { collectionLogHTML } from './js/drops.js?v=1796612569';
 await header();
 const user = await me();
 const main = document.getElementById('main');
@@ -114,7 +114,7 @@ if (!pid) {
     const clog0 = await collectionLogHTML(pid);
     // viewer skilling (patch 025): levels in Woodcutting, Mining and Fishing, what they've gathered, pets
     const { data: sk, error: skErr } = await sb.rpc('skill_stats', { p_user: pid });
-    const PETNAME = { beaver: 'Beaver', rock_golem: 'Rock golem', heron: 'Heron' };
+    const PETNAME = { beaver: 'Beaver', rock_golem: 'Rock golem', heron: 'Heron', baby_chinchompa: 'Baby chinchompa', rocky: 'Rocky' };
     const petsHTML = (pets) => `<div class="pet-row">${pets.map((p) => `<figure class="pet"><img src="img/skill/pet_${p}.webp" alt=""><figcaption>${PETNAME[p] || p}</figcaption></figure>`).join('')}</div>`;
     const clog = (clog0 != null || sk?.pets?.length) ? `${sk?.pets?.length ? `<h3 class="clog-h">Skilling pets</h3>${petsHTML(sk.pets)}` : ''}${clog0 ?? ''}` : null;
     const skillsHTML = (() => {
@@ -126,16 +126,20 @@ if (!pid) {
           <div class="xpbar" title="${pct}% to level ${Math.min(99, l + 1)}"><i style="width:${pct}%"></i></div>
           <div class="tiny muted">${x.toLocaleString()} xp${l < 99 ? ` · ${(hi - x).toLocaleString()} to ${l + 1}` : ''}</div></div>`; };
       const ORDER = ['tree', 'oak', 'willow', 'maple', 'yew', 'magic', 'copper', 'tin', 'iron', 'coal', 'mithril', 'adamantite', 'runite', 'star',
-                     'shrimps', 'sardine', 'trout', 'salmon', 'lobster', 'swordfish', 'shark', 'anglerfish'];
+                     'shrimps', 'sardine', 'trout', 'salmon', 'lobster', 'swordfish', 'shark', 'anglerfish',
+                     ...['baby', 'young', 'gourmet', 'earth', 'essence', 'eclectic', 'nature', 'magpie', 'ninja', 'dragon', 'lucky'].map((k) => k + ' impling jar'),
+                     'cake', 'cup of tea', 'silk', 'grey wolf fur', 'raw lobster', 'silver ore', 'spice', 'uncut sapphire'];
+      const LOOT = { cake: 'cake', 'cup of tea': 'tea', silk: 'silk', 'grey wolf fur': 'fur', 'raw lobster': 'lobster', 'silver ore': 'silver', spice: 'spice', 'uncut sapphire': 'sapphire' };
       const LABEL = { tree: 'Logs', oak: 'Oak logs', willow: 'Willow logs', maple: 'Maple logs', yew: 'Yew logs', magic: 'Magic logs', copper: 'Copper ore', tin: 'Tin ore',
         iron: 'Iron ore', coal: 'Coal', mithril: 'Mithril ore', adamantite: 'Adamantite ore', runite: 'Runite ore', star: 'Stars mined' };
-      const pic = (k) => (k === 'star' ? 'img/skill/stardust.png' : ['shrimps', 'sardine', 'trout', 'salmon', 'lobster', 'swordfish', 'shark', 'anglerfish'].includes(k) ? `img/skill/raw_${k}.png` : `img/skill/${k}.webp`);
+      const cap = (k) => k[0].toUpperCase() + k.slice(1);
+      const pic = (k) => (k.endsWith(' impling jar') ? `img/skill/jar_${k.split(' ')[0]}.png` : LOOT[k] ? `img/skill/loot_${LOOT[k]}.png` : k === 'star' ? 'img/skill/stardust.png' : ['shrimps', 'sardine', 'trout', 'salmon', 'lobster', 'swordfish', 'shark', 'anglerfish'].includes(k) ? `img/skill/raw_${k}.png` : `img/skill/${k}.webp`);
       const got = ORDER.filter((k) => counts[k]);
       const nodes = Object.values(counts).reduce((a, b) => a + Number(b), 0);
-      return `<p class="muted" style="margin:0 0 10px;font-size:14px">Earned while watching games: trees, rocks, fishing spots and shooting stars that turn up on your screen.</p>
+      return `<p class="muted" style="margin:0 0 10px;font-size:14px">Earned while watching games: trees, rocks, fishing spots, implings, market stalls and shooting stars that turn up on your screen.</p>
         <div class="skills-grid">${keys.map(tile).join('')}</div>
         <div class="stats" style="margin-top:12px">${stat(total, 'Total level')}${stat(txp.toLocaleString(), 'Total XP')}${stat(nodes, 'Things gathered')}${stat(gp(Number(sk.gp) || 0), 'GP from skilling')}</div>
-        ${got.length ? `<h3 class="clog-h">Gathered</h3><div class="gathered">${got.map((k) => `<span class="gch" title="${LABEL[k] || k[0].toUpperCase() + k.slice(1)}"><img src="${pic(k)}" alt="">${(LABEL[k] || 'Raw ' + k)}<b>${Number(counts[k]).toLocaleString()}</b></span>`).join('')}</div>` : '<p class="muted">Nothing gathered yet. Watch a live game and keep an eye on the edges of the screen.</p>'}
+        ${got.length ? `<h3 class="clog-h">Gathered</h3><div class="gathered">${got.map((k) => `<span class="gch" title="${LABEL[k] || k[0].toUpperCase() + k.slice(1)}"><img src="${pic(k)}" alt="">${LABEL[k] || (k.endsWith(' impling jar') || LOOT[k] ? cap(k) : 'Raw ' + k)}<b>${Number(counts[k]).toLocaleString()}</b></span>`).join('')}</div>` : '<p class="muted">Nothing gathered yet. Watch a live game and keep an eye on the edges of the screen.</p>'}
         ${sk.pets?.length ? `<h3 class="clog-h">Pets</h3>${petsHTML(sk.pets)}` : ''}`;
     })();
     const { data: charRow, error: charErr } = await sb.from('characters').select('*').eq('user_id', pid).maybeSingle();

@@ -1,17 +1,28 @@
-// Viewer skilling (patches 024, 025): people watching a live game sometimes get a tree, rock, fishing spot or (rarely)
-// a crashed star on their screen. Clicking it gathers it: GP to their bank and XP in Woodcutting, Mining or Fishing.
+// Viewer skilling (patches 024, 025, 031): people watching a live game sometimes get a tree, rock, fishing spot, impling,
+// market stall or (rarely) a crashed star on their screen. Clicking it gathers it: GP to their bank and XP in
+// Woodcutting, Mining, Fishing, Hunter or Thieving.
 // The database decides everything (whether something spawns, what, the catch, the gap between tries, the window,
 // the daily cap, pets); this only asks now and then and shows what it's told. A star is the AFK one: one click and
 // it's mined layer by layer on its own. Never on the stream view, never for seated players or the host (play.js).
-import { gp, myBank, levelFor, SKILLS } from './app.js?v=1796611993';
+import { gp, myBank, levelFor, SKILLS } from './app.js?v=1796612569';
 
 const TREES = { tree: 'logs', oak: 'oak logs', willow: 'willow logs', maple: 'maple logs', yew: 'yew logs', magic: 'magic logs' };
 const ROCKS = { copper: 'copper', tin: 'tin', iron: 'iron', coal: 'coal', mithril: 'mithril', adamantite: 'adamantite', runite: 'runite' };
 const NAMES = { tree: 'Tree', oak: 'Oak tree', willow: 'Willow tree', maple: 'Maple tree', yew: 'Yew tree', magic: 'Magic tree',
   copper: 'Copper rocks', tin: 'Tin rocks', iron: 'Iron rocks', coal: 'Coal rocks', mithril: 'Mithril rocks', adamantite: 'Adamantite rocks',
   runite: 'Runite rocks', fishing: 'Fishing spot', star: 'Crashed star' };
-const PETS = { beaver: 'Beaver', rock_golem: 'Rock golem', heron: 'Heron' };
-const kindOf = (node) => (node in TREES ? 'tree' : node === 'fishing' ? 'fish' : node === 'star' ? 'star' : 'rock');
+const PETS = { beaver: 'Beaver', rock_golem: 'Rock golem', heron: 'Heron', baby_chinchompa: 'Baby chinchompa', rocky: 'Rocky' };
+// Hunter (implings) and Thieving (stalls), patch 031
+const IMPS = ['baby', 'young', 'gourmet', 'earth', 'essence', 'eclectic', 'nature', 'magpie', 'ninja', 'dragon', 'lucky'];
+IMPS.forEach((k) => { NAMES['imp_' + k] = k[0].toUpperCase() + k.slice(1) + ' impling'; });
+const STALLS = { bakery: ["Baker's stall", 'a cake', 'cake'], tea: ['Tea stall', 'a cup of tea', 'tea'], silk: ['Silk stall', 'some silk', 'silk'],
+  fur: ['Fur stall', 'some grey wolf fur', 'fur'], fish: ['Fish stall', 'a raw lobster', 'lobster'], silver: ['Silver stall', 'some silver ore', 'silver'],
+  spice: ['Spice stall', 'some spice', 'spice'], gem: ['Gem stall', 'an uncut sapphire', 'sapphire'] };
+Object.entries(STALLS).forEach(([k, [n]]) => { NAMES['stall_' + k] = n; });
+// the picture that floats up with the coins
+const lootPic = (node, item) => (node.startsWith('imp_') ? `img/skill/jar_${node.slice(4)}.png` : node.startsWith('stall_') ? `img/skill/loot_${STALLS[node.slice(6)][2]}.png`
+  : item ? `img/skill/raw_${item}.png` : null);
+const kindOf = (node) => (node in TREES ? 'tree' : node === 'fishing' ? 'fish' : node === 'star' ? 'star' : node.startsWith('imp_') ? 'imp' : node.startsWith('stall_') ? 'stall' : 'rock');
 const catchLine = (fish) => (fish === 'shrimps' ? 'You catch some shrimps.' : fish === 'anglerfish' ? 'You catch an anglerfish.' : `You catch a ${fish}.`);
 const coins = (n) => (n >= 10000 ? '10000' : n >= 1000 ? '1000' : '250');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -38,7 +49,7 @@ export function createSkilling({ sb, gameId, onSound = () => {} }) {
     const kind = kindOf(s.node), el = document.createElement('button');
     const pic = kind === 'star' ? `star${s.size || 6}` : s.node;
     el.type = 'button'; el.className = 'skill-node ' + kind;
-    const verb = kind === 'tree' ? 'chop it' : kind === 'fish' ? 'fish here' : 'mine it';
+    const verb = kind === 'tree' ? 'chop it' : kind === 'fish' ? 'fish here' : kind === 'imp' ? 'catch it' : kind === 'stall' ? 'steal from it' : 'mine it';
     el.setAttribute('aria-label', `${NAMES[s.node]}: click to ${verb}`); el.title = `${NAMES[s.node]}: click to ${verb}`;
     el.innerHTML = `<img src="img/skill/${pic}.webp" alt="" draggable="false">`;
     // in the margin beside the page when there's room for it, else low in a corner (over the edge of the podiums)
@@ -55,7 +66,7 @@ export function createSkilling({ sb, gameId, onSound = () => {} }) {
     el.addEventListener('click', async () => {
       if (el.disabled) return; el.disabled = true; clearTimeout(gone);
       el.classList.add('working');
-      onSound(kind === 'tree' ? 'chop' : kind === 'fish' ? 'pick' : 'mine');
+      onSound(kind === 'tree' ? 'chop' : kind === 'fish' || kind === 'imp' || kind === 'stall' ? 'pick' : 'mine');
       let got = { gp: 0 };
       try { const { data } = await sb.rpc('skill_claim', { p_id: s.id }); got = typeof data === 'number' ? { gp: data } : (data || { gp: 0 }); } catch {}
       if (!(got.gp > 0 || got.xp > 0)) return leave(el, 'fade');
@@ -63,11 +74,13 @@ export function createSkilling({ sb, gameId, onSound = () => {} }) {
       if (kind === 'star') return mineStar(el, got);
       onSound('coins');
       if (kind === 'tree') setTimeout(() => onSound('treeFall'), 250);
-      say(kind === 'tree' ? `You get some ${TREES[s.node]}.` : kind === 'fish' ? catchLine(got.item) : `You manage to mine some ${ROCKS[s.node]}.`);
-      float(el, got.gp, kind === 'fish' && got.item ? `img/skill/raw_${got.item}.png` : null);
+      say(kind === 'tree' ? `You get some ${TREES[s.node]}.` : kind === 'fish' ? catchLine(got.item)
+        : kind === 'imp' ? 'You manage to catch the impling and squeeze it into a jar.' : kind === 'stall' ? `You steal ${STALLS[s.node.slice(6)][1]}.`
+        : `You manage to mine some ${ROCKS[s.node]}.`);
+      float(el, got.gp, lootPic(s.node, kind === 'fish' ? got.item : null));
       xpDrop(el, got);
       if (kind === 'tree') el.querySelector('img').src = 'img/skill/stump.webp';
-      leave(el, kind === 'tree' ? 'stump' : 'mined');
+      leave(el, kind === 'tree' ? 'stump' : kind === 'imp' ? 'fade' : 'mined');
       after(got);
     });
   }

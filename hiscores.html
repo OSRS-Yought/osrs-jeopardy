@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796611993">
+<link rel="stylesheet" href="css/style.css?v=1796612569">
 <title>OSRS Jeopardy · Hiscores</title>
 <meta name="description" content="Jeopardy-style trivia about Old School RuneScape. Join a game, buzz in, climb the hiscores.">
 <meta property="og:title" content="OSRS Jeopardy">
@@ -35,7 +35,7 @@
 </main>
 <script type="module">
 // Hiscores: every finished (non-test) game's board score, wins, tier, steals, collection log, and the season's race
-import { sb, header, gp, esc, crowns, nameLink, tierOf, tierBadge, TIERS, fmtDate, levelFor } from './js/app.js?v=1796611993';
+import { sb, header, gp, esc, crowns, nameLink, tierOf, tierBadge, TIERS, fmtDate, levelFor } from './js/app.js?v=1796612569';
 await header();
 const { data: rows } = await sb.from('hiscores').select('*');
 // Ratings (patch 008): Easy to Grandmaster. Missing until the patch is on the database.
@@ -86,12 +86,12 @@ function draw() {
   }
   if (sortKey === 'skills') {
     const lv = (x) => levelFor(Number(x) || 0), sk = (k, r) => `<td class="num"><span class="hs-skill"><img src="img/skill/icon_${k}.png" alt="">${lv(r[k])}</span></td>`;
-    const list = (skills || []).map((r) => ({ ...r, tl: lv(r.woodcutting) + lv(r.mining) + lv(r.fishing) })).sort((a, b) => b.tl - a.tl || b.total - a.total);
-    t.innerHTML = `<caption class="season-cap">Skilling while watching games: trees, rocks, fishing spots and shooting stars. Ranked by total level, then XP.</caption>
-      <thead><tr><th class="num">#</th><th>Player</th><th class="num">Total level</th><th class="num">Woodcutting</th><th class="num">Mining</th><th class="num">Fishing</th><th class="num opt">Total XP</th><th class="num opt">Gathered</th></tr></thead>
+    const list = (skills || []).map((r) => ({ ...r, tl: lv(r.woodcutting) + lv(r.mining) + lv(r.fishing) + lv(r.hunter) + lv(r.thieving) })).sort((a, b) => b.tl - a.tl || b.total - a.total);
+    t.innerHTML = `<caption class="season-cap">Skilling while watching games: trees, rocks, fishing spots, implings, stalls and shooting stars. Ranked by total level, then XP.</caption>
+      <thead><tr><th class="num">#</th><th>Player</th><th class="num">Total level</th><th class="num">Woodcutting</th><th class="num">Mining</th><th class="num">Fishing</th><th class="num">Hunter</th><th class="num">Thieving</th><th class="num opt">Total XP</th><th class="num opt">Gathered</th></tr></thead>
       <tbody>${list.map((r, i) => `<tr class="${i < 3 ? 'rank-' + (i + 1) : ''}"><td class="num">${i + 1}</td><td>${nameLink(r.user_id, r.username, crownMap, { av: r.avatar_url || '', size: 24 })}</td>
-        <td class="num">${r.tl}</td>${sk('woodcutting', r)}${sk('mining', r)}${sk('fishing', r)}<td class="num opt">${Number(r.total).toLocaleString()}</td><td class="num opt">${Number(r.nodes).toLocaleString()}</td></tr>`).join('')
-        || '<tr><td colspan="8" class="muted">Nobody has gathered anything yet. Trees and rocks turn up for people watching a live game.</td></tr>'}</tbody>`;
+        <td class="num">${r.tl}</td>${sk('woodcutting', r)}${sk('mining', r)}${sk('fishing', r)}${sk('hunter', r)}${sk('thieving', r)}<td class="num opt">${Number(r.total).toLocaleString()}</td><td class="num opt">${Number(r.nodes).toLocaleString()}</td></tr>`).join('')
+        || '<tr><td colspan="10" class="muted">Nobody has gathered anything yet. Trees and rocks turn up for people watching a live game.</td></tr>'}</tbody>`;
     return;
   }
   const list = (rows || []).slice().sort((a, b) => (b[sortKey] ?? -1e9) - (a[sortKey] ?? -1e9));
