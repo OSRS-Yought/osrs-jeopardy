@@ -2,7 +2,7 @@
 // Rules: every answer appears once per board; clues the seated players have already seen are avoided when there's
 // anything else to use (patch 041, Jeff Dec 6: "avoid repeat questions to players, not hosts"; some overlap is fine);
 // nobody gets a clue they suggested; less-served clues are more likely; Daily Doubles 1 (round one) and 2 (round two).
-import { sb, R1_VALUES, R2_VALUES } from './app.js?v=1796664812';
+import { sb, R1_VALUES, R2_VALUES } from './app.js?v=1796664854';
 
 const NO_R1 = new Set();   // every category can go in either round (Name That Track was round two only until Dec 5)
 const NO_FINAL = new Set(['Name That Track', 'Anagrams', 'Abbreviations', 'Abbrev. & Slang', 'Fairy Rings', 'Rhyme Time', 'Before & After']);
