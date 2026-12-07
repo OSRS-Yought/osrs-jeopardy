@@ -8,15 +8,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796606233">
+<link rel="stylesheet" href="css/style.css?v=1796607914">
 <title>OSRS Jeopardy · Admin</title>
 </head>
 <body>
 <header id="top"></header>
 <main class="wrap" style="padding-top:20px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
 <script type="module">
-import { sb, header, me, esc, toast, avatar, clipUrl, statusChip, BIN, fmtDate, gp, parseGP } from './js/app.js?v=1796606233';
-import { FINAL_SONG } from './js/audio.js?v=1796606233';
+import { sb, header, me, esc, toast, avatar, clipUrl, statusChip, BIN, fmtDate, gp, parseGP } from './js/app.js?v=1796607914';
+import { FINAL_SONG } from './js/audio.js?v=1796607914';
 await header();
 const user = await me();
 const main = document.getElementById('main');
@@ -137,6 +137,9 @@ if (!user || user.role !== 'admin') {
     try { bank = JSON.parse(await f.text()); } catch { return toast('That file isn\'t valid JSON', 'bad'); }
     const rows = bank.clues.map((c) => ({ id: c.id, category: c.category, clue: c.clue, answer: c.answer, host_notes: c.host_notes || null,
       media: c.media || null, pct: c.pct, slots: c.slots, timeless: c.timeless !== false, source: c.source || null, suggested_by: c.suggested_by || null, updated_at: new Date().toISOString() }));
+    // other accepted spellings for automatic judging (patch 026); left out until that patch is on the database
+    const { error: accErr } = await sb.from('clues').select('accept').limit(1);
+    if (!accErr) bank.clues.forEach((c, i) => { rows[i].accept = c.accept || []; });
     for (let i = 0; i < rows.length; i += 500) {
       msg.textContent = `Importing ${Math.min(i + 500, rows.length)} of ${rows.length}…`;
       const { error } = await sb.from('clues').upsert(rows.slice(i, i + 500), { onConflict: 'id' });
