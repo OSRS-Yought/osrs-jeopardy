@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796621189">
+<link rel="stylesheet" href="css/style.css?v=1796621476">
 <title>OSRS Jeopardy · Store</title>
 </head>
 <body>
@@ -16,7 +16,7 @@
 <main class="wrap" style="padding-top:12px;padding-bottom:6px" id="main"><p class="muted">Loading…</p></main>
 <footer class="wrap credit muted">Item pictures from the <a href="https://oldschool.runescape.wiki/">Old School RuneScape Wiki</a>. Created using intellectual property belonging to Jagex Limited under the terms of Jagex's Fan Content Policy. This content is not endorsed by or affiliated with Jagex.</footer>
 <script type="module">
-import { sb, header, me, esc, gp, toast, signIn, myBank } from './js/app.js?v=1796621189';
+import { sb, header, me, esc, gp, toast, signIn, myBank } from './js/app.js?v=1796621476';
 await header();
 const main = document.getElementById('main');
 const user = await me();
@@ -137,7 +137,7 @@ async function run() {
   let view = null, baseLook = null, lookFromRow = null;
   (async () => {
     try {
-      const m = await import('./js/character.js?v=1796621189');
+      const m = await import('./js/character.js?v=1796621476');
       lookFromRow = m.lookFromRow;
       baseLook = myChar ? await lookFromRow(sb, myChar) : { body: 0, kits: {}, colors: [], equipped: {}, hides: {} };
       const box = $('trystage'), r = box.getBoundingClientRect(), cv = document.createElement('canvas');
@@ -170,6 +170,8 @@ async function run() {
     view.set(look).catch(() => {});
   }
   const rpc = async (fn, args) => (await sb.rpc(fn, args)).error?.message;
+  // what an item sells back for: 60% of the shelf price, but never more than 60% of what you paid (patch 038)
+  const sellFor = (r, o) => (o?.paid > 0 ? Math.min(r.sell ?? 0, Math.floor(o.paid * 0.6)) : r.sell ?? 0);
   function select(r) {
     st.sel = r;
     const body = $('trybody');
@@ -180,12 +182,12 @@ async function run() {
     if (!user) action = '<button class="rsbtn" data-act="signin">Sign in to buy</button>';
     else if (kit && o) action = `<button class="rsbtn" data-act="sellkit">Sell for ${gp(r.sell)}</button>`;
     else if (kit) action = `<button class="rsbtn buy" data-act="buykit" ${bank != null && bank < r.price ? 'disabled' : ''}>Buy for ${gp(r.price)}</button>`;
-    else if (o?.how === 'bought') action = `<button class="rsbtn" data-act="sell">Sell for ${gp(r.sell)}</button>`;
+    else if (o?.how === 'bought') action = `<button class="rsbtn" data-act="sell">Sell for ${gp(sellFor(r, o))}</button>`;
     else if (o) action = '<span class="rsnote">Earned. Yours to keep.</span>';
     else if (r.kind === 'buy') action = `<button class="rsbtn buy" data-act="buy" ${bank != null && bank < r.price ? 'disabled' : ''}>Buy for ${gp(r.price)}</button>`;
     const short = user && !o && r.price != null && bank != null && bank < r.price ? `<p class="rsnote" style="margin:0">You need ${gp(r.price - bank)} more.</p>` : '';
     body.innerHTML = `<div class="tryhead">${icon(r.id, r.name)}<div><h2>${esc(r.name)}</h2><span class="rsnote">${kit ? 'Cosmetic kit' : esc(slotName(r.slot))}${o ? ' · <span class="ownd">Owned</span>' : ''}</span></div></div>
-      ${r.price != null ? `<p class="rsnote tryprice">Price <strong class="coins">${gp(r.price)}</strong> · sells back for ${gp(r.sell)}</p>` : ''}
+      ${r.price != null ? `<p class="rsnote tryprice">Price <strong class="coins">${gp(r.price)}</strong> · sells back for ${gp(!kit && o?.how === 'bought' ? sellFor(r, o) : r.sell)}</p>` : ''}
       ${kit ? `<p class="rsnote" style="margin:0">Changes the look of these, for any you own:</p>
         <ul class="kitlist">${r.pairs.map(([b, v]) => `<li>${icon(v)}<span>${esc(byId.get(b)?.name || b)} → ${esc(byId.get(v)?.name || v)}</span>${owned.has(b) ? '<span class="ownd">Owned</span>' : ''}</li>`).join('')}</ul>` : ''}
       ${looks.length ? `<p class="rsnote" style="margin:0">Other looks: ${looks.map((k) => `<button type="button" class="linkish" data-kitjump="${esc(k.id)}">${esc(k.name)}</button>`).join(', ')}</p>` : ''}
@@ -199,7 +201,7 @@ async function run() {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const r = st.sel, a = b.dataset.act;
     if (a === 'signin') return signIn();
-    const label = { buy: `Buy ${r.name} for ${gp(r.price)}?`, buykit: `Buy ${r.name} for ${gp(r.price)}?`, sell: `Sell ${r.name} for ${gp(r.sell)}? It comes off your character.`, sellkit: `Sell ${r.name} for ${gp(r.sell)}? Its looks come off your character.` }[a];
+    const label = { buy: `Buy ${r.name} for ${gp(r.price)}?`, buykit: `Buy ${r.name} for ${gp(r.price)}?`, sell: `Sell ${r.name} for ${gp(sellFor(r, owned.get(r.id)))}? It comes off your character.`, sellkit: `Sell ${r.name} for ${gp(r.sell)}? Its looks come off your character.` }[a];
     if (!confirm(label)) return;
     b.disabled = true;
     const err = await ({ buy: () => rpc('buy_item', { p_item: r.id }), buykit: () => rpc('buy_kit', { p_kit: r.id }), sell: () => rpc('sell_item', { p_item: r.id }), sellkit: () => rpc('sell_kit', { p_kit: r.id }) })[a]();

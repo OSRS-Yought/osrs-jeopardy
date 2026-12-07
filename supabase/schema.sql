@@ -4134,7 +4134,7 @@ revoke execute on function public.set_pet(text) from public, anon;
 grant execute on function public.set_pet(text) to authenticated;
 
 
--- ───────────────────────────── skillcapes drop at 99 (patch 037) ─────────────────────────────
+-- ───────────────────────────── capes drop, skillcapes at 99 (patch 037) ─────────────────────────────
 -- the skill a cape or hood belongs to, for the 14 watcher skills (null for the rest)
 create or replace function public.cape_skill(p_item text) returns text language sql immutable as $$
   select case regexp_replace(p_item, '-(cape|hood)(-t)?$', '')
@@ -4150,9 +4150,9 @@ create or replace function public.cape_items(p_skill text) returns text[] langua
 drop trigger if exists owned_items_cape_99 on public.owned_items;
 drop function if exists public.cape_needs_99();
 
--- every skillcape and hood: earned, not sold
+-- every skillcape and hood, and the Music and Achievement diary ones: earned, not sold
 update public.store_items set kind = 'earned', price = null, sell = null, updated_at = now()
- where id ~ '^(agility|attack|construct|cooking|crafting|defence|farming|firemaking|fishing|fletching|herblore|hitpoints|hunter|magic|mining|prayer|ranging|runecraft|sailing|slayer|smithing|strength|thieving|woodcutting)-(cape|hood)$';
+ where id ~ '^(agility|attack|construct|cooking|crafting|defence|farming|firemaking|fishing|fletching|herblore|hitpoints|hunter|magic|mining|prayer|ranging|runecraft|sailing|slayer|smithing|strength|thieving|woodcutting|music|achievement-diary)-(cape|hood)$';
 
 -- give a player a skill's cape and hood (once); returns how many were new
 create or replace function public.cape_award(p_user uuid, p_skill text) returns int
@@ -4184,14 +4184,14 @@ drop trigger if exists skill_spawns_cape on public.skill_spawns;
 create trigger skill_spawns_cape after update of claimed_at on public.skill_spawns
   for each row execute function public.skill_spawns_cape();
 
--- capes and hoods already bought: refund what was paid, take them off, then drop them for anyone with the 99
+-- capes and hoods already bought: refund what was paid, take them off, then drop the skill ones for anyone with the 99
 do $$
 declare r record;
 begin
   for r in select o.user_id, o.item_id, o.paid, s.name from public.owned_items o join public.store_items s on s.id = o.item_id
             where o.how = 'bought' and s.kind = 'earned' and o.item_id ~ '-(cape|hood)$' loop
     if r.paid > 0 then
-      insert into public.bank_ledger (user_id, amount, kind, note) values (r.user_id, r.paid, 'refund', r.name || ' (skillcapes now drop at 99)');
+      insert into public.bank_ledger (user_id, amount, kind, note) values (r.user_id, r.paid, 'refund', r.name || ' (capes are drops now, not sold)');
     end if;
     delete from public.owned_items where user_id = r.user_id and item_id = r.item_id;
     update public.characters c set equipped = (select coalesce(jsonb_object_agg(k, v), '{}') from jsonb_each(c.equipped) e(k, v) where v #>> '{}' <> r.item_id),
@@ -4202,4 +4202,29 @@ begin
             group by user_id, skill having sum(xp) >= 13034431 loop
     perform public.cape_award(r.user_id, r.skill);
   end loop;
+end $$;
+
+
+-- ───────────────────────────── Combat Achievement slayer helmets, sell-back cap (patch 038) ─────────────────────────────
+update public.store_items s set price = v.p, sell = (v.p * 0.6)::bigint, updated_at = now()
+  from (values ('tztok-slayer-helmet', 10000000::bigint), ('vampyric-slayer-helmet', 25000000), ('tzkal-slayer-helmet', 50000000)) v(id, p)
+ where s.id = v.id;
+
+-- Selling back pays 60% of the shelf price, but never more than 60% of what you paid: a price going up (like these
+-- helmets) can't be turned into a profit by selling something bought cheap.
+create or replace function public.sell_item(p_item text) returns void language plpgsql security definer set search_path = public as $$
+declare it public.store_items; v_sell bigint; v_paid bigint;
+begin
+  select * into it from public.store_items where id = p_item;
+  select paid into v_paid from public.owned_items where user_id = auth.uid() and item_id = p_item and how = 'bought';
+  if not found then raise exception 'You can only sell things you bought'; end if;
+  v_sell := coalesce(it.sell, 0);
+  if v_paid > 0 then v_sell := least(v_sell, floor(v_paid * 0.6)::bigint); end if;
+  delete from public.owned_items where user_id = auth.uid() and item_id = p_item;
+  insert into public.bank_ledger (user_id, amount, kind, note) values (auth.uid(), v_sell, 'sale', it.name);
+  -- take it (or any look of it) off
+  update public.characters c set equipped = (select coalesce(jsonb_object_agg(k, v), '{}') from jsonb_each(c.equipped) e(k, v)
+           where v #>> '{}' <> p_item and v #>> '{}' not in (select id from public.store_items where base = p_item)),
+         looks = c.looks - p_item, updated_at = now()
+   where c.user_id = auth.uid();
 end $$;

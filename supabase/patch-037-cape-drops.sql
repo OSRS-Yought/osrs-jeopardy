@@ -1,12 +1,15 @@
 -- Patch 037: skillcapes drop at 99 (Dec 6 2026, Jeff: "capes shouldn't be there at all, they drop like a collection log on 99").
 -- Run after patch 036.
---  * Every skill's cape and hood leaves the Store (kind 'earned', no price), all 24 skills.
+--  * Every cape of accomplishment leaves the Store (kind 'earned', no price): all 24 skills' capes and hoods, and the
+--    Music and Achievement diary capes and hoods ("Drop all the capes, we might add a skill later"). Max and Quest point
+--    capes were already earned-only.
 --  * Reaching 99 in a watcher skill puts that skill's cape and hood in your collection log and your bank, like any drop.
 --    Only you see it pop up (no game id, so the stream doesn't announce it, same as level-ups).
 --  * Capes and hoods people already bought: the GP they paid goes back to their bank, they come off, and anyone who
 --    already has 99 in that skill gets them back as a drop.
 --  * Patch 035's "needs 99 to buy" check goes: there's nothing left to buy.
--- Capes for skills you can't train while watching (Attack, Strength, Magic, Slayer...) can't be had for now.
+-- Capes nothing drops yet (Attack, Strength, Magic, Slayer..., Music, Achievement diary) stay in the game, waiting for
+-- whatever gives them out later. Safe to run again: everything here is idempotent.
 
 -- the skill a cape or hood belongs to, for the 14 watcher skills (null for the rest)
 create or replace function public.cape_skill(p_item text) returns text language sql immutable as $$
@@ -23,9 +26,9 @@ create or replace function public.cape_items(p_skill text) returns text[] langua
 drop trigger if exists owned_items_cape_99 on public.owned_items;
 drop function if exists public.cape_needs_99();
 
--- every skillcape and hood: earned, not sold
+-- every skillcape and hood, and the Music and Achievement diary ones: earned, not sold
 update public.store_items set kind = 'earned', price = null, sell = null, updated_at = now()
- where id ~ '^(agility|attack|construct|cooking|crafting|defence|farming|firemaking|fishing|fletching|herblore|hitpoints|hunter|magic|mining|prayer|ranging|runecraft|sailing|slayer|smithing|strength|thieving|woodcutting)-(cape|hood)$';
+ where id ~ '^(agility|attack|construct|cooking|crafting|defence|farming|firemaking|fishing|fletching|herblore|hitpoints|hunter|magic|mining|prayer|ranging|runecraft|sailing|slayer|smithing|strength|thieving|woodcutting|music|achievement-diary)-(cape|hood)$';
 
 -- give a player a skill's cape and hood (once); returns how many were new
 create or replace function public.cape_award(p_user uuid, p_skill text) returns int
@@ -57,14 +60,14 @@ drop trigger if exists skill_spawns_cape on public.skill_spawns;
 create trigger skill_spawns_cape after update of claimed_at on public.skill_spawns
   for each row execute function public.skill_spawns_cape();
 
--- capes and hoods already bought: refund what was paid, take them off, then drop them for anyone with the 99
+-- capes and hoods already bought: refund what was paid, take them off, then drop the skill ones for anyone with the 99
 do $$
 declare r record;
 begin
   for r in select o.user_id, o.item_id, o.paid, s.name from public.owned_items o join public.store_items s on s.id = o.item_id
             where o.how = 'bought' and s.kind = 'earned' and o.item_id ~ '-(cape|hood)$' loop
     if r.paid > 0 then
-      insert into public.bank_ledger (user_id, amount, kind, note) values (r.user_id, r.paid, 'refund', r.name || ' (skillcapes now drop at 99)');
+      insert into public.bank_ledger (user_id, amount, kind, note) values (r.user_id, r.paid, 'refund', r.name || ' (capes are drops now, not sold)');
     end if;
     delete from public.owned_items where user_id = r.user_id and item_id = r.item_id;
     update public.characters c set equipped = (select coalesce(jsonb_object_agg(k, v), '{}') from jsonb_each(c.equipped) e(k, v) where v #>> '{}' <> r.item_id),

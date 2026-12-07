@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796621189">
+<link rel="stylesheet" href="css/style.css?v=1796621476">
 <title>OSRS Jeopardy · Your character</title>
 </head>
 <body>
@@ -17,8 +17,8 @@
 <script type="module">
 // Your character, laid out like the game's equipment screen: worn equipment (slot icons), your character (the game's
 // slow turn), and the bank or the Makeover (the game's categories and style names, each tile a picture of the style). Saving checks everything in the database (save_character).
-import { sb, header, me, esc, gp, toast, signIn, myBank } from './js/app.js?v=1796621189';
-import { CharView, Snapper, loadAssets, loadMakeover, DEFAULT_KITS, PALETTES, swatch } from './js/character.js?v=1796621189';
+import { sb, header, me, esc, gp, toast, signIn, myBank } from './js/app.js?v=1796621476';
+import { CharView, Snapper, loadAssets, loadMakeover, DEFAULT_KITS, PALETTES, swatch } from './js/character.js?v=1796621476';
 await header();
 const main = document.getElementById('main');
 const user = await me();
@@ -185,7 +185,7 @@ async function run() {
   redraw();
   // the four-step tour: first visit with no saved character, or from "Take the tour"
   const tourAsked = new URLSearchParams(location.search).has('tour');
-  if (tourAsked || !saved) import('./js/tour.js?v=1796621189').then(({ runTour }) => runTour('character', [
+  if (tourAsked || !saved) import('./js/tour.js?v=1796621476').then(({ runTour }) => runTour('character', [
     { el: '.charstage', title: 'This is you', text: 'Your character stands at your podium on stream, wearing whatever you put on here. It idles and turns slowly so you can see it all round.' },
     { el: '#pane-makeover', before: () => main.querySelector('[data-pane=makeover]').click(), title: 'Make it yours',
       text: 'Pick a category on the left, then a style and a colour. Your first look is free; after that a new look costs 25k from your bank.' },
