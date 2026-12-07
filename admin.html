@@ -8,15 +8,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796607914">
+<link rel="stylesheet" href="css/style.css?v=1796610334">
 <title>OSRS Jeopardy · Admin</title>
 </head>
 <body>
 <header id="top"></header>
 <main class="wrap" style="padding-top:20px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
 <script type="module">
-import { sb, header, me, esc, toast, avatar, clipUrl, statusChip, BIN, fmtDate, gp, parseGP } from './js/app.js?v=1796607914';
-import { FINAL_SONG } from './js/audio.js?v=1796607914';
+import { sb, header, me, esc, toast, avatar, clipUrl, statusChip, BIN, fmtDate, gp, parseGP } from './js/app.js?v=1796610334';
+import { FINAL_SONG } from './js/audio.js?v=1796610334';
 await header();
 const user = await me();
 const main = document.getElementById('main');
@@ -79,11 +79,15 @@ if (!user || user.role !== 'admin') {
     <div class="tablewrap"><table><thead><tr><th>From</th><th>Category</th><th>Clue</th><th>Answer</th><th>Note</th><th></th></tr></thead><tbody id="sugg"></tbody></table></div></section>
   <section class="panel stack" id="a-flags"><h2 style="margin:0">Flagged clues</h2>
     <div class="tablewrap"><table><thead><tr><th>Clue</th><th>Answer</th><th>Note</th><th></th></tr></thead><tbody id="flags"></tbody></table></div></section>
+  <section class="panel stack" id="a-disputes" hidden><h2 style="margin:0">Daily disputes</h2>
+    <p class="muted" style="margin:0">Players who think the daily board's judge got their answer wrong. <b>Accept</b> gives them the points (the loss undone plus the win);
+      <b>Accept and teach</b> also adds their wording to the clue's accepted answers, so the judge takes it from now on.</p>
+    <div class="tablewrap"><table><thead><tr><th>Player</th><th>Clue</th><th>Answer</th><th>They typed</th><th>GP</th><th></th></tr></thead><tbody id="disputes"></tbody></table></div></section>
   </div></div>`;
 
   // one section at a time, picked from the sidebar (and remembered in the address, e.g. admin.html#a-games).
   // Some sections only appear once their patch is on the database: the sidebar follows them.
-  const GROUPS = [['Clues', ['a-bank', 'a-sugg', 'a-flags']], ['Store and media', ['a-store', 'a-clips', 'a-song']],
+  const GROUPS = [['Clues', ['a-bank', 'a-sugg', 'a-flags', 'a-disputes']], ['Store and media', ['a-store', 'a-clips', 'a-song']],
     ['Games', ['a-games', 'a-seasons', 'a-log']], ['Players', ['a-players', 'a-money', 'a-econ', 'a-buzz']]];
   const secs = [...main.querySelectorAll('.admin-main > section')];
   secs.forEach((x) => x.classList.add('admin-sec'));
@@ -101,7 +105,7 @@ if (!user || user.role !== 'admin') {
   // waiting suggestions and flags show as counts in the sidebar
   const watchCount = (id, body) => new MutationObserver(() => { const n = $(body).querySelectorAll('tr:not(:has(td[colspan]))').length; const was = counts[id]; counts[id] = id === 'a-sugg' && sgTab !== 'pending' ? was : n; if (counts[id] !== was) nav(); })
     .observe($(body), { childList: true });
-  watchCount('a-sugg', 'sugg'); watchCount('a-flags', 'flags');
+  watchCount('a-sugg', 'sugg'); watchCount('a-flags', 'flags'); watchCount('a-disputes', 'disputes');
   nav();
 
   $('storeimp').addEventListener('click', async () => {
@@ -298,6 +302,23 @@ if (!user || user.role !== 'admin') {
       return `<tr${odd ? ' class="flagrow"' : ''}><td>${esc(r.username)}${odd ? ' <span class="short">Check</span>' : ''}</td><td class="num">${r.buzzes}</td><td class="num">${r.median_claimed} ms</td><td class="num">${r.median_gap} ms</td><td class="num">${r.games_median_gap} ms</td></tr>`; }).join('')
       || '<tr><td colspan="5" class="muted">No buzzes recorded yet.</td></tr>';
   }
+  // Daily board disputes (patch 027)
+  async function disputes() {
+    const { data, error } = await sb.rpc('admin_daily_disputes');
+    if (error) return;
+    $('a-disputes').hidden = false;
+    $('disputes').innerHTML = data.map((d, i) => `<tr><td>${esc(d.name)}<br><small class="muted">${esc(fmtDate(d.day + 'T12:00'))}</small></td>
+      <td><small class="muted">${esc(d.category)}</small><br>${esc(d.clue)}</td><td>${esc(d.answer)}${d.accept?.length ? `<br><small class="muted">also: ${esc(d.accept.join(', '))}</small>` : ''}</td>
+      <td><b>${esc(d.given)}</b></td><td>${gp(d.amount)}</td>
+      <td class="row"><button class="btn good sm" data-rule="${i}" data-add="1">Accept and teach</button><button class="btn ghost sm" data-rule="${i}">Accept</button>
+        <button class="btn ghost danger sm" data-rule="${i}" data-no="1">Refuse</button></td></tr>`).join('')
+      || '<tr><td colspan="6" class="muted">No disputes waiting.</td></tr>';
+    $('disputes').querySelectorAll('[data-rule]').forEach((b) => b.addEventListener('click', async () => {
+      const d = data[+b.dataset.rule];
+      const { error: e } = await sb.rpc('admin_daily_rule', { p_user: d.user_id, p_day: d.day, p_col: d.col, p_row: d.row, p_accept: !b.dataset.no, p_add: !!b.dataset.add });
+      toast(e ? e.message : b.dataset.no ? 'Refused' : `${d.name} gets ${gp(2 * d.amount)} back`, e ? 'bad' : ''); disputes(); }));
+  }
+  disputes();
   async function flags() {
     const { data } = await sb.from('clue_flags').select('id,note,resolved,clue_id,clues(clue,answer,active)').eq('resolved', false).order('created_at', { ascending: false });
     $('flags').innerHTML = (data || []).map((f) => `<tr><td>${esc(f.clues?.clue)}</td><td>${esc(f.clues?.answer)}</td><td>${esc(f.note || '')}</td>

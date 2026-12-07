@@ -1302,3 +1302,84 @@ body.bigboard .fr-strip .final-card img { max-height: 8vh; }
 .pet figcaption { font-size: 13px; font-weight: 700; }
 @media (max-width: 700px) { .skills-grid { grid-template-columns: 1fr; } }
 .hs-skill { display: inline-flex; align-items: center; gap: 5px; } .hs-skill img { height: 18px; width: auto; image-rendering: pixelated; }
+
+/* ── daily board (daily.html) ── */
+.linkbtn { background: none; border: 0; padding: 0; color: var(--gold); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.daily { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; padding-bottom: 10px; max-width: 1400px; }
+.dhead { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.dtitle { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.dtitle h1 { margin: 0; font-size: 36px; }
+.dstats { display: flex; gap: 10px; margin-left: auto; flex-wrap: wrap; }
+.dst { background: var(--card); border: 1px solid #22309e; border-radius: 10px; padding: 4px 14px; display: flex; flex-direction: column; align-items: center; min-width: 96px; }
+.dst b { font-family: var(--game-font); font-size: 26px; color: var(--gold); text-shadow: var(--px) var(--px) 0 #000; line-height: 1.1; }
+.dst b i { font-style: normal; color: var(--muted); margin: 0 3px; }
+.dst span { font-size: 12px; color: var(--muted); }
+.neg { color: var(--bad) !important; }
+.dtools { position: relative; }
+.dsnd { position: absolute; right: 0; top: calc(100% + 6px); width: min(440px, 90vw); z-index: 20; }
+.dgrid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: start; }
+.dplay { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.dstage { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.dstage .clue-screen { min-height: 46vh; }
+.dintro { background: var(--line); border-left: 3px solid var(--gold); border-radius: 8px; padding: 8px 12px; font-size: 15px; }
+.dboard .cell { min-height: 64px; }
+.dboard button.cell { cursor: pointer; } .dboard button.cell:hover { background: var(--board-hi); }
+.cell.done { color: var(--ink); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 8px; font-size: 22px; text-shadow: none; line-height: 1; }
+.cell.done small { position: static; font-size: 13px; }
+.cell.done.right { background: #134a3b; } .cell.done.right .dm { color: var(--ok); }
+.cell.done.wrong { background: #4a1630; } .cell.done.wrong .dm { color: var(--bad); }
+.cell.done.pass { background: #1a2470; color: var(--muted); }
+.dsum { display: flex; flex-wrap: wrap; gap: 10px 26px; align-items: flex-end; background: var(--card); border: 1px solid #22309e; border-radius: 12px; padding: 10px 16px; }
+.dsum > div { display: flex; flex-direction: column; }
+.dsum b { font-family: var(--game-font); font-size: 30px; color: var(--gold); text-shadow: var(--px) var(--px) 0 #000; line-height: 1.1; }
+.dsum p { margin: 0; flex-basis: 100%; font-size: 14px; }
+.dnote { margin: 12px 0 0; font-family: Inter, system-ui, sans-serif; font-weight: 700; text-transform: none; }
+.dtimer.reading i { background: #8a96d8; }
+.dverdict { margin-top: 18px; font-family: var(--game-font); font-size: clamp(28px, 4vw, 48px); text-shadow: var(--px) var(--px) 0 #000; }
+.dres.right .dverdict { color: var(--ok); } .dres.wrong .dverdict { color: var(--bad); } .dres.pass .dverdict { color: var(--muted); }
+.dres .clue-text { font-size: clamp(16px, 2vw, 30px); }
+.dres .linkbtn { margin-top: 12px; }
+.dmsg { margin: 4vh auto; max-width: 560px; text-align: center; }
+.dside { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.dlb { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; overflow: auto; max-height: 52vh; }
+.dlb li { display: grid; grid-template-columns: 26px 24px minmax(0, 1fr) auto; grid-template-areas: "rk av nm sc" "rk av sm sm"; column-gap: 8px; align-items: center; padding: 6px 8px; border-radius: 8px; background: var(--line); }
+.dlb li.muted { display: block; background: none; }
+.dlb li.me { box-shadow: inset 0 0 0 2px var(--gold); }
+.dlb .rk { grid-area: rk; font-family: var(--game-font); color: var(--gold); font-size: 20px; text-align: center; }
+.dlb .av, .dlb img { grid-area: av; }
+.dlb a { grid-area: nm; color: var(--ink); text-decoration: none; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dlb b { grid-area: sc; font-family: var(--game-font); color: var(--gold); font-size: 20px; }
+.dlb small { grid-area: sm; font-size: 12px; }
+.dhow summary { cursor: pointer; font-weight: 700; }
+.dhow ul { margin: 8px 0 0; padding-left: 18px; font-size: 14px; color: #dfe5ff; display: flex; flex-direction: column; gap: 4px; }
+/* one screen on desktops: the stage takes what's left above the buzzer */
+@media (min-width: 900px) and (min-height: 600px) {
+  .daily { height: calc(100dvh - var(--hdr, 70px)); }
+  .dgrid { flex: 1; min-height: 0; align-items: stretch; }
+  .dplay { min-height: 0; }
+  .dstage { flex: 1; }
+  .dstage { overflow: hidden; }
+  .dstage > .board { flex: 1; min-height: 0; grid-template-rows: minmax(48px, auto) repeat(5, minmax(0, 1fr)); }
+  .dstage > .board .cell { min-height: 0; }
+  .dstage > .board .cat { min-height: 0; padding: 6px; }
+  .dstage .clue-screen { flex: 1; min-height: 0; overflow: hidden; }
+  .dside { min-height: 0; overflow: hidden; }
+  .dlb { max-height: none; flex: 1; }
+}
+@media (max-width: 899px) {
+  .dgrid { grid-template-columns: 1fr; }
+  .dstats { margin-left: 0; }
+  .dst { min-width: 0; padding: 3px 10px; } .dst b { font-size: 20px; }
+  .dboard .cell { min-height: 48px; } .cell.done { font-size: 18px; } .cell.done small { font-size: 11px; }
+  .dboard .cat { min-height: 56px; font-size: 10px; padding: 4px 2px; }
+}
+.daily .typed .row input { flex: 1; min-width: 0; }
+.dstage .clue-screen { padding-top: 56px; padding-bottom: 3vh; }
+.dres .dverdict { margin-top: 10px; font-size: clamp(26px, 3.2vw, 40px); }
+.dres .clue-answer { margin-top: 8px; font-size: clamp(22px, 2.6vw, 38px); }
+.dres .said { font-size: clamp(15px, 1.6vw, 22px); margin-top: 10px; }
+.dres .clue-also { font-size: clamp(14px, 1.6vw, 20px); }
+@media (max-width: 899px) {
+  .dstage .clue-screen { min-height: 34vh; }
+  .daily .buzzbar.answering #me-buzz { display: none; }
+}

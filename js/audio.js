@@ -1,6 +1,6 @@
 // Sound: per-person settings, music clues, the Final song (uploaded by the admin), and synthesized sound effects.
 // Settings live in this browser only.
-import { clipUrl } from './app.js?v=1796607914';
+import { clipUrl } from './app.js?v=1796610334';
 
 const KEY = 'osrsj-audio-v2';
 export const FINAL_SONG = 'site/final-song.mp3';     // storage path the admin page uploads to
@@ -137,7 +137,7 @@ export function createAudio(where) {
   return api;
 }
 
-/** Collapsible settings panel. where: 'player' | 'board' | 'spectator' | 'host' */
+/** Collapsible settings panel. where: 'player' | 'board' | 'spectator' | 'host' | 'daily' */
 export function mountPanel(el, audio, where) {
   const s = audio.settings;
   const row = (key, label) => `<div class="row" style="gap:10px">
@@ -146,7 +146,8 @@ export function mountPanel(el, audio, where) {
   const music = where === 'host' ? '' : `
       <label class="row" style="gap:8px"><input type="checkbox" id="snd-local" ${s.local ? 'checked' : ''} style="width:20px;height:20px">Play music clues and the Final song on this device</label>
       <p class="muted" style="margin:0;font-size:14px">${where === 'board' ? 'This is the big board: keep it on so your Discord stream carries the music.'
-        : where === 'player' ? 'Leave it off if you\'re listening to the host\'s Discord stream, or you\'ll hear the music twice.' : 'Turn it on if you\'re watching here instead of on the Discord stream.'}</p>
+        : where === 'player' ? 'Leave it off if you\'re listening to the host\'s Discord stream, or you\'ll hear the music twice.'
+        : where === 'daily' ? 'The Final song plays while you answer the Final.' : 'Turn it on if you\'re watching here instead of on the Discord stream.'}</p>
       ${row('clips', 'Music clues')}${row('theme', 'Final song')}`;
   el.innerHTML = `<details class="panel" style="padding:12px 16px"><summary style="cursor:pointer;font-weight:700;min-height:28px">Sound settings</summary>
     <div class="stack" style="margin-top:12px">

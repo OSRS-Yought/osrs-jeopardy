@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796607914">
+<link rel="stylesheet" href="css/style.css?v=1796610334">
 <title>OSRS Jeopardy</title>
 <meta name="description" content="Jeopardy-style trivia about Old School RuneScape. Join a game, buzz in, climb the hiscores.">
 <meta property="og:title" content="OSRS Jeopardy">
@@ -56,7 +56,7 @@
       </div>
     </section>
     <section class="dash-games" aria-labelledby="games-h">
-      <div class="row" style="justify-content:space-between"><h1 id="games-h" style="margin:0">Games</h1><span id="dash-host"></span></div>
+      <div class="row" style="justify-content:space-between"><h1 id="games-h" style="margin:0">Games</h1><span class="row" style="gap:8px"><a class="btn primary sm" href="daily.html" id="dash-daily" style="text-decoration:none" hidden>Today's daily board</a><span id="dash-host"></span></span></div>
       <div id="games" class="stack" style="gap:12px"><p class="muted">Loading…</p></div>
       <h2 class="dash-sub" id="last-h">Your last games</h2>
       <div id="last" class="panel dash-last"></div>
@@ -71,7 +71,7 @@
   </div>
 </main>
 <script type="module">
-import { sb, header, me, esc, gp, signIn, crowns, tierOf, tierBadge, modeChip, statusChip, CROWN, canHost } from './js/app.js?v=1796607914';
+import { sb, header, me, esc, gp, signIn, crowns, tierOf, tierBadge, modeChip, statusChip, CROWN, canHost } from './js/app.js?v=1796610334';
 await header();
 const p = await me();
 const when = (d) => d ? new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
@@ -96,6 +96,12 @@ if (!p) {
 } else {
   document.getElementById('dash').hidden = false;
   document.body.classList.add('has-dash');
+  sb.rpc('daily_state').then(({ data, error }) => {           // the daily board (patch 027): show the button once it exists
+    if (error || !data) return;
+    const b = document.getElementById('dash-daily'); b.hidden = false;
+    if (data.finished) { b.textContent = `Daily done: ${gp(data.score)}`; b.classList.replace('primary', 'ghost'); }
+    else if (data.started) b.textContent = 'Finish today\'s daily';
+  });
   if (canHost(p)) document.getElementById('dash-host').innerHTML = '<a class="btn ghost sm" href="host.html" style="text-decoration:none">Host a game</a>';
   document.getElementById('games').innerHTML = live.length ? live.map(card).join('') : noGames;
 
