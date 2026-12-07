@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796611175">
+<link rel="stylesheet" href="css/style.css?v=1796611770">
 <title>OSRS Jeopardy</title>
 <meta name="description" content="Jeopardy-style trivia about Old School RuneScape. Join a game, buzz in, climb the hiscores.">
 <meta property="og:title" content="OSRS Jeopardy">
@@ -56,7 +56,7 @@
       </div>
     </section>
     <section class="dash-games" aria-labelledby="games-h">
-      <div class="row" style="justify-content:space-between"><h1 id="games-h" style="margin:0">Games</h1><span class="row" style="gap:8px"><a class="btn primary sm" href="daily.html" id="dash-daily" style="text-decoration:none" hidden>Today's daily board</a><span id="dash-host"></span></span></div>
+      <div class="row" style="justify-content:space-between"><h1 id="games-h" style="margin:0">Games</h1><span class="row" style="gap:8px"><button class="btn primary sm" id="playnow" type="button" title="Sit at a House table: no host, answers typed">Play now</button><a class="btn primary sm" href="daily.html" id="dash-daily" style="text-decoration:none" hidden>Today's daily board</a><span id="dash-host"></span></span></div>
       <div id="games" class="stack" style="gap:12px"><p class="muted">Loading…</p></div>
       <h2 class="dash-sub" id="last-h">Your last games</h2>
       <div id="last" class="panel dash-last"></div>
@@ -71,7 +71,7 @@
   </div>
 </main>
 <script type="module">
-import { sb, header, me, esc, gp, signIn, crowns, tierOf, tierBadge, modeChip, statusChip, CROWN, canHost } from './js/app.js?v=1796611175';
+import { sb, header, me, esc, gp, signIn, crowns, tierOf, tierBadge, modeChip, statusChip, CROWN, canHost } from './js/app.js?v=1796611770';
 await header();
 const p = await me();
 const when = (d) => d ? new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
@@ -84,7 +84,7 @@ const seats = new Map(); for (const r of seatRows || []) if (r.seat) seats.set(r
 const card = (g, i) => {
   const lobby = g.status === 'lobby', hot = lobby && i === live.findIndex((x) => x.status === 'lobby');
   return `<div class="gcard${hot ? ' hot' : ''}"><div class="gcard-main"><div class="gcard-tags">${statusChip(g.status, g.is_test)}${modeChip(g)}${lobby && seats.get(g.id) ? `<span class="muted tiny">${seats.get(g.id)} of 6 seats</span>` : ''}</div>
-      <a class="gcard-title" href="game.html?id=${g.id}">${esc(g.title || 'Untitled game')}</a><span class="muted tiny">Hosted by ${esc(g.profiles?.username || '?')}</span></div>
+      <a class="gcard-title" href="game.html?id=${g.id}">${esc(g.title || 'Untitled game')}</a><span class="muted tiny">${g.house ? 'Run by the House' : `Hosted by ${esc(g.profiles?.username || '?')}`}</span></div>
     <a class="btn ${lobby ? 'primary' : 'ghost'}" href="game.html?id=${g.id}" style="text-decoration:none">${lobby ? 'Join' : 'Watch'}</a></div>`;
 };
 const noGames = `<div class="panel empty"><p>No games running right now.</p><p class="muted">${p && canHost(p) ? 'Start one from <a href="host.html">Host a game</a>.' : 'When a host opens a lobby it shows up here, ready to join.'}</p></div>`;
@@ -96,6 +96,12 @@ if (!p) {
 } else {
   document.getElementById('dash').hidden = false;
   document.body.classList.add('has-dash');
+  document.getElementById('playnow').addEventListener('click', async (e) => {      // House tables (patch 030)
+    e.currentTarget.disabled = true;
+    const { data, error } = await sb.rpc('house_join');
+    if (error) { e.currentTarget.disabled = false; return alert(/function|schema cache/i.test(error.message) ? 'Play now opens once the site\'s next update is on the database.' : error.message); }
+    location.href = 'game.html?id=' + data;
+  });
   sb.rpc('daily_state').then(({ data, error }) => {           // the daily board (patch 027): show the button once it exists
     if (error || !data) return;
     const b = document.getElementById('dash-daily'); b.hidden = false;

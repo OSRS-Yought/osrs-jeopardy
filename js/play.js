@@ -1,11 +1,11 @@
 // Contestant page, spectator page and big-board view (?view=board) for one game.
-import { sb, header, me, esc, gp, qs, toast, signIn, spinState, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796611175';
-import { boardHTML, podiumsHTML, clueHTML, finalHTML, spinHTML, statusLine, introHTML, fitClues, resultsHTML, resultCards, gameLogStats, payoutNowHTML } from './render.js?v=1796611175';
-import { createSkilling } from './skilling.js?v=1796611175';
-import { createAudio, mountPanel } from './audio.js?v=1796611175';
-import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796611175';
-import { createStage } from './stage.js?v=1796611175';
-import { portrait } from './character.js?v=1796611175';
+import { sb, header, me, esc, gp, qs, toast, signIn, spinState, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796611770';
+import { boardHTML, podiumsHTML, clueHTML, finalHTML, spinHTML, statusLine, introHTML, fitClues, resultsHTML, resultCards, gameLogStats, payoutNowHTML } from './render.js?v=1796611770';
+import { createSkilling } from './skilling.js?v=1796611770';
+import { createAudio, mountPanel } from './audio.js?v=1796611770';
+import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796611770';
+import { createStage } from './stage.js?v=1796611770';
+import { portrait } from './character.js?v=1796611770';
 
 const id = qs('id');
 const bigBoard = qs('view') === 'board';
@@ -65,7 +65,7 @@ if (bigBoard) {   // the stream: show the sound settings (and the pointer) only 
 }
 // Opened or reloaded during the Final: join the song where it should be (the timer id carries the host's start time).
 if (st.phase === 'final_clue' && !st.final?.locked && /^f\d+$/.test(st.timer?.id || '')) audio.startSong(Math.max(0, Date.now() - +st.timer.id.slice(1)));
-if (!bigBoard && user && (game.host_id === user.id || user.role === 'admin')) {
+if (!bigBoard && user && !game.house && (game.host_id === user.id || user.role === 'admin')) {
   const b = document.createElement('a');
   b.className = 'btn primary sm host-link'; b.style.textDecoration = 'none'; b.textContent = 'Open stream view';
   b.href = 'game.html?id=' + id + '&view=board'; b.target = 'osrsj-stream-' + id;
@@ -164,7 +164,8 @@ function render() {
     const pick = st.phase === 'board' ? game.board_pick : null, who = pick && players.find((p) => p.seat === pick.seat);
     const line = pickable ? (pending ? 'Click the square again to lock it in, or pick another.' : 'Your pick: click a square, then click it again to lock it in.')
       : pick ? `${who?.name || 'The player'} picked ${st.categories[pick.col]} for ${gp(st.values[pick.row])}.` : statusLine(st, players);
-    stage.innerHTML = boardHTML(st, { pick, pickable, pending }) + `<p class="muted statusline${pickable ? ' yourpick' : ''}" style="margin:10px 0 0">${esc(line)}</p>`;
+    const houseLine = game.house && st.phase === 'board' && st.timer?.kind === 'pick' && !pick ? ' If nobody picks within 20 seconds, the House picks.' : '';
+    stage.innerHTML = boardHTML(st, { pick, pickable, pending }) + `<p class="muted statusline${pickable ? ' yourpick' : ''}" style="margin:10px 0 0">${esc(line + houseLine)}</p>`;
   }
   resultsCycle(st.phase === 'done');
   if (!bigBoard && mySeat() && st.phase === 'board' && ['round1', 'round2'].includes(game.status)) gameTour();
@@ -182,7 +183,7 @@ function render() {
 let tourStarted = false;
 function gameTour() {
   if (tourStarted) return; tourStarted = true;
-  import('./tour.js?v=1796611175').then(({ runTour }) => runTour('game', [
+  import('./tour.js?v=1796611770').then(({ runTour }) => runTour('game', [
     { el: '#stage', title: 'The board', text: 'Six categories, five clues each, worth more further down. Whoever is in control picks the next square. When it\'s you, click a square, then click it again to lock it in.' },
     { el: '#me', title: 'Buzz in', text: 'When a clue is read, the buzzer appears down here and lights up when it\'s open. Tap it or press Space. Buzzing too early locks you out for a quarter of a second.' },
     { el: '#podiums', title: 'Answer and score', text: 'The first to buzz answers, out loud in voice or in the box that appears if you\'re not in voice. A right answer adds the clue\'s value; a wrong one takes it away.' },
@@ -228,6 +229,7 @@ $('stage').addEventListener('click', async (e) => {
   const col = +b.dataset.pcol, row = +b.dataset.prow;
   if (!pending || pending.col !== col || pending.row !== row) { pending = { col, row }; render(); return; }
   const { error } = await sb.rpc('pick_tile', { p_game: id, p_col: col, p_row: row });
+  houseNudge();
   if (error) { toast(error.message, 'bad'); pending = null; render(); return; }
   pending = null; game.board_pick = { seat: mySeat(), col, row }; audio.fx('pick'); render();
 });
@@ -256,6 +258,22 @@ function renderLobby() {
   const m = mine();
   const chips = players.map((p) => `<li class="chip${p.seat ? ' on' : ''}">${avatar(p.avatar_url, p.name, 28)}${nameLink(p.user_id, p.name, crownMap)}${p.seat ? '<span class="chip-tag">Playing</span>' : ''}</li>`).join('');
   let msg, action = '';
+  if (game.house) {                         // House table (patch 030): seats fill from Play now; it starts on its own
+    const seated = players.filter((p) => p.seat).length, left = st.timer?.kind === 'lobby' ? Math.ceil(timeLeft(st.timer) / 1000) : null;
+    msg = !user ? 'Sign in to play.' : !m?.seat ? 'This House table is filling up.'
+      : seated < 3 ? `Waiting for players: ${seated} of 3<span class="dots" aria-hidden="true"></span>`
+      : `Starting in <b id="house-left">${left ?? ''}</b> seconds`;
+    action = !user ? `<button class="btn primary" id="join-si">Sign in with Discord</button>`
+      : m?.seat ? '<button class="btn ghost sm" id="house-leave">Leave the table</button>' : '<button class="btn primary" id="house-join">Take a seat</button>';
+    el.innerHTML = `<div class="panel lobby-card"><img src="img/emblem.svg" alt="" width="64" height="64"><p class="lobby-msg">${msg}</p>${action}
+      <p class="muted" style="max-width:52ch;text-align:center;margin:0">No host: the game runs itself. One round and a Final, answers typed.
+        It starts 30 seconds after the 3rd player sits (at once with 4). Winner 100k, everyone else 25k.</p>
+      <ul class="chips">${chips}</ul></div>`;
+    $('join-si')?.addEventListener('click', signIn);
+    $('house-join')?.addEventListener('click', async () => { const { data, error } = await sb.rpc('house_join'); if (error) return toast(error.message, 'bad'); if (data !== id) location.href = 'game.html?id=' + data; else { players = await loadPlayers(id); render(); } });
+    $('house-leave')?.addEventListener('click', async () => { const { error } = await sb.rpc('house_leave', { p_game: id }); if (error) return toast(error.message, 'bad'); location.href = './'; });
+    return;
+  }
   if (!user) { msg = 'Sign in to join this game.'; action = `<button class="btn primary" id="join-si">Sign in with Discord to join</button>`; }
   else if (!m) { msg = 'This lobby is open.'; action = `<button class="btn primary" id="join">Join this game</button>`; }
   else if (m.seat) msg = `You're picked to play. Waiting for the host to start<span class="dots" aria-hidden="true"></span>`;
@@ -291,7 +309,7 @@ function renderMe() {
     if (meP.score > 0 && !st.values.includes(meP.score)) presets.push([`All in · ${gp(meP.score)}`, meP.score]);
     return mountWager(el, { key: 'dd:' + c.id, title: 'Daily Double! Your wager', max, presets,
       sentText: 'The host will show the clue.',
-      lock: async (v) => { const { error } = await sb.rpc('submit_dd_wager', { p_game: id, p_wager: v }); if (error) { toast(error.message, 'bad'); return false; } return true; } });
+      lock: async (v) => { const { error } = await sb.rpc('submit_dd_wager', { p_game: id, p_wager: v }); if (error) { toast(error.message, 'bad'); return false; } houseNudge(); return true; } });
   }
   // Buzzer, plus a text box once it's your turn to answer (for players not in voice chat)
   if (el.dataset.mode !== 'play') { el.innerHTML = '<section class="buzzbar" aria-label="Your buzzer"><div id="me-buzz"></div><div id="me-type"></div></section>'; el.dataset.mode = 'play'; }
@@ -312,12 +330,12 @@ function renderMe() {
   if (slot.dataset.key === key) return;
   slot.dataset.key = key;
   if (!canType) {
-    slot.innerHTML = `<div class="typed off"><label for="ta1">Not in voice? Type your answer after you buzz</label>
+    slot.innerHTML = `<div class="typed off"><label for="ta1">${game.house ? 'Buzz in, then type your answer here' : 'Not in voice? Type your answer after you buzz'}</label>
       <div class="row"><input id="ta1" type="text" placeholder="Your answer" disabled style="flex:1"><button class="btn primary" disabled>Send</button></div></div>`;
     return;
   }
   slot.innerHTML = `<form class="typed" id="typed" autocomplete="off">
-      <label for="ta1"><strong>Your turn.</strong> Not in voice? Type your answer</label>
+      <label for="ta1"><strong>Your turn.</strong> ${game.house ? 'Type your answer' : 'Not in voice? Type your answer'}</label>
       <div class="row"><input id="ta1" type="text" maxlength="200" placeholder="Your answer" style="flex:1">
         <button class="btn primary">Send</button></div><p class="muted" id="tsent" aria-live="polite" style="margin:0"></p></form>`;
   $('ta1').focus({ preventScroll: true });
@@ -325,7 +343,7 @@ function renderMe() {
     e.preventDefault();
     const t = $('ta1').value.trim(); if (!t) return;
     const { error } = await sb.rpc('submit_answer', { p_game: id, p_text: t });
-    if (error) toast(error.message, 'bad'); else $('tsent').textContent = 'Sent: ' + t;
+    if (error) toast(error.message, 'bad'); else { $('tsent').textContent = 'Sent: ' + t; houseNudge(); }
   });
 }
 
@@ -410,6 +428,7 @@ async function press() {
   const reaction = Math.round(now - armSeen.get(seq));
   const { error } = await sb.rpc('buzz', { p_game: id, p_seq: seq, p_reaction: Math.min(reaction, 9999) });
   if (error && !/not armed/i.test(error.message)) toast(error.message, 'bad');
+  houseNudge(480);
 }
 function flashLock() { const b = $('buzz'); if (b) { b.className = 'buzzer locked'; setTimeout(render, 260); } }
 document.addEventListener('keydown', (e) => {
@@ -428,7 +447,7 @@ function renderFinalControls(el, meP) {
     return mountWager(el, { key: 'final', title: `Final wager: ${f.category || ''}`, max: meP.score, presets,
       sentText: 'Wait for the clue.',
       lock: async (v) => { const { error } = await sb.rpc('submit_final', { p_game: id, p_wager: v, p_answer: null, p_drawing: null });
-        if (error) { toast(error.message, 'bad'); return false; } finalDraft.wagerSent = true; return true; } });
+        if (error) { toast(error.message, 'bad'); return false; } finalDraft.wagerSent = true; houseNudge(); return true; } });
   }
   if (f.locked) { el.innerHTML = `<p style="text-align:center;font-weight:700">Answers are locked. The host is revealing them now.</p>`; return; }
   if (el.dataset.final === 'on') return; // pad already up; don't wipe the drawing on re-render
@@ -450,6 +469,10 @@ function renderFinalControls(el, meP) {
   const end = () => { if (!drawing) return; drawing = false; clearTimeout(saveT); saveT = setTimeout(save, 400); };
   pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end);
   $('clear').addEventListener('click', () => { ctx.clearRect(0, 0, pad.width, pad.height); save(); });
+  if (game.house) {                     // House games are judged on the typed answer: no drawing pad
+    finalDraft.typing = true; $('mode').hidden = true; $('drawwrap').classList.add('hidden'); $('typewrap').classList.remove('hidden');
+    el.querySelector('strong').textContent = 'Type your answer'; setTimeout(() => $('ta')?.focus(), 50);
+  }
   $('mode').addEventListener('click', () => {
     finalDraft.typing = !finalDraft.typing;
     $('drawwrap').classList.toggle('hidden', finalDraft.typing); $('typewrap').classList.toggle('hidden', !finalDraft.typing);
@@ -464,6 +487,19 @@ function renderFinalControls(el, meP) {
     if (error && !/not open/i.test(error.message)) toast(error.message, 'bad');
   }
 }
+
+// ── House games (patch 030): the database runs the game; every signed-in page that has it open calls house_step about
+// once a second (and just after the player acts), and the database makes whatever move is due ──
+let houseT = null, houseBusy = false;
+async function houseStep() {
+  if (houseBusy || !game?.house || !user || ['done', 'abandoned'].includes(game.status)) return;
+  houseBusy = true;
+  try { await sb.rpc('house_step', { p_game: id }); } catch (e) { /* the next tick tries again */ }
+  houseBusy = false;
+}
+function houseNudge(ms = 120) { if (game?.house) setTimeout(houseStep, ms); }
+if (game.house && user && !bigBoard) houseT = setInterval(houseStep, 1000);
+setInterval(() => { const el = $('house-left'); if (el && st.timer?.kind === 'lobby') el.textContent = Math.ceil(timeLeft(st.timer) / 1000); }, 250);
 
 // ── play-along (patch 029): watchers type an answer to each clue before it's revealed; the database judges them at the reveal ──
 let along = null, alongKey = '', alongSent = new Map(), alongBusy = false;   // along: watch_state(); null until loaded, false without patch 029

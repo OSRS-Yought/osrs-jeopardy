@@ -1,9 +1,9 @@
 // Host console: create a game, seat players, build the board, then run it.
-import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy, spinState, fairPick, isWinner } from './app.js?v=1796611175';
-import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML, eventHTML, finalHTML, spinHTML } from './render.js?v=1796611175';
-import { info } from './categories.js?v=1796611175';
-import { loadPool, buildGame, buildCustom, fillable, forPlayers } from './builder.js?v=1796611175';
-import { createAudio, mountPanel } from './audio.js?v=1796611175';
+import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy, spinState, fairPick, isWinner } from './app.js?v=1796611770';
+import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML, eventHTML, finalHTML, spinHTML } from './render.js?v=1796611770';
+import { info } from './categories.js?v=1796611770';
+import { loadPool, buildGame, buildCustom, fillable, forPlayers } from './builder.js?v=1796611770';
+import { createAudio, mountPanel } from './audio.js?v=1796611770';
 
 await header();
 const user = await me();
@@ -109,6 +109,7 @@ async function loadAll() {
   const { data, error } = await sb.from('games').select('*').eq('id', id).single();
   if (error) { main.innerHTML = '<p>Game not found.</p>'; throw error; }
   if (data.host_id !== user.id && user.role !== 'admin') { main.innerHTML = '<p>This isn\'t your game.</p>'; throw new Error('not mine'); }
+  if (data.house) { main.innerHTML = `<p>This is a House game: it runs itself. <a href="game.html?id=${data.id}">Watch it</a>.</p>`; throw new Error('house game'); }
   game = data; st = data.public_state || { phase: 'lobby' };
   if (game.season_id) {   // championship or qualifier (patch 021): its League, and who's qualified
     const [{ data: se }, { data: cs }] = await Promise.all([sb.from('seasons').select('*').eq('id', game.season_id).single(),
