@@ -1,10 +1,11 @@
 // Contestant page, spectator page and big-board view (?view=board) for one game.
-import { sb, header, me, esc, gp, qs, toast, signIn, spinState, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796602959';
-import { boardHTML, podiumsHTML, clueHTML, finalHTML, spinHTML, statusLine, introHTML, fitClues, resultsHTML, resultCards, gameLogStats, payoutNowHTML } from './render.js?v=1796602959';
-import { createAudio, mountPanel } from './audio.js?v=1796602959';
-import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796602959';
-import { createStage } from './stage.js?v=1796602959';
-import { portrait } from './character.js?v=1796602959';
+import { sb, header, me, esc, gp, qs, toast, signIn, spinState, watchGame, gameChannel, loadPlayers, timeLeft, avatar, parseGP, crowns, nameLink, ratingsMap, myBank, modeChip, stakeOf } from './app.js?v=1796603614';
+import { boardHTML, podiumsHTML, clueHTML, finalHTML, spinHTML, statusLine, introHTML, fitClues, resultsHTML, resultCards, gameLogStats, payoutNowHTML } from './render.js?v=1796603614';
+import { createSkilling } from './skilling.js?v=1796603614';
+import { createAudio, mountPanel } from './audio.js?v=1796603614';
+import { setDropHold, flushDrops, watchGameDrops } from './drops.js?v=1796603614';
+import { createStage } from './stage.js?v=1796603614';
+import { portrait } from './character.js?v=1796603614';
 
 const id = qs('id');
 const bigBoard = qs('view') === 'board';
@@ -116,7 +117,11 @@ function resultsCycle(on) {
   if (!on && resultsTimer) { clearInterval(resultsTimer); resultsTimer = null; delete document.body.dataset.rside; }
 }
 
+let skilling = null;
 function render() {
+  // viewer skilling (patch 024): someone signed in watching a live game; not the stream view, a seated player or the host
+  const watching = !bigBoard && !!user && game.host_id !== user.id && !mySeat() && !game.is_test && ['round1', 'round2', 'final'].includes(game.status);
+  (skilling ||= createSkilling({ sb, gameId: id, onSound: (n) => audio.fx(n) })).set(watching);
   // Daily Double: remember where the square was on the board, so the card can fly out of it.
   let ddFrom = null, ddBoard = '';
   if (st.phase === 'dd' && st.clue?.id && st.clue.id !== ddShown) {
@@ -176,7 +181,7 @@ function render() {
 let tourStarted = false;
 function gameTour() {
   if (tourStarted) return; tourStarted = true;
-  import('./tour.js?v=1796602959').then(({ runTour }) => runTour('game', [
+  import('./tour.js?v=1796603614').then(({ runTour }) => runTour('game', [
     { el: '#stage', title: 'The board', text: 'Six categories, five clues each, worth more further down. Whoever is in control picks the next square. When it\'s you, click a square, then click it again to lock it in.' },
     { el: '#me', title: 'Buzz in', text: 'When a clue is read, the buzzer appears down here and lights up when it\'s open. Tap it or press Space. Buzzing too early locks you out for a quarter of a second.' },
     { el: '#podiums', title: 'Answer and score', text: 'The first to buzz answers, out loud in voice or in the box that appears if you\'re not in voice. A right answer adds the clue\'s value; a wrong one takes it away.' },
