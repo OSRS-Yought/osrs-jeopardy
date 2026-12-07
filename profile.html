@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796612569">
+<link rel="stylesheet" href="css/style.css?v=1796612671">
 <title>OSRS Jeopardy · Profile</title>
 <style>
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
@@ -23,10 +23,10 @@
 <header id="top"></header>
 <main class="wrap" style="padding-top:28px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
 <script type="module">
-import { sb, header, me, esc, gp, qs, avatar, toast, signIn, crowns, crown, fmtDate, TIERS, tierOf, tierBadge, tierProgress, myBank, levelFor, xpForLevel, SKILLS, isWinner } from './js/app.js?v=1796612569';
-import { computeAchievements, achievementsHTML } from './js/achievements.js?v=1796612569';
-import { CharView, lookFromRow } from './js/character.js?v=1796612569';
-import { collectionLogHTML } from './js/drops.js?v=1796612569';
+import { sb, header, me, esc, gp, qs, avatar, toast, signIn, crowns, crown, fmtDate, TIERS, tierOf, tierBadge, tierProgress, myBank, levelFor, xpForLevel, SKILLS, isWinner } from './js/app.js?v=1796612671';
+import { computeAchievements, achievementsHTML } from './js/achievements.js?v=1796612671';
+import { CharView, lookFromRow } from './js/character.js?v=1796612671';
+import { collectionLogHTML } from './js/drops.js?v=1796612671';
 await header();
 const user = await me();
 const main = document.getElementById('main');
@@ -142,9 +142,20 @@ if (!pid) {
         ${got.length ? `<h3 class="clog-h">Gathered</h3><div class="gathered">${got.map((k) => `<span class="gch" title="${LABEL[k] || k[0].toUpperCase() + k.slice(1)}"><img src="${pic(k)}" alt="">${LABEL[k] || (k.endsWith(' impling jar') || LOOT[k] ? cap(k) : 'Raw ' + k)}<b>${Number(counts[k]).toLocaleString()}</b></span>`).join('')}</div>` : '<p class="muted">Nothing gathered yet. Watch a live game and keep an eye on the edges of the screen.</p>'}
         ${sk.pets?.length ? `<h3 class="clog-h">Pets</h3>${petsHTML(sk.pets)}` : ''}`;
     })();
+    // the daily board (patch 032): every finished day, newest first
+    const { data: dh, error: dhErr } = await sb.rpc('daily_history', { p_user: pid });
+    const dailyHTML = dhErr || !dh ? null : (() => {
+      if (!dh.length) return '<p class="muted">No daily boards finished yet. <a href="daily.html">Play today\'s</a>.</p>';
+      const best = Math.max(...dh.map((d) => d.score)), wins = dh.filter((d) => d.rank === 1 && d.players > 1).length, paid = dh.reduce((t, d) => t + d.paid, 0);
+      let cur = 0; { const day = (x) => Date.parse(x + 'T12:00:00Z') / 864e5; const today = day(dh[0].day); if (Math.round(day(new Date(Date.now() - 8 * 3600e3).toISOString().slice(0, 10)) - today) <= 1) { cur = 1; for (let i = 1; i < dh.length && Math.round(day(dh[i - 1].day) - day(dh[i].day)) === 1; i++) cur++; } }
+      return `<div class="stats">${stat(dh.length, 'Days played')}${stat(cur, 'Current streak')}${stat(gp(best), 'Best score')}${stat(wins, 'Days won')}${stat(gp(paid), 'GP from the daily')}</div>
+        <div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>Day</th><th class="num">Score</th><th class="num">Place</th><th class="num">Right / wrong / pass</th><th class="num opt">Paid</th></tr></thead>
+        <tbody>${dh.map((d) => `<tr><td>${esc(new Date(d.day + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }))}</td>
+          <td class="num${d.score < 0 ? ' neg' : ''}">${gp(d.score)}</td><td class="num">${d.rank} of ${d.players}</td><td class="num">${d.n_right} / ${d.n_wrong} / ${d.n_pass}</td><td class="num opt">${d.paid ? gp(d.paid) : '–'}</td></tr>`).join('')}</tbody></table></div>`;
+    })();
     const { data: charRow, error: charErr } = await sb.from('characters').select('*').eq('user_id', pid).maybeSingle();
     const canRename = own || user?.role === 'admin';
-    const panes = [['stats', 'Stats'], ['ach', 'Achievements'], ...(skillsHTML == null ? [] : [['skills', 'Skills']]), ...(clog == null ? [] : [['clog', 'Collection log']]), ['games', 'Games'], ...(bankHTML ? [['bank', 'Bank']] : [])];
+    const panes = [['stats', 'Stats'], ['ach', 'Achievements'], ...(skillsHTML == null ? [] : [['skills', 'Skills']]), ...(dailyHTML == null ? [] : [['daily', 'Daily']]), ...(clog == null ? [] : [['clog', 'Collection log']]), ['games', 'Games'], ...(bankHTML ? [['bank', 'Bank']] : [])];
     main.innerHTML = `<div class="prof">
       <aside class="panel prof-card">
         <div class="prof-charbox" id="pchar"></div>
@@ -173,6 +184,7 @@ if (!pid) {
         </div><p class="muted" style="font-size:14px;margin:10px 0 0">Test games don't count.</p></div>
         <div class="prof-pane" data-pane="ach" hidden>${achievementsHTML(ach)}</div>
         ${skillsHTML == null ? '' : `<div class="prof-pane" data-pane="skills" hidden>${skillsHTML}</div>`}
+        ${dailyHTML == null ? '' : `<div class="prof-pane" data-pane="daily" hidden>${dailyHTML}</div>`}
         ${clog == null ? '' : `<div class="prof-pane" data-pane="clog" hidden>${clog}</div>`}
         <div class="prof-pane" data-pane="games" hidden>
           <div class="tablewrap"><table><thead><tr><th>Game</th><th>Finished</th><th>Place</th><th class="num">Winnings</th><th class="num">Right / wrong</th><th>Final</th><th class="num opt">Rating</th></tr></thead>

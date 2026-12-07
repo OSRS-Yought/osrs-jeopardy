@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796612569">
+<link rel="stylesheet" href="css/style.css?v=1796612671">
 <title>OSRS Jeopardy · Hiscores</title>
 <meta name="description" content="Jeopardy-style trivia about Old School RuneScape. Join a game, buzz in, climb the hiscores.">
 <meta property="og:title" content="OSRS Jeopardy">
@@ -28,6 +28,7 @@
       <button role="tab" data-sort="steals" aria-selected="false" hidden>Steals</button>
       <button role="tab" data-sort="clog" aria-selected="false" hidden>Collection log</button>
       <button role="tab" data-sort="skills" aria-selected="false" hidden>Skills</button>
+      <button role="tab" data-sort="daily" aria-selected="false" hidden>Daily</button>
       <button role="tab" data-sort="season" aria-selected="false" hidden>Season</button>
     </div>
     <div class="tablewrap panel hs-wrap" style="padding:0"><table id="hstable"></table></div>
@@ -35,7 +36,7 @@
 </main>
 <script type="module">
 // Hiscores: every finished (non-test) game's board score, wins, tier, steals, collection log, and the season's race
-import { sb, header, gp, esc, crowns, nameLink, tierOf, tierBadge, TIERS, fmtDate, levelFor } from './js/app.js?v=1796612569';
+import { sb, header, gp, esc, crowns, nameLink, tierOf, tierBadge, TIERS, fmtDate, levelFor } from './js/app.js?v=1796612671';
 await header();
 const { data: rows } = await sb.from('hiscores').select('*');
 // Ratings (patch 008): Easy to Grandmaster. Missing until the patch is on the database.
@@ -49,6 +50,8 @@ const extra = new Map((ex || []).map((r) => [r.user_id, r]));
 if (!exErr) document.querySelectorAll('[data-sort=steals],[data-sort=clog]').forEach((b) => { b.hidden = false; });
 // Viewer skilling levels (patch 025)
 const { data: skills, error: skErr } = await sb.rpc('skill_hiscores');
+const { data: daily, error: dErr } = await sb.rpc('daily_hiscores');     // patch 032
+if (!dErr) document.querySelector('[data-sort=daily]').hidden = false;
 if (!skErr) document.querySelector('[data-sort=skills]').hidden = false;
 // The season's race (patch 021), once the admin turns seasons on
 let season = null, race = [];
@@ -82,6 +85,14 @@ function draw() {
         <td>${nameLink(r.user_id, r.username, crownMap, { av: r.avatar_url || '', size: 24 })}</td><td class="num">${r.points}</td><td class="num">${r.games}</td><td class="num">${r.wins}</td>
         <td>${r.seat ? '<span class="qual">Championship seat</span>' : r.eligible ? '' : `<span class="tiny">needs ${season.min_games - r.games} more</span>`}</td></tr>`).join('')
         || '<tr><td colspan="6" class="muted">No ranked games in this season yet.</td></tr>'}</tbody>`;
+    return;
+  }
+  if (sortKey === 'daily') {
+    t.innerHTML = `<caption class="season-cap">The <a href="daily.html">daily board</a>: ranked by longest streak of days in a row, then days played.</caption>
+      <thead><tr><th class="num">#</th><th>Player</th><th class="num">Longest streak</th><th class="num">Current</th><th class="num">Days</th><th class="num opt">Best score</th><th class="num opt">Days won</th><th class="num opt">GP won</th></tr></thead>
+      <tbody>${(daily || []).map((r, i) => `<tr class="${i < 3 ? 'rank-' + (i + 1) : ''}"><td class="num">${i + 1}</td><td>${nameLink(r.user_id, r.name, crownMap, { av: r.avatar_url || '', size: 24 })}</td>
+        <td class="num">${r.longest}</td><td class="num">${r.current}</td><td class="num">${r.days}</td><td class="num opt">${gp(r.best)}</td><td class="num opt">${r.wins}</td><td class="num opt">${gp(r.gp)}</td></tr>`).join('')
+        || '<tr><td colspan="8" class="muted">Nobody has finished a daily board yet.</td></tr>'}</tbody>`;
     return;
   }
   if (sortKey === 'skills') {
