@@ -8,15 +8,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796664783">
+<link rel="stylesheet" href="css/style.css?v=1796664812">
 <title>OSRS Jeopardy · Admin</title>
 </head>
 <body>
 <header id="top"></header>
 <main class="wrap" style="padding-top:20px;padding-bottom:60px" id="main"><p class="muted">Loading…</p></main>
 <script type="module">
-import { sb, header, me, esc, toast, avatar, clipUrl, statusChip, BIN, fmtDate, gp, parseGP } from './js/app.js?v=1796664783';
-import { FINAL_SONG } from './js/audio.js?v=1796664783';
+import { sb, header, me, esc, toast, avatar, clipUrl, statusChip, BIN, fmtDate, gp, parseGP } from './js/app.js?v=1796664812';
+import { FINAL_SONG } from './js/audio.js?v=1796664812';
 await header();
 const user = await me();
 const main = document.getElementById('main');
@@ -191,6 +191,7 @@ if (!user || user.role !== 'admin') {
   async function people() {
     let { data, error } = await sb.from('profiles').select('id,username,avatar_url,role,last_seen,banned_at').order('last_seen', { ascending: false });
     if (error) ({ data } = await sb.from('profiles').select('id,username,avatar_url,role,last_seen').order('last_seen', { ascending: false }));   // before patch 044
+    data = (data || []).sort((a, b) => (a.username || '').localeCompare(b.username || '', undefined, { sensitivity: 'base', numeric: true }));   // A to Z, ignoring case
     $('people').innerHTML = (data || []).map((p) => `<tr${p.banned_at ? ' class="banned-row"' : ''}><td><a href="profile.html?id=${p.id}" style="color:var(--ink)">${avatar(p.avatar_url, p.username, 24)} ${esc(p.username)}</a>${p.banned_at ? ' <span class="chip bad">Banned</span>' : ''}</td>
       <td><form class="row" data-rename="${p.id}" style="gap:6px;flex-wrap:nowrap"><input type="text" maxlength="32" required value="${esc(p.username)}" aria-label="Display name for ${esc(p.username)}" style="width:200px"><button class="btn ghost sm">Save</button></form></td>
       <td><select data-role="${p.id}" aria-label="Role for ${esc(p.username)}" ${p.id === user.id ? 'disabled' : ''}>
