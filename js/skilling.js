@@ -4,7 +4,7 @@
 // The database decides everything (whether something spawns, what, the catch, the gap between tries, the window,
 // the daily cap, pets); this only asks now and then and shows what it's told. A star is the AFK one: one click and
 // it's mined layer by layer on its own. Never on the stream view, never for seated players or the host (play.js).
-import { gp, myBank, levelFor, SKILLS, me } from './app.js?v=1796617142';
+import { gp, myBank, levelFor, SKILLS, me } from './app.js?v=1796617154';
 
 const TREES = { tree: 'logs', oak: 'oak logs', willow: 'willow logs', maple: 'maple logs', yew: 'yew logs', magic: 'magic logs' };
 const ROCKS = { copper: 'copper', tin: 'tin', iron: 'iron', coal: 'coal', mithril: 'mithril', adamantite: 'adamantite', runite: 'runite' };
@@ -216,7 +216,7 @@ export function createSkilling({ sb, gameId, onSound = () => {}, onLevel = () =>
     let shown = top ? 9000 : 4500;
     try {
       if (reduced()) throw new Error('still');
-      const m = await import('./character.js?v=1796617142');
+      const m = await import('./character.js?v=1796617154');
       const view = await m.CharView.create(cv, { width: 130, height: 160, camY: 120, aimY: 118, camZ: 860, fov: 20 });
       await view.set(await myLook(m));
       await view.burst(kind === 'levelup' ? 'levelup' : kind === 'max' ? 'max' : '99');
