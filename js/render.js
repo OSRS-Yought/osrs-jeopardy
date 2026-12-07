@@ -1,5 +1,5 @@
 // Draws the public game state. Shared by the contestant page, the big board and the host console.
-import { esc, gp, handScale, spinState, isWinner, avatar, timeLeft, crown, TIERS, tierBadge, tierOf, STAKES, stakeOf, rankedPayouts, UNRANKED_WIN, UNRANKED_PLAY } from './app.js?v=1796627729';
+import { esc, gp, handScale, spinState, isWinner, avatar, timeLeft, crown, TIERS, tierBadge, tierOf, STAKES, stakeOf, rankedPayouts, UNRANKED_WIN, UNRANKED_PLAY } from './app.js?v=1796664673';
 
 // pick: the square the player in control locked in ({ col, row }, from games.board_pick); pickable: this is that
 // player's own board, so squares are buttons (data-pcol); pending: their first click, waiting for the second.
@@ -162,9 +162,21 @@ export function introHTML(st) {
   return `<div class="intro-wrap"><div class="board" aria-label="Categories being revealed">${cats}${cells}</div>${cap}</div>`;
 }
 
+// A category name that won't fit its column (one long word like ABBREVIATIONS can't wrap) gets the largest size that does.
+function fitCat(el) {
+  el.style.fontSize = '';
+  const fits = () => el.scrollWidth <= el.clientWidth - 4;   // a little air so the letters' shadow clears the edge
+  if (!el.clientWidth || fits()) return;
+  const base = parseFloat(getComputedStyle(el).fontSize);
+  let lo = 0.4, hi = 1;
+  for (let n = 0; n < 7; n++) { const mid = (lo + hi) / 2; el.style.fontSize = (base * mid) + 'px'; if (fits()) lo = mid; else hi = mid; }
+  el.style.fontSize = (base * lo) + 'px';
+}
+
 // Fit clue text to the screen. On the stream view (fixed height), use the largest size that fits.
 // Elsewhere, long clues get a smaller size so a paragraph doesn't fill a phone.
 export function fitClues(root) {
+  root.querySelectorAll('.board .cat').forEach(fitCat);
   root.querySelectorAll('.clue-screen').forEach((box) => {
     const texts = [...box.querySelectorAll('.clue-text')];
     if (!texts.length) return;

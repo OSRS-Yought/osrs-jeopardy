@@ -1,6 +1,6 @@
 // Sound: per-person settings, music clues, the Final song (uploaded by the admin), and synthesized sound effects.
 // Settings live in this browser only.
-import { clipUrl } from './app.js?v=1796627729';
+import { clipUrl } from './app.js?v=1796664673';
 
 const KEY = 'osrsj-audio-v2';
 export const FINAL_SONG = 'site/final-song.mp3';     // storage path the admin page uploads to

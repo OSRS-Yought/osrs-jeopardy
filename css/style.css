@@ -1448,3 +1448,6 @@ body.bigboard .fr-strip .final-card img { max-height: 8vh; }
 .skill-node.altar img:first-child { height: 116px; }
 @media (max-width: 700px) { .skill-node .skill-ovl { height: 28px; } .skill-node.potion img:first-child, .skill-node.anvil img:first-child, .skill-node.range img:first-child { height: 70px; } }
 .skill-pick { margin-left: 8px; font-weight: 600; } .skill-pick select { margin-left: 6px; }
+/* admin players: banned (patch 044) */
+.chip.bad { background: rgba(255, 90, 90, .15); color: #ff9a9a; border: 1px solid #5a2a4a; border-radius: 999px; padding: 1px 8px; font-size: 12px; }
+tr.banned-row td:first-child a { opacity: .6; text-decoration: line-through; }

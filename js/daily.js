@@ -1,9 +1,9 @@
 // The daily board (patch 027): one solo board a day, typed answers judged by the database.
 // The database holds the clock: this page only mirrors it (reading delay, 8 s to buzz, 15 s to type, 20 s Daily Double,
 // 30 s Final) and asks the database for every step, so leaving or refreshing picks up where it stands.
-import { sb, header, me, esc, gp, parseGP, toast, signIn, avatar, myBank } from './app.js?v=1796627729';
-import { fitClues } from './render.js?v=1796627729';
-import { createAudio, mountPanel } from './audio.js?v=1796627729';
+import { sb, header, me, esc, gp, parseGP, toast, signIn, avatar, myBank } from './app.js?v=1796664673';
+import { fitClues } from './render.js?v=1796664673';
+import { createAudio, mountPanel } from './audio.js?v=1796664673';
 
 await header();
 const user = await me();
@@ -15,6 +15,7 @@ $('sndbtn').addEventListener('click', () => { const p = $('dsound'); p.hidden = 
 document.addEventListener('click', (e) => { if (!e.target.closest('.dtools')) { $('dsound').hidden = true; $('sndbtn').setAttribute('aria-expanded', 'false'); } });
 const fitHeight = () => document.documentElement.style.setProperty('--hdr', ($('top').offsetHeight || 0) + 'px');
 fitHeight(); addEventListener('resize', () => { fitHeight(); fitClues($('stage')); });
+document.fonts?.ready.then(() => fitClues($('stage')));   // category names are measured in the board font
 
 const BUZZ_MS = 8000, ANSWER_MS = 15000, DD_MS = 20000, FINAL_MS = 30000;
 let S = null;          // daily_state()
