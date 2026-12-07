@@ -1,5 +1,5 @@
 // Draws the public game state. Shared by the contestant page, the big board and the host console.
-import { esc, gp, handScale, spinState, avatar, timeLeft, crown, TIERS, tierBadge, tierOf, STAKES, stakeOf, rankedPayouts, UNRANKED_WIN, UNRANKED_PLAY } from './app.js?v=1796602630';
+import { esc, gp, handScale, spinState, isWinner, avatar, timeLeft, crown, TIERS, tierBadge, tierOf, STAKES, stakeOf, rankedPayouts, UNRANKED_WIN, UNRANKED_PLAY } from './app.js?v=1796602959';
 
 // pick: the square the player in control locked in ({ col, row }, from games.board_pick); pickable: this is that
 // player's own board, so squares are buttons (data-pcol); pending: their first click, waiting for the second.
@@ -97,7 +97,7 @@ function tiebreakHTML(tb, players, st) {
   return `<div class="clue-screen tiebreak"><div class="clue-meta"><span>${esc(tb.category)}</span><span>Tiebreaker</span></div>
     <div class="clue-text">${esc(tb.text)}</div>
     ${tb.answer ? `<div class="clue-answer">${esc(tb.answer)}</div>${creditHTML(tb.by)}` : '<p style="margin-top:14px">First tied player to answer it right wins.</p>'}
-    ${winner ? `<p style="margin-top:10px;font-weight:700">${esc(winner.name)} wins the tiebreaker</p>` : ''}</div>`;
+    ${winner ? `<p style="margin-top:10px;font-weight:700">${esc(winner.name)} wins the tiebreaker</p>` : st.tie && tb.answer ? '<p style="margin-top:10px;font-weight:700">Nobody got it: it\'s a tie</p>' : ''}</div>`;
 }
 
 export function finalHTML(st, players) {
@@ -195,8 +195,8 @@ export function resultsHTML(st, players, extra = {}) {
  *  each one above that player's podium). */
 export function resultCards(st, players, extra = {}) {
   const seated = players.filter((p) => p.seat);
-  const order = seated.slice().sort((a, b) => (b.score - a.score) || ((b.seat === st.winner_seat) - (a.seat === st.winner_seat)));
-  const placeOf = (p) => (p.seat === st.winner_seat ? 1 : 1 + order.filter((o) => o.score > p.score || (o.score === p.score && o.seat === st.winner_seat)).length);
+  const order = seated.slice().sort((a, b) => (b.score - a.score) || (isWinner(st, b.seat) - isWinner(st, a.seat)));
+  const placeOf = (p) => (isWinner(st, p.seat) ? 1 : 1 + order.filter((o) => o.score > p.score || (o.score === p.score && isWinner(st, o.seat))).length);
   const ord = (n) => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
   const pct = (r, w) => (r + w ? Math.round((100 * r) / (r + w)) + '%' : '–');
   const row = (label, value) => `<div class="rrow"><span>${label}</span><strong>${value}</strong></div>`;
@@ -222,7 +222,7 @@ export function resultCards(st, players, extra = {}) {
       : `<div class="rface rlife"><div class="rlabel">Lifetime</div><p class="rnone">No saved games yet${extra.isTest ? ': test games don\'t count' : ''}.</p></div>`;
     const card = `<div class="rcard place-${place}">
       <div class="rhead"><span class="ravatar">${avatar(p.avatar_url, p.name, 56)}${place <= 3 ? `<span class="rcrown">${crown(place, 40)}</span>` : ''}</span>
-        <div class="rwho"><div class="rname">${esc(p.name)}</div><div class="rplace">${ord(place)}${p.seat === st.winner_seat ? ' · Winner' : ''}${rtag(extra.rating?.get(p.user_id))}</div></div></div>
+        <div class="rwho"><div class="rname">${esc(p.name)}</div><div class="rplace">${ord(place)}${isWinner(st, p.seat) ? (st.tie ? ' · Tied for the win' : ' · Winner') : ''}${rtag(extra.rating?.get(p.user_id))}</div></div></div>
       <div class="rfaces">${tonight}${lifetime}</div></div>`;
     return [p.user_id, { place, html: card }];
   }));

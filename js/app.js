@@ -1,6 +1,6 @@
 // Shared helpers: Supabase client, sign-in, header, formatting.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796602630';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1796602959';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
@@ -128,7 +128,7 @@ export async function header() {
   el.querySelector('#signout')?.addEventListener('click', signOut);
   // collection log pop-ups for your own drops (not on the stream view, which shows everyone's for its game)
   // started a moment after the page loads, so its live connection never competes with the page's own first requests
-  if (p && !document.body.classList.contains('bigboard')) setTimeout(() => import('./drops.js?v=1796602630').then((m) => m.watchMyDrops(p.id)).catch(() => {}), 2500);
+  if (p && !document.body.classList.contains('bigboard')) setTimeout(() => import('./drops.js?v=1796602959').then((m) => m.watchMyDrops(p.id)).catch(() => {}), 2500);
   if (p) myBank().then((b) => { const w = el.querySelector('#who-bank'); if (w && b != null) { w.hidden = false; w.title = 'Your bank'; w.innerHTML = `<span class="sr-only">Bank </span>${gp(b)}`; } });
 }
 
@@ -206,6 +206,10 @@ export function fairPick(n) {
   do crypto.getRandomValues(a); while (a[0] >= lim);
   return a[0] % n;
 }
+
+/** Did this seat win? A tiebreaker nobody got ends a game as a tie (Jeff, Dec 6): public_state.tie lists the
+ *  co-winners and winner_seat stays empty (patch 023 pays and counts them as winners). */
+export const isWinner = (st, seat) => seat != null && (seat === st?.winner_seat || (st?.tie || []).includes(seat));
 
 export async function loadPlayers(gameId) {
   const cols = 'user_id, seat, score, correct_count, wrong_count, buzz_count, best_reaction_ms, final_correct, profiles(username, avatar_url)';

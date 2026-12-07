@@ -1,9 +1,9 @@
 // Host console: create a game, seat players, build the board, then run it.
-import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy, spinState, fairPick } from './app.js?v=1796602630';
-import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML, eventHTML, finalHTML, spinHTML } from './render.js?v=1796602630';
-import { info } from './categories.js?v=1796602630';
-import { loadPool, buildGame, buildCustom, fillable, forPlayers } from './builder.js?v=1796602630';
-import { createAudio, mountPanel } from './audio.js?v=1796602630';
+import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy, spinState, fairPick, isWinner } from './app.js?v=1796602959';
+import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML, eventHTML, finalHTML, spinHTML } from './render.js?v=1796602959';
+import { info } from './categories.js?v=1796602959';
+import { loadPool, buildGame, buildCustom, fillable, forPlayers } from './builder.js?v=1796602959';
+import { createAudio, mountPanel } from './audio.js?v=1796602959';
 
 await header();
 const user = await me();
@@ -740,13 +740,13 @@ function finalControls() {
     return {
       bar: `<div class="bar-info"><strong>${st.phase === 'done' ? 'Game over.' : st.phase === 'tiebreak' ? 'Tiebreaker clue is up. Read it out, then pick who got it.' : 'Final results are up.'}</strong>
           ${st.phase === 'done' ? `<span class="muted">${game.is_test ? 'Test game: nothing was saved to the hiscores.' : 'Scores are on the hiscores.'}</span>` : ''}</div>
-        <div class="bar-btns">${st.phase === 'done' ? '' : tie && !st.winner_seat
+        <div class="bar-btns">${st.phase === 'done' ? '' : tie && !st.winner_seat && !st.tie
           ? `${st.phase === 'tiebreak' ? '' : '<button class="btn primary" id="tiebreak">Tied for first: play a tiebreaker clue</button>'}`
           : `<button class="btn primary" id="finish">${game.is_test ? 'Finish test game' : 'Finish and save to hiscores'}</button>`}</div>`,
       visual: `${st.final?.reveal ? finalHTML({ ...st, tiebreak: null }, players) : ''}<div class="panel stack"${st.final?.reveal ? ' style="margin-top:14px"' : ''}><h2 style="margin:0">${st.phase === 'done' ? 'Final scores' : 'Standings'}</h2>
-        <ol>${ranked.map((p) => `<li>${esc(p.name)} · ${gp(p.score)}${st.winner_seat === p.seat ? ' · winner' : ''}</li>`).join('')}</ol>
+        <ol>${ranked.map((p) => `<li>${esc(p.name)} · ${gp(p.score)}${isWinner(st, p.seat) ? (st.tie ? ' · tied for the win' : ' · winner') : ''}</li>`).join('')}</ol>
         ${st.tiebreak ? `<div class="panel" style="background:var(--line)"><div>${esc(st.tiebreak.text)}</div><div class="bar-ans"><span class="muted">Answer</span> <span class="a">${esc(answers.get(st.tiebreak.id)?.answer || '')}</span>${creditNote(answers.get(st.tiebreak.id))}</div>
-          <p>First tied player to answer right wins.</p><div class="ctrl">${ranked.filter((p) => p.score === ranked[0].score).map((p) => `<button class="btn good" data-tbwin="${p.seat}">${esc(p.name)} wins it</button>`).join('')}<button class="btn ghost" id="tbagain">Nobody got it: another clue</button></div></div>` : ''}</div>` };
+          <p>First tied player to answer right wins.</p><div class="ctrl">${ranked.filter((p) => p.score === ranked[0].score).map((p) => `<button class="btn good" data-tbwin="${p.seat}">${esc(p.name)} wins it</button>`).join('')}${['championship', 'qualifier'].includes(game.mode) ? '<button class="btn ghost" id="tbagain">Nobody got it: another clue</button>' : '<button class="btn ghost" id="tbtie">Nobody got it: it\'s a tie</button>'}</div></div>` : ''}</div>` };
   }
   return { bar: '', visual: '' };
 }
@@ -774,6 +774,12 @@ function wireFinal() {
   $('finish')?.addEventListener('click', finish);
   $('tiebreak')?.addEventListener('click', tiebreak);
   $('tbagain')?.addEventListener('click', tiebreak);
+  // a tiebreaker nobody gets ends it as a tie: the tied players share the win (not in championships or qualifiers)
+  $('tbtie')?.addEventListener('click', async () => {
+    const ranked = active().slice().sort((a, b) => b.score - a.score), tied = ranked.filter((p) => p.score === ranked[0].score).map((p) => p.seat);
+    const c = answers.get(st.tiebreak.id);
+    event('tiebreak', { tie: tied }, st.tiebreak.id);
+    await save({ tie: tied, winner_seat: null, tiebreak: { ...st.tiebreak, answer: c?.answer || '', by: byOf(c) } }); finish(); });
   main.querySelectorAll('[data-tbwin]').forEach((b) => b.addEventListener('click', async () => {
     const c = answers.get(st.tiebreak.id);
     event('tiebreak', { winner_seat: +b.dataset.tbwin }, st.tiebreak.id, bySeat(+b.dataset.tbwin)?.user_id);
@@ -838,8 +844,8 @@ async function tiebreak() {
 async function finish() {
   const ranked = active().slice().sort((a, b) => b.score - a.score);
   // a tie for first is settled by a tiebreaker clue, like the show; without one the top seat used to win by default
-  if (!st.winner_seat && ranked.length > 1 && ranked[0].score === ranked[1].score) { toast('Tied for first: play a tiebreaker clue to settle it.', 'bad'); return; }
-  const winner = st.winner_seat || ranked[0]?.seat;
+  if (!st.winner_seat && !st.tie && ranked.length > 1 && ranked[0].score === ranked[1].score) { toast('Tied for first: play a tiebreaker clue to settle it.', 'bad'); return; }
+  const winner = st.tie ? null : st.winner_seat || ranked[0]?.seat;
   const publicTb = st.tiebreak ? { text: st.tiebreak.text, category: st.tiebreak.category, answer: st.tiebreak.answer, by: st.tiebreak.by || null } : null;
   game.status = 'done';
   // status and the winner in ONE update: the database pays out (and works out tiers) as the game turns 'done'

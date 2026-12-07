@@ -3,9 +3,9 @@
 // (read from score changes, so Daily Doubles and the Final reveal react too); the host nods Yes or shakes No.
 // Each character stands behind the prototype's 3D podium (js/podium.js) in its own canvas; the canvases persist
 // between updates, and only the podium screens and lights change.
-import { esc, gp, avatar, CROWN, tierOf, handFor, spinState } from './app.js?v=1796602630';
-import { CharView, lookFromRow } from './character.js?v=1796602630';
-import { buildPodium, PODIUM } from './podium.js?v=1796602630';
+import { esc, gp, avatar, CROWN, tierOf, handFor, spinState, isWinner } from './app.js?v=1796602959';
+import { CharView, lookFromRow } from './character.js?v=1796602959';
+import { buildPodium, PODIUM } from './podium.js?v=1796602959';
 
 const EMOTE = { buzz: 864, right: 862, wrong: 860, yes: 855, no: 856, clap: 865, dance: 866, joy: 2109 };
 const PLACE = ['', '1st', '2nd', '3rd', '4th', '5th', '6th'], PLACE_COLOR = ['', '#ffd84a', '#e6ecf5', '#f0a868', '#fff', '#fff', '#fff'];
@@ -70,12 +70,12 @@ export function createStage(el, { sb, hostId, gameId = '' }) {
 
   // End of the game: the winner celebrates (Jump for Joy, Cheer, Dance in turn); everyone else and the host clap
   let endTimer = null;
-  function celebrate(winnerSeat) {
+  function celebrate(st) {
     if (endTimer) return;
     let i = 0;
     const beat = () => {
       for (const [seat, x] of views) {
-        if (seat === winnerSeat) x.view?.play([EMOTE.joy, EMOTE.cheer, EMOTE.dance][i % 3]);
+        if (isWinner(st, seat)) x.view?.play([EMOTE.joy, EMOTE.cheer, EMOTE.dance][i % 3]);
         else if (i < 4) x.view?.play(EMOTE.clap);
       }
       if (i < 4) hostView?.play(EMOTE.clap);
@@ -122,7 +122,7 @@ export function createStage(el, { sb, hostId, gameId = '' }) {
       const f = flash.get(p.seat), flashing = f && f.until > Date.now() ? f.color : null;
       x.podium.setName(p.name, p.hand); x.podium.setScore(gp(p.score));
       x.podium.light(p.resigned_at ? false : sp ? (sp.seat === p.seat ? (sp.landed ? 'gold' : 'pick') : false)
-        : flashing || (answering || (done && p.seat === st.winner_seat) ? 'gold'
+        : flashing || (answering || (done && isWinner(st, p.seat)) ? 'gold'
         : st.control_seat === p.seat && st.phase === 'board' ? 'pick' : false));
       // the bottom screen: what's happening (plain lettering), else their crown and tier; their place at the end
       const status = p.resigned_at ? 'Resigned' : sp ? (sp.landed && sp.seat === p.seat ? 'Picks first' : null)
@@ -162,7 +162,7 @@ export function createStage(el, { sb, hostId, gameId = '' }) {
       if (up || down) hostView?.play(up ? EMOTE.yes : EMOTE.no);
     }
     prevScores = scores;
-    if (done && ending) celebrate(st.winner_seat);
+    if (done && ending) celebrate(st);
   }
   return { update };
 }

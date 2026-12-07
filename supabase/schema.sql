@@ -355,13 +355,18 @@ begin
 end $$;
 
 -- ───────────────────────────── hiscores ─────────────────────────────
+create or replace function public.won_seat(ps jsonb, p_seat smallint) returns boolean language sql immutable as $$
+  select coalesce(p_seat = nullif(ps->>'winner_seat', '')::smallint, false)
+      or coalesce(jsonb_typeof(ps->'tie') = 'array' and ps->'tie' @> to_jsonb(p_seat), false)
+$$;
+grant execute on function public.won_seat(jsonb, smallint) to anon, authenticated;
 create or replace view public.hiscores
 with (security_invoker = true) as
 select p.id as user_id, p.username, p.avatar_url,
        count(*)                                            as games_played,
        sum(gp.score)                                       as lifetime_gp,
        max(gp.score)                                       as best_game_gp,
-       count(*) filter (where gp.seat = nullif(g.public_state->>'winner_seat', '')::smallint) as wins,
+       count(*) filter (where public.won_seat(g.public_state, gp.seat)) as wins,
        sum(gp.correct_count)                               as correct,
        sum(gp.wrong_count)                                 as wrong,
        min(gp.best_reaction_ms)                            as fastest_buzz_ms,
@@ -501,7 +506,7 @@ declare
 begin
   for g in
     select gm.id, gm.finished_at, gp.seat, gs.board,
-           coalesce(gp.seat = nullif(gm.public_state->>'winner_seat', '')::smallint, false) as won
+           public.won_seat(gm.public_state, gp.seat) as won
       from public.game_players gp
       join public.games gm on gm.id = gp.game_id and gm.status = 'done' and not gm.is_test
       left join public.game_secrets gs on gs.game_id = gm.id
@@ -900,18 +905,21 @@ end $$;
 
 -- ── money moves with the game's status ──
 create or replace function public.pay_out(g public.games) returns void language plpgsql security definer set search_path = public as $$
-declare v_n int; v_pay bigint[]; v_win smallint; v_place int; v_sum bigint; v_res int; v_forfeit bigint := 0; grp record;
+declare v_n int; v_pay bigint[]; v_win smallint; v_tie boolean; v_place int; v_sum bigint; v_res int; v_forfeit bigint := 0; grp record;
 begin
   select count(*), count(*) filter (where resigned_at is not null) into v_n, v_res from public.game_players where game_id = g.id and seat is not null;
   if v_n = 0 then return; end if;
   v_win := nullif(g.public_state->>'winner_seat', '')::smallint;
-  if v_win is null or exists (select 1 from public.game_players where game_id = g.id and seat = v_win and resigned_at is not null) then
+  -- a tiebreaker nobody got: the tied players share the win (public_state.tie), no single winner
+  v_tie := jsonb_typeof(g.public_state->'tie') = 'array' and jsonb_array_length(g.public_state->'tie') >= 2;
+  if v_tie then v_win := null;
+  elsif v_win is null or exists (select 1 from public.game_players where game_id = g.id and seat = v_win and resigned_at is not null) then
     select seat into v_win from public.game_players where game_id = g.id and seat is not null and resigned_at is null order by score desc, seat limit 1;
   end if;
   if g.mode = 'unranked' then
     -- at most 3 paid unranked games per player per day (Pacific time); a player who resigned gets nothing
     insert into public.bank_ledger (user_id, amount, kind, game_id)
-      select gp.user_id, case when gp.seat = v_win then 100000 else 25000 end, 'payout', g.id
+      select gp.user_id, case when gp.seat = v_win or (v_tie and public.won_seat(g.public_state, gp.seat)) then 100000 else 25000 end, 'payout', g.id
         from public.game_players gp
        where gp.game_id = g.id and gp.seat is not null and gp.resigned_at is null
          and (select count(*) from public.bank_ledger b join public.games x on x.id = b.game_id
@@ -927,10 +935,11 @@ begin
     insert into public.bank_ledger (user_id, amount, kind, game_id)
       select user_id, v_pay[1] + v_forfeit, 'payout', g.id from public.game_players where game_id = g.id and seat = v_win;
   end if;
-  v_place := 2;
+  v_place := case when v_win is null then 1 else 2 end;   -- a tie: the co-winners share places 1.. (and any forfeit)
   for grp in select score, array_agg(user_id) as users, count(*) as n from public.game_players
               where game_id = g.id and seat is not null and seat is distinct from v_win and resigned_at is null group by score order by score desc loop
     select coalesce(sum(v_pay[i]), 0) into v_sum from generate_series(v_place, v_place + grp.n - 1) i;
+    if v_place = 1 then v_sum := v_sum + v_forfeit; end if;
     insert into public.bank_ledger (user_id, amount, kind, game_id) select u, v_sum / grp.n, 'payout', g.id from unnest(grp.users) u;
     v_place := v_place + grp.n;
   end loop;
@@ -1402,7 +1411,7 @@ begin
   v_season := public.current_season(coalesce(new.finished_at, now()));
   if v_season is not null then
     for p in select user_id, seat from public.game_players where game_id = new.id and seat is not null and resigned_at is null loop
-      if p.seat = v_win or public.drop_roll(1.0 / 3) then perform public.drop_award(p.user_id, new.id, 'season', null, v_season); end if;
+      if p.seat = v_win or public.won_seat(new.public_state, p.seat::smallint) or public.drop_roll(1.0 / 3) then perform public.drop_award(p.user_id, new.id, 'season', null, v_season); end if;
     end loop;
   end if;
 
@@ -1881,8 +1890,8 @@ language sql stable security definer set search_path = public as $$
   with s as (select * from public.seasons where id = p_season),
   played as (
     select gp.user_id, gm.id as game_id,
-           row_number() over (partition by gm.id order by (gp.seat = nullif(gm.public_state->>'winner_seat', '')::smallint) desc nulls last,
-                                                           (gp.resigned_at is null) desc, gp.score desc, gp.seat) as place
+           rank() over (partition by gm.id order by public.won_seat(gm.public_state, gp.seat) desc,
+                                                (gp.resigned_at is null) desc, gp.score desc) as place
       from public.games gm join public.game_players gp on gp.game_id = gm.id and gp.seat is not null, s
      where gm.mode = 'ranked' and gm.status = 'done' and not gm.is_test
        and s.starts_at is not null and gm.finished_at >= s.starts_at and (s.ends_at is null or gm.finished_at < s.ends_at))
