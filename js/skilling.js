@@ -2,7 +2,7 @@
 // chops or mines it and the GP goes to their bank. The database decides everything (whether something spawns, what,
 // the gap between tries, the 20 s window, the daily cap); this only asks now and then and shows what it's told.
 // Never on the stream view, never for seated players or the host (play.js decides who runs it).
-import { gp, myBank } from './app.js?v=1796603614';
+import { gp, myBank } from './app.js?v=1796603756';
 
 const TREES = { tree: 'logs', oak: 'oak logs', willow: 'willow logs', maple: 'maple logs', yew: 'yew logs', magic: 'magic logs' };
 const ROCKS = { copper: 'copper', tin: 'tin', iron: 'iron', coal: 'coal', mithril: 'mithril', adamantite: 'adamantite', runite: 'runite' };
