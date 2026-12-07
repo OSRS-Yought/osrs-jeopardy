@@ -4207,7 +4207,7 @@ end $$;
 
 -- ───────────────────────────── Combat Achievement slayer helmets, sell-back cap (patch 038) ─────────────────────────────
 update public.store_items s set price = v.p, sell = (v.p * 0.6)::bigint, updated_at = now()
-  from (values ('tztok-slayer-helmet', 10000000::bigint), ('vampyric-slayer-helmet', 25000000), ('tzkal-slayer-helmet', 50000000)) v(id, p)
+  from (values ('tztok-slayer-helmet', 5000000::bigint), ('vampyric-slayer-helmet', 10000000), ('tzkal-slayer-helmet', 30000000)) v(id, p)
  where s.id = v.id;
 
 -- Selling back pays 60% of the shelf price, but never more than 60% of what you paid: a price going up (like these

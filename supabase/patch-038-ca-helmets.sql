@@ -1,10 +1,11 @@
 -- Patch 038: the Combat Achievement slayer helmets cost what they're worth (Dec 6 2026, Jeff: "wayyyy more expensive").
 -- In the game they're tier rewards: Tztok (Jad) for Elite, Vampyric (Verzik) for Master, Tzkal (Zuk) for Grandmaster.
+-- Jeff's prices: Jad 5M, Vampyric 10M, Zuk 30M.
 -- Sell back at 60%, like everything else. Anyone who bought one at the old price keeps it; selling it back pays 60% of
 -- what they paid, not of the new price (sell_item below).
 
 update public.store_items s set price = v.p, sell = (v.p * 0.6)::bigint, updated_at = now()
-  from (values ('tztok-slayer-helmet', 10000000::bigint), ('vampyric-slayer-helmet', 25000000), ('tzkal-slayer-helmet', 50000000)) v(id, p)
+  from (values ('tztok-slayer-helmet', 5000000::bigint), ('vampyric-slayer-helmet', 10000000), ('tzkal-slayer-helmet', 30000000)) v(id, p)
  where s.id = v.id;
 
 -- Selling back pays 60% of the shelf price, but never more than 60% of what you paid: a price going up (like these

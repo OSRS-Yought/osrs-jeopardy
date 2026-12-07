@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1796621476">
+<link rel="stylesheet" href="css/style.css?v=1796621531">
 <title>OSRS Jeopardy</title>
 <meta name="description" content="Jeopardy-style trivia about Old School RuneScape. Join a game, buzz in, climb the hiscores.">
 <meta property="og:title" content="OSRS Jeopardy">
@@ -71,7 +71,7 @@
   </div>
 </main>
 <script type="module">
-import { sb, header, me, esc, gp, signIn, crowns, tierOf, tierBadge, modeChip, statusChip, CROWN, canHost } from './js/app.js?v=1796621476';
+import { sb, header, me, esc, gp, signIn, crowns, tierOf, tierBadge, modeChip, statusChip, CROWN, canHost } from './js/app.js?v=1796621531';
 await header();
 const p = await me();
 const when = (d) => d ? new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
@@ -129,12 +129,12 @@ if (!p) {
   const stage = document.getElementById('dash-stage');
   if (!ch) {
     // first time here: make your character first (with the tour); only once, so the home page stays reachable
-    const { tourDone } = await import('./js/tour.js?v=1796621476');
+    const { tourDone } = await import('./js/tour.js?v=1796621531');
     if (!tourDone('character')) { location.replace('character.html?tour=1'); await new Promise(() => {}); }   // leaving the page
     stage.innerHTML = '<div class="dash-nochar"><p>You haven\'t made your character yet.</p><a class="btn primary" href="character.html?tour=1" style="text-decoration:none">Make your character</a></div>';
     document.getElementById('dash-look').hidden = true;
   } else {
-    import('./js/character.js?v=1796621476').then(async ({ CharView, lookFromRow }) => {
+    import('./js/character.js?v=1796621531').then(async ({ CharView, lookFromRow }) => {
       const cv = document.createElement('canvas'); stage.appendChild(cv);
       const r = stage.getBoundingClientRect();
       const v = await CharView.create(cv, { width: Math.round(r.width), height: Math.round(r.height), turn: true, camY: 100, aimY: 96, camZ: Math.max(560, 760 * 400 / r.height), petAt: { x: 62, y: 0, z: 24, turn: -0.6, maxH: 110, maxW: 96 } });
