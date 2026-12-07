@@ -1,18 +1,18 @@
 // The daily board (patch 027): one solo board a day, typed answers judged by the database.
 // The database holds the clock: this page only mirrors it (reading delay, 8 s to buzz, 15 s to type, 20 s Daily Double,
 // 30 s Final) and asks the database for every step, so leaving or refreshing picks up where it stands.
-import { sb, header, me, esc, gp, parseGP, toast, signIn, avatar, myBank } from './app.js?v=1796612671';
-import { fitClues } from './render.js?v=1796612671';
-import { createAudio, mountPanel } from './audio.js?v=1796612671';
+import { sb, header, me, esc, gp, parseGP, toast, signIn, avatar, myBank } from './app.js?v=1796613767';
+import { fitClues } from './render.js?v=1796613767';
+import { createAudio, mountPanel } from './audio.js?v=1796613767';
 
 await header();
 const user = await me();
 const $ = (id) => document.getElementById(id);
 const audio = createAudio('daily');
-mountPanel($('sound-panel'), audio, 'daily');
-$('sound-panel').querySelector('details').open = true;
-$('sndbtn').addEventListener('click', () => { const p = $('sound-panel'); p.hidden = !p.hidden; $('sndbtn').setAttribute('aria-expanded', !p.hidden); });
-document.addEventListener('click', (e) => { if (!e.target.closest('.dtools')) { $('sound-panel').hidden = true; $('sndbtn').setAttribute('aria-expanded', 'false'); } });
+mountPanel($('dsound'), audio, 'daily');
+$('dsound').querySelector('details').open = true;
+$('sndbtn').addEventListener('click', () => { const p = $('dsound'); p.hidden = !p.hidden; $('sndbtn').setAttribute('aria-expanded', !p.hidden); });
+document.addEventListener('click', (e) => { if (!e.target.closest('.dtools')) { $('dsound').hidden = true; $('sndbtn').setAttribute('aria-expanded', 'false'); } });
 const fitHeight = () => document.documentElement.style.setProperty('--hdr', ($('top').offsetHeight || 0) + 'px');
 fitHeight(); addEventListener('resize', () => { fitHeight(); fitClues($('stage')); });
 

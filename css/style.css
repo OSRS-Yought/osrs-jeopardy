@@ -1410,3 +1410,4 @@ body.bigboard .fr-strip .final-card img { max-height: 8vh; }
   75% { transform: translate(-28px, -6px) rotate(4deg); } 100% { transform: translate(0, 0) rotate(-4deg); } }
 @media (max-width: 700px) { .skill-node.imp img { height: 60px; } .skill-node.stall img { height: 74px; } }
 @media (prefers-reduced-motion: reduce) { .skill-node.imp img { animation: none !important; } }
+.dsnd label.row { flex-wrap: nowrap; align-items: center; }
