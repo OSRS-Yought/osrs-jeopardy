@@ -1149,18 +1149,20 @@ body.contestant #podiums { padding-top: 10px; }
 .econ-stats .stat { background: var(--night); border-radius: 10px; padding: 10px 12px; }
 .econ-stats .v { font-family: var(--game-font); color: var(--gold); font-size: 24px; } .econ-stats .k { color: var(--muted); font-size: 13px; }
 
-/* Suggest a clue: the form beside one tabbed panel (your suggestions / tips); only the panel scrolls */
+/* Suggest a clue: the form beside two boxes (what makes a good clue; your suggestions). Each is as tall as its
+   content; only the suggestions list scrolls, inside its own box */
 #main > h1:first-child { margin: 6px 0 8px; }
-.sgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: stretch; height: calc(100vh - 250px); height: calc(100dvh - 250px); min-height: 460px; }
-.sgrid .sform { overflow: auto; gap: 8px; margin: 0; }
+.sgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.sgrid .sform { gap: 8px; margin: 0; }
 .sgrid .sform textarea { min-height: 64px; height: 72px; }
-.sg-side { display: flex; flex-direction: column; gap: 12px; min-height: 0; margin: 0; }
-.sg-side .tabs { flex: none; margin: 0; }
-.sg-pane { flex: 1; min-height: 0; overflow: auto; }
-.sg-pane[hidden] { display: none; }
-.sg-pane.tips { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 14px; align-content: start; }
-.sg-pane.tips ul { margin: 0; padding-left: 18px; display: grid; gap: 8px; }
-@media (max-width: 860px) { .sgrid { grid-template-columns: 1fr; height: auto; } .sg-pane { overflow: visible; } }
+.sg-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.sg-side > .panel { margin: 0; }
+.sg-side h2 { font-size: 22px; margin: 0 0 10px; }
+.sg-side .tips { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 14px; align-items: start; }
+.sg-side .tips ul { margin: 0; padding-left: 18px; display: grid; gap: 8px; }
+.sg-mine #mine { max-height: 250px; overflow: auto; }
+.sg-mine table { width: 100%; } .sg-mine td, .sg-mine th { padding-left: 8px; padding-right: 8px; } .sg-mine td:nth-child(2) { min-width: 150px; } .sg-mine td:last-child { padding-right: 0; }
+@media (max-width: 860px) { .sgrid { grid-template-columns: 1fr; } }
 
 /* signed-out home: everything on one screen; the list of games scrolls inside */
 .guest-hero img { width: 104px; height: 104px; }
@@ -1176,7 +1178,7 @@ body.contestant #podiums { padding-top: 10px; }
 }
 /* a hidden section stays hidden even when its layout sets display (signed-out visitors were seeing the empty dashboard) */
 [hidden] { display: none !important; }
-.sg-pane td:nth-child(2) { width: 45%; } .sg-pane .st { white-space: nowrap; } .sg-pane table { font-size: 14px; }
+.sg-mine .st { white-space: nowrap; } .sg-mine table { font-size: 14px; }
 
 /* Final reveal, player by player: the latest answer in the spotlight, earlier ones in a strip */
 .fr-spot { margin: 16px auto 0; max-width: 720px; background: var(--card); border: 3px solid #22309e; border-radius: 14px; padding: 14px 18px; text-align: center; transition: border-color .4s, box-shadow .4s; }

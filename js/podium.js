@@ -3,7 +3,7 @@
 // (score, the name in handwriting, a blank lower screen), a glass counter with a silver edge and a lit base.
 // Buzzing in turns the bars and base gold and brings a warm light up on the front.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js';
-import { handScale, loadHand } from './app.js?v=1796624668';
+import { handScale, loadHand } from './app.js?v=1796627029';
 
 export const PODIUM = { W: 150, H: 84, D: 54, B: 8, TOP: 8 + 84 + 3.5 };   // game units, like the character
 
@@ -14,6 +14,7 @@ function screenTexture(w, h, drawFn) {
   const redraw = (...a) => { const k = JSON.stringify(a); if (k === last) return; last = k; drawFn(cv.getContext('2d'), w, h, ...a); tex.needsUpdate = true; };
   return { tex, redraw };
 }
+const cssLoaded = document.readyState === 'complete' ? Promise.resolve() : new Promise((r) => addEventListener('load', r, { once: true }));
 function blueScreen(x, w, h) {
   const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#1d4fe0'); g.addColorStop(1, '#0a2a9c');
   x.fillStyle = g; x.fillRect(0, 0, w, h);
@@ -107,9 +108,11 @@ export function buildPodium({ host = false } = {}) {
       bar.color.set(L ? L[0] : IDLE_BAR); glow.color.set(L ? L[1] : IDLE_GLOW); warm.color.set(L ? L[2] : 0xffc93a); warm.intensity = L ? L[3] : 0;
     },
     setScore: (t) => score.redraw(t),
-    setName: (t, hand) => {   // the font downloads on first use: draw with the fallback, then again once it's in
-      const ok = !hand || !document.fonts?.check || document.fonts.check(`40px "${hand}"`);
-      name.redraw(t, hand, ok); if (!ok) loadHand(hand).then(() => name.redraw(t, hand, true)); },
+    setName: (t, hand) => {   // the font downloads on first use: draw with the fallback, then again once it's in.
+      // fonts.check() says yes to a family it hasn't heard of yet, so before the Google Fonts sheet has loaded it can't be
+      // trusted: always wait for the page's stylesheets, load the face, and draw once more
+      name.redraw(t, hand, false);
+      if (hand) cssLoaded.then(() => loadHand(hand)).then(() => name.redraw(t, hand, true)); },
     setLower: (what) => {
       const ok = !what?.text || !document.fonts?.check || document.fonts.check('40px "RuneScape Bold"');
       lower.redraw({ ...(what || {}), ok }); if (!ok) loadHand('RuneScape Bold').then(() => lower.redraw({ ...what, ok: true })); },

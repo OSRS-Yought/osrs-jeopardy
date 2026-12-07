@@ -325,7 +325,8 @@ export class CharView {
     const A = await loadAssets();
     if (!key || !A.npcs['pet_' + key]) return;
     const c = await buildCharacter({ npc: 'pet_' + key }), at = this.opts.petAt || { x: 60, y: 0, z: 30 };
-    this._petMat ||= new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide, depthTest: false, depthWrite: true });
+    // transparent (at full opacity) so it's drawn after the podium's glass counter, which is transparent too and would cover it
+    this._petMat ||= new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide, depthTest: false, depthWrite: true, transparent: true, opacity: 1 });
     const fig = { key, anims: this.anims };
     fig.mesh = figureMesh(c, this._petMat); fig.mesh.renderOrder = 2; fig.mesh.position.set(at.x, at.y, at.z); fig.mesh.rotation.y = at.turn ?? -0.35;
     prepare(fig, c); fig.idleSeq = this.anims[c.idle] ? c.idle : null;
@@ -337,9 +338,11 @@ export class CharView {
       const y = -fig.P[i + 1] * (c.sc?.y || 1); if (y < lo) lo = y; if (y > hi) hi = y;
       wide = Math.max(wide, Math.abs(fig.P[i]) * (c.sc?.xz || 1), Math.abs(fig.P[i + 2]) * (c.sc?.xz || 1));
     }
-    const k = Math.min(1, at.maxH ? at.maxH / Math.max(1, hi - lo) : 1, at.maxW ? at.maxW / Math.max(1, 2 * wide) : 1);
+    // at.fit (the podiums): every pet is sized into the same box, so a Phoenix and a Heron read as the same kind of thing
+    const kH = at.maxH ? at.maxH / Math.max(1, hi - lo) : 1, kW = at.maxW ? at.maxW / Math.max(1, 2 * wide) : 1;
+    const k = at.fit ? Math.min(kH, kW) : Math.min(1, kH, kW);
     c.sc = { xz: (c.sc?.xz || 1) * k, y: (c.sc?.y || 1) * k };
-    fig.mesh.position.y = at.y - lo * k + (key === 'heron' ? 16 : 0);   // the Heron follower flies (wings out), so it hovers
+    fig.mesh.position.y = at.y - lo * k + (key === 'heron' ? (at.fit ? 4 : 16) : 0);   // the Heron follower flies (wings out), so it hovers
     if (fig.idleSeq) startSeq(fig, fig.idleSeq, null, true);
     this.pet = fig; this.scene.add(fig.mesh);
   }

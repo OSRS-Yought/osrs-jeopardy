@@ -1,9 +1,9 @@
 // Host console: create a game, seat players, build the board, then run it.
-import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy, spinState, fairPick, isWinner } from './app.js?v=1796624668';
-import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML, eventHTML, finalHTML, spinHTML } from './render.js?v=1796624668';
-import { info } from './categories.js?v=1796624668';
-import { loadPool, buildGame, buildCustom, fillable, forTable, freshen } from './builder.js?v=1796624668';
-import { createAudio, mountPanel } from './audio.js?v=1796624668';
+import { sb, header, me, esc, gp, qs, toast, watchGame, gameChannel, loadPlayers, clipUrl, avatar, parseGP, R1_VALUES, R2_VALUES, statusChip, BIN, clueTier, STAKES, stakeOf, modeChip, myBank, trophy, spinState, fairPick, isWinner } from './app.js?v=1796627029';
+import { boardHTML, podiumsHTML, timerHTML, introHTML, fitClues, creditHTML, tierChip, payoutTableHTML, payoutNowHTML, eventHTML, finalHTML, spinHTML } from './render.js?v=1796627029';
+import { info } from './categories.js?v=1796627029';
+import { loadPool, buildGame, buildCustom, fillable, forTable, freshen } from './builder.js?v=1796627029';
+import { createAudio, mountPanel } from './audio.js?v=1796627029';
 
 await header();
 const user = await me();
@@ -221,7 +221,7 @@ function renderLobby() {
       <div class="row" style="margin-top:auto"><button class="btn ghost sm" id="refresh">Refresh list</button>
         ${game.is_test && !players.some((p) => p.user_id === user.id) ? '<button class="btn ghost sm" id="joinme">Add me (test games)</button>' : ''}</div></section>
     <section class="panel stack" aria-labelledby="st2"><h2 id="st2">2 · The board</h2>
-      ${pool ? buildControls() : `<p class="muted" style="margin:0">Loads the clue bank (hosts only) and builds a board. Clues you've already seen as host are skipped.</p><button class="btn primary" id="loadpool" style="align-self:flex-start">Load clue bank</button>`}</section>
+      ${pool ? buildControls() : `<p class="muted" style="margin:0">Loads the clue bank (hosts only) and builds a board. Clues the players at the table have already seen are kept off it where possible.</p><button class="btn primary" id="loadpool" style="align-self:flex-start">Load clue bank</button>`}</section>
     <section class="panel stack" aria-labelledby="st3"><h2 id="st3">3 · Start</h2>
       ${payPanelHTML()}
       <ul class="ready"><li class="${count ? 'ok' : ''}">${count ? `${count} player${count > 1 ? 's' : ''} ticked` : 'Tick at least one player'}</li><li class="${draft ? 'ok' : ''}">${draft ? 'Board built' : 'Build a board'}</li></ul>
@@ -267,7 +267,7 @@ function buildControls() {
     if (!myBoards) return pickSrc + '<p class="muted" style="margin:0">Loading your boards…</p>';
     if (!myBoards.length) return pickSrc + '<p class="muted" style="margin:0">You haven\'t saved any boards yet. Make one in <a href="boards.html" target="_blank" rel="noopener">My boards</a>.</p>';
     return `${pickSrc}<label style="display:grid;gap:4px;max-width:420px">Your board<select id="myboard">${myBoards.map((b) => `<option value="${esc(b.id)}" ${b.id === boardPick ? 'selected' : ''}>${esc(b.title)}</option>`).join('')}</select></label>
-      <p class="muted tiny" style="margin:0">Your written clues stay where you put them; empty rows and columns come from the bank (clues you've seen as host are skipped).</p>
+      <p class="muted tiny" style="margin:0">Your written clues stay where you put them; empty rows and columns come from the bank (kept clear of clues the players at the table have seen).</p>
       <button class="btn primary" id="build" style="align-self:flex-start">${draft ? 'Rebuild board' : 'Build board'}</button>
       ${draft ? previewHTML() : ''}`;
   }
