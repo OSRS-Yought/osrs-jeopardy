@@ -378,15 +378,18 @@ export class CharView {
   add(obj) { this.scene.add(obj); }
   // Idle loops start at a random point and run at each character's own pace (0.88-1.12x), so a row of characters
   // never breathes in step (Jeff, Dec 6). Emotes play from the start at the game's speed.
-  play(seq, done, loop = false) { startSeq(this, seq, done, loop); }
+  play(seq, done, loop = false) {   // an animation we don't have keeps the idle going (an unknown one froze the whole view, pet too)
+    if (!this.anims?.[seq]) { done?.(); return; }
+    startSeq(this, seq, done, loop); }
   destroy() { this.alive = false; this.renderer.dispose(); }
   tick(now) {
     if (!this.alive) return;
     requestAnimationFrame((t) => this.tick(t));
     if (!this.c) return;
-    if (!advance(this, now)) return;
+    const moved = advance(this, now);
     if (this.opts.turn) this.mesh.rotation.y = Math.sin(now / 1800 + (this.phase || 0)) * 0.9;     // the appearance screen's slow turn
-    for (const x of [this.pet, this.fx]) if (x && advance(x, now)) paint(x, this.camera, false);
+    for (const x of [this.pet, this.fx]) if (x && advance(x, now)) paint(x, this.camera, false);   // the pet keeps going whatever the character does
+    if (!moved) { this.renderer.render(this.scene, this.camera); return; }
     if (this.fx && this.opts.turn) this.fx.mesh.rotation.y = this.mesh.rotation.y;
     this.draw(this.seq !== (this.idleSeq || 808));
   }
