@@ -3,7 +3,7 @@
 // The database decides everything (whether something spawns, what, the catch, the gap between tries, the window,
 // the daily cap, pets); this only asks now and then and shows what it's told. A star is the AFK one: one click and
 // it's mined layer by layer on its own. Never on the stream view, never for seated players or the host (play.js).
-import { gp, myBank, levelFor, SKILLS } from './app.js?v=1796611770';
+import { gp, myBank, levelFor, SKILLS } from './app.js?v=1796611993';
 
 const TREES = { tree: 'logs', oak: 'oak logs', willow: 'willow logs', maple: 'maple logs', yew: 'yew logs', magic: 'magic logs' };
 const ROCKS = { copper: 'copper', tin: 'tin', iron: 'iron', coal: 'coal', mithril: 'mithril', adamantite: 'adamantite', runite: 'runite' };
@@ -55,12 +55,14 @@ export function createSkilling({ sb, gameId, onSound = () => {} }) {
     el.addEventListener('click', async () => {
       if (el.disabled) return; el.disabled = true; clearTimeout(gone);
       el.classList.add('working');
+      onSound(kind === 'tree' ? 'chop' : kind === 'fish' ? 'pick' : 'mine');
       let got = { gp: 0 };
       try { const { data } = await sb.rpc('skill_claim', { p_id: s.id }); got = typeof data === 'number' ? { gp: data } : (data || { gp: 0 }); } catch {}
       if (!(got.gp > 0 || got.xp > 0)) return leave(el, 'fade');
       refreshBank();
       if (kind === 'star') return mineStar(el, got);
-      onSound('wager');
+      onSound('coins');
+      if (kind === 'tree') setTimeout(() => onSound('treeFall'), 250);
       say(kind === 'tree' ? `You get some ${TREES[s.node]}.` : kind === 'fish' ? catchLine(got.item) : `You manage to mine some ${ROCKS[s.node]}.`);
       float(el, got.gp, kind === 'fish' && got.item ? `img/skill/raw_${got.item}.png` : null);
       xpDrop(el, got);
@@ -79,7 +81,7 @@ export function createSkilling({ sb, gameId, onSound = () => {} }) {
       el.querySelector('img').src = `img/skill/star${layer}.webp`;
       for (let k = 0; k < 3 && n < dust; k++) {
         await sleep(reduced() ? 600 : 1800);
-        n++; onSound('click');
+        n++; onSound('mine');
         float(el, perGp, 'img/skill/stardust.png'); xpDrop(el, { skill: 'mining', xp: perXp });
         say(`You manage to mine some stardust. (${n})`);
       }

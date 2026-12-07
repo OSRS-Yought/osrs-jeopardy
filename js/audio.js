@@ -1,6 +1,6 @@
 // Sound: per-person settings, music clues, the Final song (uploaded by the admin), and synthesized sound effects.
 // Settings live in this browser only.
-import { clipUrl } from './app.js?v=1796611770';
+import { clipUrl } from './app.js?v=1796611993';
 
 const KEY = 'osrsj-audio-v2';
 export const FINAL_SONG = 'site/final-song.mp3';     // storage path the admin page uploads to
@@ -52,7 +52,11 @@ const FX = {
 };
 
 // Recorded effects: play this file in place of the synth version (synth stays as the fallback).
-const FILES = { dd: 'sounds/daily-double.mp3' };
+// The game's own sound effects (sounds/osrs/, rendered from the OSRS cache by tools/sfx/synth.py in the data repo);
+// anything not listed falls back to the synthesized FX above.
+const OSRS = { click: 'click', press: 'press', open: 'open', buzzIn: 'buzzin', right: 'right', wrong: 'wrong', timeUp: 'timeup', lockout: 'lockout',
+  wager: 'wager', pick: 'pick', reveal: 'reveal', join: 'join', chop: 'chop', mine: 'mine', coins: 'right', treeFall: 'treefall' };
+const FILES = { dd: 'sounds/daily-double.mp3', ...Object.fromEntries(Object.entries(OSRS).map(([k, f]) => [k, `sounds/osrs/${f}.mp3`])) };
 
 export function createAudio(where) {
   let s = load(where);
